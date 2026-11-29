@@ -1001,8 +1001,8 @@ ready(() => {
 });
 })();
 </script>
-<script>
-/* VORKASTORE · Granja Vorka 3D v5 🇨🇺 (noches largas, toque/arrastre, casa y cama, energía, vendedores, edificios viejos)
+  <script>
+/* VORKASTORE · Granja Vorka 3D v6 🇨🇺 (minimapa, ranking arreglado, créditos de desarrolladores)
    Novedades: vestuario (sombreros y gafas), torretas, banderas de Cuba, palmas, bodega cubana.
    REEMPLAZA al bloque anterior: borra el viejo <script> completo y pega este antes de </body>. */
 (() => {
@@ -1045,6 +1045,7 @@ const SI = [['🍠', 'Boniato', '🍗+12 · al inventario', 40, 'f', 0], ['🌽'
   ['🏹', 'Flechas ×10', 'Munición del arco', 150, 'a'], ['💥', 'Cartuchos ×6', 'Munición de escopeta', 600, 's'],
   ['⛏️', 'Pico', 'Permite picar rocas', 400, 'k', 0], ['🪓', 'Hacha', 'Talas más rápido', 600, 'k', 1],
   ['🔫', 'Escopeta', 'Única arma que daña a jugadores', 80000, 'k', 2]];
+const DEV = [['@heyyalexxo', 'data:image/webp;base64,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'], ['@Zorba', 'data:image/webp;base64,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']];
 const PC = ['#002a8f', '#cf142b', '#43a047', '#fdd835', '#8e24aa', '#fb8c00', '#00acc1', '#ec407a', '#212121', '#f5f5f5'];
 // Vestuario: [emoji, nombre, precio]
 const HT = [['🧢', 'Gorra cubana', 300], ['👒', 'Sombrero de guano', 500], ['🎩', 'Sombrero de copa', 8000], ['🤠', 'Panamá blanco', 25000], ['👑', 'Corona dorada', 2e6]];
@@ -1117,7 +1118,7 @@ let dlg, ren, scn, cam, clk, raf, pl, amb, dl, cD, cN, camK = 1, t = 0, hT = 0, 
 let dayT = 6, wasN = false, sp = 0, spn = 0, cdA = 0, cdB = 0, cdC = 0, swing = 0, held = '', hp = 100, hg = 100, th = 100, ac = 0, tab = 0, dtxt = '';
 let jx = 0, jy = 0, keys = {}, subT = 0, cvT = 0, sd = 7, selC = 0, boss = null, inv = 0;
 let AX, mute = false, amS = null, amA = null, amT = null, NB = null, FT = null;
-let en = 100, inH = false, slp = null, tgt = null, arrM = null, mkM = null, RAY = null, PLN = null;
+let mmT = 0, en = 100, inH = false, slp = null, tgt = null, arrM = null, mkM = null, RAY = null, PLN = null;
 const VN = [], BL = [], IX = 0, IZ = 300;
 let MF = null, SLOT = 0, shNear = false, lampOn = null, wm = null, stars = null, ffl = null, busy = false, scanC = [], scanT = 0;
 const E = [], A = [], AL = [], FX = [], TL = {}, MC = {}, ND = [], FARMS = [], CL = [], FLG = [];
@@ -1223,10 +1224,13 @@ const loadCloud = async () => {
   S.uid = u.id; nm = nameOf(u);
 };
 const submit = async force => {
-  if (typeof sb === 'undefined' || !sb || !(S.tot > 0)) return;
+  if (typeof sb === 'undefined' || !sb) return;
   if (!force && Date.now() - subT < 30000) return;
   subT = Date.now();
-  try { await sb.rpc('submit_farm_score', { p_score: S.tot }); } catch {}
+  try {
+    const r = await sb.rpc('submit_farm_score', { p_score: S.tot, p_coins: S.c });
+    if (r && r.error) await sb.rpc('submit_farm_score', { p_score: S.tot });
+  } catch {}
 };
 const rank = async () => {
   const box = g('tyrk'), list = g('tyl'), foot = g('tyf');
@@ -1236,17 +1240,16 @@ const rank = async () => {
     if (!s) { list.innerHTML = '<li class="e">Inicia sesión para ver el ranking.</li>'; return; }
     const uid = s.user.id;
     await submit(true);
-    const [top, me] = await Promise.all([
-      sb.from('farm_scores').select('user_id,name,score').order('score', { ascending: false }).limit(20),
-      sb.from('farm_scores').select('score').eq('user_id', uid).maybeSingle()
-    ]);
+    let top = await sb.from('farm_scores').select('user_id,name,score,coins').order('score', { ascending: false }).limit(30);
+    if (top.error) top = await sb.from('farm_scores').select('user_id,name,score').order('score', { ascending: false }).limit(30);
     if (top.error) throw top.error;
-    list.innerHTML = top.data.map((r, i) => `<li class="${r.user_id === uid ? 'me' : ''}"><span>${['🥇', '🥈', '🥉'][i] || '#' + (i + 1)}</span><b>${esc(r.name)}</b><em>🪙 ${nf(r.score)}</em></li>`).join('') || '<li class="e">Aún no hay puntajes. ¡Sé el primero!</li>';
-    if (me.data && !top.data.some(r => r.user_id === uid)) {
-      const { count } = await sb.from('farm_scores').select('*', { count: 'exact', head: true }).gt('score', me.data.score);
-      foot.textContent = `Tu posición: #${(count || 0) + 1} · 🪙 ${nf(me.data.score)}`;
+    const rows = top.data || [];
+    list.innerHTML = rows.map((r, i) => `<li class="${r.user_id === uid ? 'me' : ''}"><span>${['🥇', '🥈', '🥉'][i] || '#' + (i + 1)}</span><b>${esc(r.name || 'Jugador')}</b><em>🪙 ${nf(+r.score || 0)}${r.coins != null ? `<small>💰 ahora: ${nf(+r.coins || 0)}</small>` : ''}</em></li>`).join('') || '<li class="e">Aún no hay puntajes. ¡Sé el primero!</li>';
+    if (rows.length && !rows.some(r => r.user_id === uid)) {
+      const me = await sb.from('farm_scores').select('score').eq('user_id', uid).maybeSingle();
+      if (me.data) { const { count } = await sb.from('farm_scores').select('*', { count: 'exact', head: true }).gt('score', me.data.score); foot.textContent = `Tu posición: #${(count || 0) + 1} · 🪙 ${nf(me.data.score)}`; }
     }
-  } catch { list.innerHTML = '<li class="e">El ranking no está disponible por ahora.</li>'; }
+  } catch (e) { list.innerHTML = '<li class="e">No se pudo cargar el ranking: ' + esc((e && e.message) || 'error') + '</li>'; }
 };
 
 /* ---------- Modelos ---------- */
@@ -2365,7 +2368,25 @@ const step = dt => {
     if (!near && !g('tysp').hidden) g('tysp').hidden = true;
     shNear = near; upd();
   }
+  if ((mmT += dt) > .1) { mmT = 0; mmDraw(); }
   if ((sT += dt) > 5) { sT = 0; save(); cloud(); }
+};
+const mmDraw = () => {
+  const c = g('tymm'); if (!c || !MF || !pl) return;
+  const x = c.getContext('2d'), W = c.width, k = W / 240, X = v => (v + 120) * k;
+  const dot = (px, pz, r, col, ring) => { x.beginPath(); x.arc(X(px), X(pz), r, 0, 6.2832); x.fillStyle = col; x.fill(); if (ring) { x.lineWidth = 1.5; x.strokeStyle = ring; x.stroke(); } };
+  x.clearRect(0, 0, W, W); x.fillStyle = '#2e6b34'; x.fillRect(0, 0, W, W);
+  x.fillStyle = '#cdbd8c'; x.fillRect(0, X(-2.5), W, 5 * k); x.fillRect(X(-2.5), 0, 5 * k, W);
+  x.fillStyle = '#b8b2a7'; x.beginPath(); x.arc(X(0), X(0), 15 * k, 0, 6.2832); x.fill();
+  x.fillStyle = '#3d8fe0'; LK.forEach(l => { x.beginPath(); x.arc(X(l.x), X(l.z), l.r * k, 0, 6.2832); x.fill(); });
+  FARMS.forEach(f => { x.fillStyle = f === MF ? 'rgba(255,216,74,.45)' : 'rgba(255,255,255,.22)'; x.fillRect(X(f.c.x - 31), X(f.c.z - 23), 62 * k, 46 * k); });
+  x.fillStyle = '#cf142b'; x.fillRect(X(SHP.x) - 2.5, X(SHP.z) - 2.5, 5, 5);
+  VN.forEach(v => dot(v.m.position.x, v.m.position.z, 2, '#ff9a3c'));
+  E.forEach(e => e.boss ? dot(e.position.x, e.position.z, 5, '#ff2a2a', '#ffd84a') : dot(e.position.x, e.position.z, 2.8, '#ff3b3b'));
+  Object.values(mp.peers).forEach(p => dot(p.m.position.x, p.m.position.z, 3.6, p.c || '#a855f7', '#ffffff'));
+  const me = inH ? doorP() : pl.position;
+  x.save(); x.translate(X(me.x), X(me.z)); x.rotate(-pl.rotation.y);
+  x.beginPath(); x.moveTo(0, 7); x.lineTo(-5, -5); x.lineTo(5, -5); x.closePath(); x.fillStyle = '#ffffff'; x.fill(); x.lineWidth = 1.5; x.strokeStyle = '#000'; x.stroke(); x.restore();
 };
 const loop = () => {
   if (!run) return;
@@ -2387,6 +2408,7 @@ const ui = () => {
   dlg.innerHTML = `<canvas id="tyc"></canvas>
 <div class="tyh"><div><small>GRANJA DE VORKA 👨‍🌾 🇨🇺</small><u id="tyn"></u><b id="tyc2">🪙 0</b><span id="tyi"></span><em id="tyb"></em><div class="tyd2"><span id="tyd"></span><div class="hp"><div id="tyhp"></div></div></div><div class="tyd2"><span>🍗</span><div class="hp hg"><div id="tyhg"></div></div><span>💧</span><div class="hp th"><div id="tyth"></div></div><span>⚡</span><div class="hp en"><div id="tyen"></div></div></div></div><button class="tyx" onclick="VKF.x()" aria-label="Cerrar">✕</button></div>
 <div class="tyr2"><button class="tyx" onclick="VKF.sh()" aria-label="Tienda e inventario">🛒</button><button class="tyx" onclick="VKF.rk()" aria-label="Ranking">🏆</button><button class="tyx" onclick="VKF.pc()" aria-label="Vestuario">👕</button><button class="tyx" id="tymu" onclick="VKF.mu()" aria-label="Sonido">🔊</button><button class="tyx" onclick="VKF.ch()" aria-label="Chat">💬</button></div>
+<canvas class="tymm" id="tymm" width="180" height="180" onclick="VKF.mm()"></canvas>
 <div class="tys" id="tyco" hidden><div class="tytb"><b class="tyst">👕 Vestuario cubano</b><button id="tywx" aria-label="Cerrar vestuario">✕</button></div><div class="tyd3" style="margin-top:6px">🎨 COLOR DE ROPA</div><div class="tysw">${PC.map(c => `<i data-c="${c}" style="background:${c}"></i>`).join('')}</div><div class="tyd3">🎩 SOMBREROS</div>${HT.map((x, j) => rw('wh' + j, x[0])).join('')}<div class="tyd3">🕶️ GAFAS · presume tu riqueza</div>${GL.map((x, j) => rw('wg' + j, x[0])).join('')}</div>
 <div class="tycl" id="tycl"></div><div class="tych" id="tych" hidden><input id="tychi" maxlength="60" placeholder="Escribe un mensaje…" autocomplete="off"><button onclick="VKF.sc()">Enviar</button></div>
 <div class="tybo" id="tybo" hidden><b>👑 LOBO ALFA</b><div class="hp"><div id="tybh"></div></div></div>
@@ -2402,7 +2424,7 @@ const ui = () => {
 <div class="tyk" id="tyld"><div class="tyq tyc3"><div class="big">👨‍🌾</div><b>GRANJA DE VORKA</b><p class="tyqp" id="tyldp">Cargando tu granja…</p><div class="tyld"><i></i></div><button class="tyrs" onclick="VKF.x()">Cerrar</button></div></div>
 <div class="tyk" id="tyv" hidden></div>
 <div class="tyk" id="tyo" hidden><div class="tyq tyc3"><div class="big">💀</div><b>Tu granja cayó</b><p class="tyqp" id="tyop"></p><button class="btn p" onclick="VKF.rv()">Empezar de nuevo</button></div></div>
-<div class="tyk" id="tyrk" hidden><div class="tyq"><div class="tyqh"><div><small>RANKING</small><b>🏆 Top granjeros</b></div><button class="tyx" onclick="VKF.rkx()" aria-label="Cerrar ranking">✕</button></div><p class="tyqp">Ordenado por el total cobrado en la caja.</p><ul class="tyl" id="tyl"></ul><p class="tyqp" id="tyf" style="color:#ffd84a;font-weight:700"></p></div></div>`;
+<div class="tyk" id="tyrk" hidden><div class="tyq"><div class="tyqh"><div><small>RANKING</small><b>🏆 Top granjeros</b></div><button class="tyx" onclick="VKF.rk()" aria-label="Actualizar ranking">🔄</button><button class="tyx" onclick="VKF.rkx()" aria-label="Cerrar ranking">✕</button></div><p class="tyqp">Ordenado por el total cobrado en la caja.</p><ul class="tyl" id="tyl"></ul><p class="tyqp" id="tyf" style="color:#ffd84a;font-weight:700"></p></div></div>`;
   document.body.append(dlg);
   g('tys').addEventListener('click', e => {
     const b = e.target.closest('button'), r = b && b.closest('.tyw');
@@ -2468,6 +2490,7 @@ const welcome = () => {
 <button class="gb2" onclick="VKF.so()">🌱 Jugar solo<small>Tu granja sin otros jugadores</small></button>
 <button class="gb2" onclick="VKF.rk()">🏆 Ranking<small>Los mejores granjeros</small></button>
 <p class="tyqp">👆 Toca o arrastra por el mapa para moverte; toca árboles, rocas, lobos y vendedores para actuar. 🏠 Entra a tu casa para dormir y recuperar ⚡ energía. 🏪 En el centro del mapa está la Bodega con carne de res, picadillo de soya, yogurt de soya, congrí y más. 👕 Con el botón del vestuario cambias tu color y compras sombreros y gafas. 🗼 Las torretas (en Mejoras) defienden a tus animales de los lobos. 🔫 La escopeta es la única arma que daña a otros jugadores (fuera de las granjas, que son zona segura; te llevas el 30% de sus monedas). Cada 5 noches aparece un 👑 Lobo Alfa que se derrota entre todos. Si mueres de hambre, sed o por lobos, pierdes la granja.</p>
+<div class="tyd3">DESARROLLADORES</div><div class="tydev">${DEV.map(d => `<div><img src="${d[1]}" alt=""><b>${d[0]}</b></div>`).join('')}</div>
 <button class="tyrs" onclick="VKF.x()">Salir</button></div>`;
   g('tyv').hidden = false; hold = true; scan();
 };
@@ -2536,6 +2559,7 @@ const VKF = window.VKF = {
   co: () => collect(), bw: shoot, gn: blast, at: act,
   zz: () => { if (!inH) return; if (slp) wakeUp(); else if (en >= 100) toast('Ya tienes la energía completa', 1500); else sleepOn(); upd(); },
   lv: () => { if (inH) leaveHouse(); },
+  mm: () => { g('tymm').classList.toggle('big'); mmDraw(); },
   rs: () => {
     if (!confirm('¿Reiniciar tu granja? Perderás todo el progreso (conservas tus logros y tu vestuario).')) return;
     wipe();
@@ -2627,13 +2651,21 @@ dialog.tyd::backdrop{background:#000}
 .fgcard>div{flex:1}
 .fgcard small{display:block;color:var(--mu);font-size:13px}
 .fgk{color:var(--ac);font-weight:700;cursor:pointer;text-decoration:underline}
-.tych{position:absolute;left:14px;right:80px;top:calc(env(safe-area-inset-top) + 222px);display:flex;gap:8px;touch-action:auto}
+.tych{position:absolute;left:14px;right:80px;top:calc(env(safe-area-inset-top) + 252px);display:flex;gap:8px;touch-action:auto}
 .tych[hidden]{display:none}
 .tych input{flex:1;min-width:0;padding:10px 12px;border-radius:12px;border:1px solid #ffffff55;background:#000c;color:#fff;font:600 16px Montserrat,sans-serif;user-select:text;-webkit-user-select:text}
 .tych button{padding:0 14px;border-radius:12px;border:0;background:var(--ac);color:#fff;font:800 13px Montserrat,sans-serif}
 .tycl{position:absolute;left:14px;bottom:calc(env(safe-area-inset-bottom) + 85px);max-width:62vw;pointer-events:none;color:#fff;font-size:13px;line-height:1.4;text-shadow:0 1px 3px #000}
 .tycl div{margin-top:3px;padding:4px 8px;border-radius:10px;background:#0009}
 .tycl b{color:#ffd84a}
+.tymm{position:absolute;left:14px;top:calc(env(safe-area-inset-top) + 150px);width:92px;height:92px;border-radius:14px;border:2px solid #ffffff88;background:#0a1a0a;z-index:2;pointer-events:auto;touch-action:manipulation;opacity:.92}
+.tymm.big{width:176px;height:176px}
+.tydev{display:flex;gap:22px;justify-content:center;margin-top:12px}
+.tydev div{text-align:center}
+.tydev img{display:block;width:52px;height:52px;margin:0 auto 5px;border-radius:50%;border:2px solid #ffffff33}
+.tydev b{font-size:12px;color:#fff}
+.tyl em{text-align:right}
+.tyl em small{display:block;color:#cfcfd6;font-weight:500;font-size:11px}
 .tys{z-index:6}
 .tyk{z-index:8}
 .pn .tya{display:none}
@@ -2651,7 +2683,7 @@ const ready = f => document.readyState === 'loading' ? addEventListener('DOMCont
 ready(() => {
   document.head.insertAdjacentHTML('beforeend', `<style>${css}</style>`);
   const j = g('juegos');
-  if (j) j.insertAdjacentHTML('beforebegin', `<div class="fgcard"><span>🐔</span><div><b>Granja VORKA</b><small>Mientras esperas tu recarga: ten tu propia casa y granja en un servidor de 4 jugadores, cultiva, pesca, compra en la bodega del centro, ponte sombreros y gafas, y defiéndete de noche con torretas. Empiezas con ${START} monedas.</small></div><button class="btn p" onclick="VKF.open()">Jugar</button></div>`);
+  if (j) j.insertAdjacentHTML('beforebegin', `<div class="fgcard"><span>🇨🇺</span><div><b>Granja Vorka 3D</b><small>Mientras esperas tu recarga: ten tu propia casa y granja en un servidor de 4 jugadores, cultiva, pesca, compra en la bodega del centro, ponte sombreros y gafas, y defiéndete de noche con torretas. Empiezas con ${START} monedas.</small></div><button class="btn p" onclick="VKF.open()">Jugar</button></div>`);
   const gmsg = g('gmsg');
   if (gmsg) new MutationObserver(() => {
     if (/pagado con tu saldo/.test(gmsg.textContent) && !gmsg.querySelector('.fgk'))
