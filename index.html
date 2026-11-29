@@ -1002,12 +1002,14 @@ ready(() => {
 })();
 </script>
 <script>
-/* VORKASTORE · Granja Vorka 3D v2 (servidor público + privado, escopeta PvP, sonidos, pesca, cultivos, jefe).
-   REEMPLAZA al bloque anterior: borra el viejo y pega este antes de </body>. */
+/* VORKASTORE · Granja Vorka 3D v3
+   4 granjas por servidor (una por esquina), casa propia, tienda central, color de personaje, varios servidores, más ambientación.
+   REEMPLAZA al bloque anterior: borra el viejo <script> completo y pega este antes de </body>. */
 (() => {
 /* ===== EDITA AQUÍ ===== */
 const START = 100, OFFLINE = 7200;
 const CY = 150; // segundos por día completo
+const NS = 6;   // cantidad de servidores públicos
 const T = [
   ['🐔', 'Gallina', 10, 0.1, '#f7f3e8'], ['🐑', 'Oveja', 120, 1, '#e4e4e4'], ['🐖', 'Cerdo', 1400, 8, '#f4a6b8'],
   ['🐄', 'Vaca', 16000, 60, '#8b5a3c'], ['🐴', 'Caballo', 2e5, 450, '#a0522d'], ['🦙', 'Llama', 2.5e6, 3500, '#d9c9a3'],
@@ -1026,8 +1028,16 @@ const CR = [['🌾', 'Trigo', 40], ['🌽', 'Maíz', 60], ['🎃', 'Calabaza', 9
 const CC = ['#e6c34a', '#f2d13b', '#e8821e', '#e0334a'];
 // Comida: [emoji, nombre, hambre, sed, vida]
 const IT = [['🌾', 'Trigo', 10, 0, 0], ['🌽', 'Maíz', 16, 0, 0], ['🎃', 'Calabaza', 28, 0, 5], ['🍓', 'Fresa', 8, 8, 0], ['🐟', 'Pescado', 30, 0, 8]];
+// Tienda del centro: [emoji, nombre, descripción, precio base, tipo (f comida, w agua, h vida, a flechas, s cartuchos, k herramienta), índice]
+const SI = [['🌾', 'Trigo', '🍗+10 · al inventario', 40, 'f', 0], ['🌽', 'Maíz', '🍗+16 · al inventario', 70, 'f', 1],
+  ['🎃', 'Calabaza', '🍗+28 ❤️+5 · al inventario', 120, 'f', 2], ['🍓', 'Fresa', '🍗+8 💧+8 · al inventario', 50, 'f', 3],
+  ['🐟', 'Pescado', '🍗+30 ❤️+8 · al inventario', 130, 'f', 4], ['🥤', 'Agua fresca', 'Bebes al instante 💧+50', 60, 'w'],
+  ['🧪', 'Poción de vida', 'Curas ❤️+60 al instante', 250, 'h'], ['🏹', 'Flechas ×10', 'Munición del arco', 150, 'a'],
+  ['💥', 'Cartuchos ×6', 'Munición de escopeta', 600, 's'], ['⛏️', 'Pico', 'Permite picar rocas', 400, 'k', 0],
+  ['🪓', 'Hacha', 'Talas más rápido', 600, 'k', 1], ['🔫', 'Escopeta', 'Única arma que daña a jugadores', 80000, 'k', 2]];
+const PC = ['#2e7bf6', '#e53935', '#43a047', '#fdd835', '#8e24aa', '#fb8c00', '#00acc1', '#ec407a', '#212121', '#f5f5f5'];
 const AC = [['first', '🐔', 'Primer animal', 'Compra tu primer animal'], ['tree', '🌳', 'Leñador', 'Consigue madera de un árbol'],
-  ['rock', '⛏️', 'Minero', 'Pica tu primera roca'], ['craft', '🛠️', 'Artesano', 'Crea el pico y el hacha'],
+  ['rock', '⛏️', 'Minero', 'Pica tu primera roca'], ['craft', '🛠️', 'Artesano', 'Ten el pico y el hacha'],
   ['wolf', '🐺', 'Defensor nocturno', 'Derrota a un lobo'], ['night', '🌅', 'Superviviente', 'Sobrevive tu primera noche'],
   ['ally', '🤝', 'Buena compañía', 'Contrata a un aliado'], ['d5', '⚠️', 'Veterano', 'Sobrevive 5 noches'],
   ['rich', '💰', 'Magnate', 'Cobra 1M de monedas en total'], ['team', '👥', 'Trabajo en equipo', 'Juega con un amigo']];
@@ -1050,7 +1060,8 @@ const nf = n => {
   while (n >= 1000) { n /= 1000; i++; }
   return +n.toFixed(n < 10 ? 2 : n < 100 ? 1 : 0) + SF[i];
 };
-const fresh = () => ({ c: START, b: 0, tot: 0, w: 0, s: 0, a: 0, sh: 0, n: 0, rv: 0, best: 0, ach: [], k: [0, 0, 0], i: [0, 0, 0, 0, 0], m: [0, 0, 0], sx: Math.random() < .5 ? -1 : 1, cr: [null, null, null, null, null, null], o: T.map(() => 0), u: T.map(() => 0), p: PW.map(() => 0), ts: Date.now() });
+const DPC = '#2e7bf6';
+const fresh = () => ({ c: START, b: 0, tot: 0, w: 0, s: 0, a: 0, sh: 0, n: 0, rv: 0, best: 0, ach: [], k: [0, 0, 0], i: [0, 0, 0, 0, 0], m: [0, 0, 0], pc: DPC, cr: [null, null, null, null, null, null], o: T.map(() => 0), u: T.map(() => 0), p: PW.map(() => 0), ts: Date.now() });
 const norm = s => {
   if (!s || !s.o || !s.u || s.o.length !== T.length || s.u.length !== T.length || !isFinite(s.c)) return null;
   ['b', 'tot', 'w', 's', 'a', 'sh', 'n', 'rv', 'best'].forEach(k => { s[k] = +s[k] || 0; });
@@ -1062,7 +1073,7 @@ const norm = s => {
   while (s.i.length < 5) s.i.push(0);
   if (!Array.isArray(s.m)) s.m = [];
   while (s.m.length < 3) s.m.push(0);
-  if (s.sx !== 1 && s.sx !== -1) s.sx = Math.random() < .5 ? -1 : 1;
+  if (!/^#[0-9a-f]{6}$/i.test(s.pc)) s.pc = DPC;
   if (!Array.isArray(s.cr)) s.cr = [];
   while (s.cr.length < 6) s.cr.push(null);
   if (!Array.isArray(s.p)) s.p = [];
@@ -1075,6 +1086,7 @@ const ips = () => T.reduce((a, t, i) => a + S.o[i] * t[3] * 2 ** S.u[i], 0) * 1.
 const bc = i => T[i][2] * R ** S.o[i];
 const uc = i => T[i][2] * 8 * 4 ** S.u[i];
 const pc = j => PW[j][2] * PW[j][3] ** S.p[j];
+const shp = j => Math.round(SI[j][3] * (1 + S.n * .5));
 const spd = () => 9 * (1 + .12 * S.p[0]);
 const tier = () => Math.floor(S.n / 5);
 const quota = () => Math.min(80, Math.round((6 + S.n * 2.2) * (1 + .4 * tier())));
@@ -1086,20 +1098,25 @@ let dlg, ren, scn, cam, clk, raf, pl, amb, dl, cD, cN, camK = 1, t = 0, hT = 0, 
 let dayT = 6, wasN = false, sp = 0, spn = 0, cdA = 0, cdB = 0, cdC = 0, swing = 0, held = '', hp = 100, hg = 100, th = 100, ac = 0, tab = 0, dtxt = '';
 let jx = 0, jy = 0, keys = {}, subT = 0, cvT = 0, sd = 7, selC = 0, boss = null, inv = 0;
 let AX, mute = false, amS = null, amA = null, amT = null, NB = null;
-const P = [], ND = [], E = [], A = [], AL = [], FX = [], TL = {}, MC = {}, CP = [];
-const LK = [{ x: -45, z: 10, r: 7 }, { x: 50, z: -35, r: 8 }, { x: -20, z: -60, r: 7 }, { x: 30, z: 42, r: 6 }];
-const WB = 96, bZ = 80, bX = () => S.sx * 65;
-let BG = null;
+let MF = null, SLOT = 0, shNear = false, lampOn = null, wm = null, stars = null, ffl = null, busy = false, scanC = [], scanT = 0;
+const E = [], A = [], AL = [], FX = [], TL = {}, MC = {}, ND = [], FARMS = [], CL = [];
+const FFN = 60, FB = new Float32Array(FFN * 3);
+const LK = [{ x: -45, z: 22, r: 7 }, { x: 52, z: -30, r: 8 }, { x: -22, z: -56, r: 7 }, { x: 30, z: 40, r: 6 }];
+const WB = 108, SHP = { x: 9, z: -9 };
+let CMat = null, LM = null;
 const myId = Math.random().toString(36).slice(2, 8);
-const mp = { code: '', ch: null, ok: false, peers: {}, pT: 0 };
-const who = () => (nm ? '@' + nm : '') + (mp.ch ? ' · ' + (mp.code === 'publico' ? '🌍 Público' : '🔒 ' + mp.code) + ' · ' + (Object.keys(mp.peers).length + 1) + '👥' : '');
-const unlocked = i => i === 0 || S.o[i - 1] > 0 || S.o[i] > 0;
+const mp = { code: '', ch: null, ok: false, peers: {}, pT: 0, slot: -1, res: null, tk: 0 };
+const who = () => (nm ? '@' + nm : '') + (mp.ch ? ' · ' + (mp.code.startsWith('pub') ? '🌍 Servidor ' + mp.code.slice(3) : '🔒 ' + mp.code) + ' · ' + (Object.keys(mp.peers).length + 1) + '/4👥' : ' · 🌱 Solo');
 const sr = () => (sd = sd * 16807 % 2147483647) / 2147483647;
 const mat = c => MC[c] || (MC[c] = new THREE.MeshLambertMaterial({ color: c }));
 const mk = (w, h, d, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.castShadow = m.receiveShadow = true; return m; };
 const bx = (k, w, h, d, x, y, z, c) => { const m = mk(w, h, d, c); m.position.set(x, y, z); k.add(m); return m; };
 const rnd = () => Math.random() * 2 - 1;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
+const hexOk = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
+const safe = o => Math.abs(o.x) > 42 && Math.abs(o.z) > 60; /* zona de granjas: sin PvP */
+const blocked = (x, z, p) => (Math.abs(x) > 42 - p && Math.abs(z) > 60 - p) || Math.hypot(x, z) < 19 + p || Math.abs(z) < 4 + p || Math.abs(x) < 4 + p ||
+  Math.abs(Math.abs(x) - 90) < 4 + p || Math.hypot(x + 26, z + 30) < 5 + p || LK.some(l => Math.hypot(x - l.x, z - l.z) < l.r + 1.5 + p);
 const toast = (m, ms) => {
   const e = g('tyt'); e.textContent = m; e.style.opacity = 1;
   clearTimeout(tm); tm = setTimeout(() => { e.style.opacity = 0; }, ms || 2600);
@@ -1214,7 +1231,7 @@ const rank = async () => {
 /* ---------- Modelos ---------- */
 const person = c => {
   const p = new THREE.Group(), L = [];
-  bx(p, 1, 1.2, .6, 0, 1.8, 0, c || '#2e7bf6');
+  p.body = bx(p, 1, 1.2, .6, 0, 1.8, 0, c || DPC);
   bx(p, .8, .8, .8, 0, 2.85, 0, '#ffd23f');
   bx(p, .14, .14, .05, -.2, 2.95, .41, '#111'); bx(p, .14, .14, .05, .2, 2.95, .41, '#111');
   [[-.75, 2.35, '#ffd23f'], [.75, 2.35, '#ffd23f'], [-.25, 1.2, '#3fa34d'], [.25, 1.2, '#3fa34d']].forEach(a => {
@@ -1296,25 +1313,27 @@ const wolf = big => {
 const node = r => {
   const grp = new THREE.Group();
   let x, z, n = 0;
-  do { x = (sr() * 2 - 1) * 92; z = (sr() * 2 - 1) * 92; n++; }
-  while (n < 30 && (Math.hypot(x, z) < 20 || (Math.abs(x) > 32 && z > 41) || LK.some(l => Math.hypot(x - l.x, z - l.z) < l.r + 2.5)));
+  do { x = (sr() * 2 - 1) * 100; z = (sr() * 2 - 1) * 100; n++; } while (n < 80 && blocked(x, z, 2));
+  const rot = sr() * 3, ph = sr() * 6;
+  if (blocked(x, z, 2)) return;
   let pv = null;
-  if (r) { const m = bx(grp, 1.7, 1.1, 1.5, 0, .55, 0, '#8a8f98'); m.rotation.y = sr() * 3; bx(grp, .9, .6, .8, .8, .3, .6, '#9aa0a8'); }
+  if (r) { const m = bx(grp, 1.7, 1.1, 1.5, 0, .55, 0, '#8a8f98'); m.rotation.y = rot; bx(grp, .9, .6, .8, .8, .3, .6, '#9aa0a8'); }
   else {
     bx(grp, .6, 2, .6, 0, 1, 0, '#7b5230'); pv = new THREE.Group(); pv.position.y = 2; grp.add(pv);
     bx(pv, 2.3, 1.7, 2.3, 0, 1, 0, '#2f8f46'); bx(pv, 1.5, 1.3, 1.5, 0, 2.3, 0, '#3aa356');
   }
   grp.position.set(x, 0, z);
   scn.add(grp);
-  ND.push({ g: grp, pv, ph: sr() * 6, r, hp: r ? 5 : 4, mhp: r ? 5 : 4, rt: 0, an: 0 });
+  ND.push({ g: grp, pv, ph, r, hp: r ? 5 : 4, mhp: r ? 5 : 4, rt: 0, an: 0 });
 };
-const tag = s => {
+const tag = (s, k, y) => {
+  k = k || 1;
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
   const x = c.getContext('2d');
   x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(0, 0, 256, 64);
   x.fillStyle = '#fff'; x.font = '700 30px sans-serif'; x.textAlign = 'center'; x.fillText(String(s).slice(0, 14), 128, 43);
   const sp2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
-  sp2.scale.set(3.2, .8, 1); sp2.position.y = 4.2;
+  sp2.scale.set(3.2 * k, .8 * k, 1); sp2.position.y = y || 4.2;
   return sp2;
 };
 const bubble = (m, txt) => {
@@ -1338,35 +1357,91 @@ const bubUpd = m => {
   b.s.material.opacity = a > 5 ? 1 - (a - 5) : 1;
 };
 const grass = () => {
-  const n = 1800, im = new THREE.InstancedMesh(new THREE.BoxGeometry(.12, .6, .12), mat('#3f9b3f'), n), o = new THREE.Object3D();
+  const n = 2200, im = new THREE.InstancedMesh(new THREE.BoxGeometry(.12, .6, .12), mat('#3f9b3f'), n), o = new THREE.Object3D();
   let c = 0;
-  for (let k = 0; c < n && k < 9000; k++) {
-    const x = rnd() * 95, z = rnd() * 95;
-    if (Math.hypot(x, z) < 16 || (Math.abs(x) > 32 && z > 41)) continue;
-    if (LK.some(l => Math.hypot(x - l.x, z - l.z) < l.r + 1.2)) continue;
+  for (let k = 0; c < n && k < 12000; k++) {
+    const x = rnd() * 104, z = rnd() * 104;
+    if (blocked(x, z, 0)) continue;
     o.position.set(x, .3, z); o.rotation.set(rnd() * .25, Math.random() * 3, rnd() * .25); o.scale.setScalar(.7 + Math.random() * .9);
     o.updateMatrix(); im.setMatrixAt(c++, o.matrix);
   }
   im.count = c; scn.add(im);
 };
-const buildBase = () => {
-  if (BG) scn.remove(BG);
-  BG = new THREE.Group(); scn.add(BG);
-  P.length = 0; CP.length = 0;
-  const BX = bX(), s = S.sx;
-  bx(BG, 3.2, 2.4, 3, BX, 1.2, bZ, '#c0392b'); bx(BG, 3.6, .4, 3.4, BX, 2.6, bZ, '#f1c40f');
-  T.forEach((_, i) => {
-    const cx = BX + ((i % 4) - 1.5) * 10, cz = bZ - 10 - (i >> 2) * 10, grp = new THREE.Group();
-    bx(grp, 8, .12, 8, cx, .06, cz, '#8d6e3f');
-    [[8.4, .25, 0, 4], [8.4, .25, 0, -4], [.25, 8.4, 4, 0], [.25, 8.4, -4, 0]].forEach(f => bx(grp, f[0], .9, f[1], cx + f[2], .45, cz + f[3], '#e8d8b0'));
-    BG.add(grp); P.push({ grp, cx, cz, an: [] });
-  });
-  for (let k = 0; k < 2; k++) for (let j = 0; j < 3; j++) {
-    const x = BX - s * (24 + 4 * k), z = bZ - 14 + 5 * j;
-    bx(BG, 3, .15, 3, x, .08, z, '#6b4423');
-    const m = new THREE.Group();
-    [[-.8, -.8], [.8, -.8], [-.8, .8], [.8, .8]].forEach(a => bx(m, .3, 1, .3, a[0], .5, a[1], '#6fbf4a'));
-    m.position.set(x, .15, z); m.visible = false; BG.add(m); CP.push({ x, z, m });
+const flowers = () => {
+  const n = 700, im = new THREE.InstancedMesh(new THREE.BoxGeometry(.2, .4, .2), new THREE.MeshLambertMaterial({ color: 0xffffff }), n), o = new THREE.Object3D(), col = new THREE.Color();
+  const cs = ['#ff6b8a', '#ffd93d', '#ffffff', '#b57bff', '#ff9a3c', '#6ec6ff'];
+  let c = 0;
+  for (let k = 0; c < n && k < 14000; k++) {
+    const x = rnd() * 104, z = rnd() * 104;
+    if (blocked(x, z, 0.5)) continue;
+    o.position.set(x, .25, z); o.rotation.set(0, Math.random() * 3, 0); o.scale.setScalar(.8 + Math.random() * .6);
+    o.updateMatrix(); im.setMatrixAt(c, o.matrix); im.setColorAt(c, col.set(cs[Math.random() * cs.length | 0])); c++;
+  }
+  im.count = c; if (im.instanceColor) im.instanceColor.needsUpdate = true; scn.add(im);
+};
+const forest = () => {
+  const n = 180, tr = new THREE.InstancedMesh(new THREE.BoxGeometry(.7, 3, .7), mat('#6b4423'), n), cn = new THREE.InstancedMesh(new THREE.BoxGeometry(3.2, 3.4, 3.2), mat('#2c7a3f'), n), o = new THREE.Object3D();
+  for (let i = 0; i < n; i++) {
+    const side = i % 4, u = (Math.random() * 2 - 1) * 118, d = 112 + Math.random() * 8, s = .8 + Math.random() * .9;
+    const x = side < 2 ? (side ? d : -d) : u, z = side < 2 ? u : (side === 2 ? d : -d);
+    o.position.set(x, 1.5 * s, z); o.scale.setScalar(s); o.updateMatrix(); tr.setMatrixAt(i, o.matrix);
+    o.position.set(x, 4.2 * s, z); o.updateMatrix(); cn.setMatrixAt(i, o.matrix);
+  }
+  scn.add(tr, cn);
+};
+const lamp = (x, z) => {
+  bx(scn, .25, 3.4, .25, x, 1.7, z, '#4a4038');
+  const h = new THREE.Mesh(new THREE.BoxGeometry(.7, .6, .7), LM); h.position.set(x, 3.6, z); scn.add(h);
+};
+const setSign = (fm, txt) => {
+  if (fm.sign) { fm.grp.remove(fm.sign); fm.sign.material.map.dispose(); fm.sign.material.dispose(); }
+  const s = tag(txt, 1.4, 7.2); s.position.x = fm.hx; s.position.z = fm.hz; fm.grp.add(s); fm.sign = s;
+};
+const clearFarm = fm => {
+  fm.P.forEach(p => { while (p.an.length) p.grp.remove(p.an.pop()); });
+  fm.o = T.map(() => 0); setSign(fm, 'Libre');
+};
+const buildFarms = () => {
+  for (let s = 0; s < 4; s++) {
+    const sx = s & 1 ? 1 : -1, sz = s & 2 ? 1 : -1, grp = new THREE.Group(), fz = -sz;
+    scn.add(grp);
+    const W = (a, b) => ({ x: sx * (104 - a), z: sz * (104 - b) });
+    const fb = (w, h, d, a, b, y, c) => { const q = W(a, b); return bx(grp, w, h, d, q.x, y, q.z, c); };
+    const H = W(14, 10), fm = { s, sx, sz, grp, P: [], CP: [], o: T.map(() => 0), sign: null, hx: H.x, hz: H.z, c: W(30, 22) };
+    const pad = W(30, 21); bx(grp, 62, .03, 46, pad.x, .015, pad.z, '#bfae82');
+    /* Casa */
+    bx(grp, 6, 3.4, 5, H.x, 1.7, H.z, '#d9a066');
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(5, 2.6, 4), mat('#b03a2e')); roof.rotation.y = Math.PI / 4; roof.scale.set(.9, 1, .78);
+    roof.position.set(H.x, 4.7, H.z); roof.castShadow = true; grp.add(roof);
+    bx(grp, 1.3, 2.3, .2, H.x, 1.15, H.z + fz * 2.55, '#5a3a1e');
+    [-1.9, 1.9].forEach(k => bx(grp, .9, .9, .2, H.x + k, 2, H.z + fz * 2.55, '#9bd6f5'));
+    bx(grp, .8, 2, .8, H.x - sx * 1.8, 4.6, H.z, '#8a8f98');
+    bx(grp, 3, .15, 1.6, H.x, .08, H.z + fz * 3.6, '#a07a4a');
+    for (let k = 0; k < 4; k++) { const q = W(9.5, 6.5 + k * 1.4); bx(grp, .5, .2, .5, q.x, .1, q.z, '#4f8f3a'); bx(grp, .3, .4, .3, q.x, .35, q.z, ['#ff6b8a', '#ffd93d', '#b57bff', '#ff9a3c'][k]); }
+    /* Corrales */
+    T.forEach((x, i) => {
+      const a = 25 + (i % 4) * 10, b = 14 + (i >> 2) * 10, C = W(a, b), g2 = new THREE.Group();
+      bx(g2, 8, .12, 8, C.x, .06, C.z, '#8d6e3f');
+      [[8.4, .25, 0, 4], [8.4, .25, 0, -4], [.25, 8.4, 4, 0], [.25, 8.4, -4, 0]].forEach(f => bx(g2, f[0], .9, f[1], C.x + f[2], .45, C.z + f[3], '#e8d8b0'));
+      const lb = tag(x[0], .7, 2.6); lb.position.x = C.x; lb.position.z = C.z; g2.add(lb);
+      grp.add(g2); fm.P.push({ grp: g2, cx: C.x, cz: C.z, an: [] });
+    });
+    /* Huertos junto a la casa */
+    [4, 9].forEach(a => [22, 27.5, 33].forEach(b => {
+      const q = W(a, b);
+      bx(grp, 3, .15, 3, q.x, .08, q.z, '#6b4423');
+      const m = new THREE.Group();
+      [[-.8, -.8], [.8, -.8], [-.8, .8], [.8, .8]].forEach(c => bx(m, .3, 1, .3, c[0], .5, c[1], '#6fbf4a'));
+      m.position.set(q.x, .15, q.z); m.visible = false; grp.add(m); fm.CP.push({ x: q.x, z: q.z, m });
+    }));
+    /* Decoración de la granja */
+    const sc = W(6.5, 18);
+    bx(grp, .15, 2.2, .15, sc.x, 1.1, sc.z, '#7b5230'); bx(grp, 1.6, .15, .15, sc.x, 1.8, sc.z, '#7b5230');
+    bx(grp, .5, .5, .5, sc.x, 2.45, sc.z, '#e8c07a'); bx(grp, .85, .15, .85, sc.x, 2.8, sc.z, '#7b5230'); bx(grp, .45, .4, .1, sc.x, 1.5, sc.z + fz * .1, '#2e7bf6');
+    [[5, 38], [9, 38], [7, 39.8]].forEach((a, k) => { const q = W(a[0], a[1]); bx(grp, 1.5, 1.1, 1.1, q.x, .55 + (k === 2 ? 1.1 : 0), q.z, '#d8b44a'); });
+    const bk = W(14, 14.6); bx(grp, .12, 1.3, .12, bk.x + 1.6, .65, bk.z, '#7b5230'); bx(grp, .6, .45, .4, bk.x + 1.6, 1.4, bk.z, '#c0392b');
+    setSign(fm, 'Libre');
+    FARMS.push(fm);
   }
 };
 const world = () => {
@@ -1374,39 +1449,77 @@ const world = () => {
   ren.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
   ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap;
   cD = new THREE.Color(0x8fd3f4); cN = new THREE.Color(0x0a0f2c);
-  scn = new THREE.Scene(); scn.background = cD.clone(); scn.fog = new THREE.Fog(0x8fd3f4, 45, 115);
-  cam = new THREE.PerspectiveCamera(50, 1, .1, 200);
+  scn = new THREE.Scene(); scn.background = cD.clone(); scn.fog = new THREE.Fog(0x8fd3f4, 55, 135);
+  cam = new THREE.PerspectiveCamera(50, 1, .1, 260);
   amb = new THREE.AmbientLight(0xffffff, .8); dl = new THREE.DirectionalLight(0xffffff, .55); dl.position.set(10, 25, 8);
   dl.castShadow = true; dl.shadow.mapSize.set(1024, 1024);
   const sc = dl.shadow.camera; sc.left = sc.bottom = -32; sc.right = sc.top = 32; sc.near = 1; sc.far = 90;
   scn.add(amb, dl, dl.target);
-  const gr = mk(210, .1, 210, '#5cb85c'); gr.position.set(0, -.05, 0); scn.add(gr);
-  /* Plaza central */
-  const pz = new THREE.Mesh(new THREE.CylinderGeometry(15, 15, .08, 32), mat('#b8b2a7')); pz.position.y = .04; pz.receiveShadow = true;
-  const pr = new THREE.Mesh(new THREE.CylinderGeometry(4.5, 4.5, .25, 24), mat('#8d8a84')); pr.position.y = .12; pr.receiveShadow = true;
-  scn.add(pz, pr);
-  [[-11, -11], [11, -11], [-11, 11], [11, 11]].forEach(a => { bx(scn, 1.2, 3, 1.2, a[0], 1.5, a[1], '#9b968c'); bx(scn, 1.6, .4, 1.6, a[0], 3.1, a[1], '#c9c3b8'); });
-  /* Caminos y terrenos de las bases (esquinas izquierda y derecha) */
-  [-1, 1].forEach(sd2 => {
-    const m = mk(5, .02, Math.hypot(65, 80), '#dccaa0'); m.position.set(sd2 * 32.5, .01, 40); m.rotation.y = Math.atan2(sd2 * 65, 80); scn.add(m);
-    bx(scn, 60, .03, 46, sd2 * 64, .015, 65, '#cdb98a');
-  });
+  CMat = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: .92, fog: false });
+  LM = new THREE.MeshBasicMaterial({ color: '#6d6a60' });
+  const gr = mk(250, .1, 250, '#5cb85c'); gr.position.set(0, -.05, 0); scn.add(gr);
+  /* Plaza central, fuente y caminos continuos */
+  const pz = new THREE.Mesh(new THREE.CylinderGeometry(15, 15, .08, 32), mat('#b8b2a7')); pz.position.y = .04; pz.receiveShadow = true; scn.add(pz);
+  const fo = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.4, .5, 20), mat('#9b968c')); fo.position.y = .25; fo.castShadow = fo.receiveShadow = true;
+  const fw = new THREE.Mesh(new THREE.CylinderGeometry(2.7, 2.7, .54, 20), mat('#5ab0ff')); fw.position.y = .27;
+  scn.add(fo, fw); bx(scn, .6, 1.8, .6, 0, 1.2, 0, '#c9c3b8'); bx(scn, 1.4, .3, 1.4, 0, 2.2, 0, '#d9d3c8');
+  const road = (x, z, w, d) => { const m = mk(w, .03, d, '#d8c79a'); m.castShadow = false; m.position.set(x, .025, z); scn.add(m); };
+  road(0, 0, 200, 5); road(0, 0, 5, 200);
+  [-1, 1].forEach(a => [-1, 1].forEach(b => road(a * 90, b * 46, 5, 92)));
   LK.forEach(l => {
     const s = new THREE.Mesh(new THREE.CylinderGeometry(l.r + .9, l.r + .9, .06, 28), mat('#e6d7a3')); s.position.set(l.x, .03, l.z);
     const w = new THREE.Mesh(new THREE.CylinderGeometry(l.r, l.r, .1, 28), mat('#3d8fe0')); w.position.set(l.x, .06, l.z);
     s.receiveShadow = w.receiveShadow = true; scn.add(s, w);
   });
+  buildFarms();
+  /* Tienda del centro */
+  const sx = SHP.x, sz = SHP.z;
+  [[-3.2, -3.6], [3.2, -3.6], [-3.2, .7], [3.2, .7]].forEach(a => bx(scn, .3, 3.6, .3, sx + a[0], 1.8, sz + a[1], '#7b5230'));
+  bx(scn, 7.8, .35, 5.4, sx, 3.75, sz - 1.45, '#c0392b');
+  [-2.7, -.9, .9, 2.7].forEach(k => bx(scn, .9, .37, 5.4, sx + k, 3.76, sz - 1.45, '#f5f0e6'));
+  bx(scn, 7, 3.3, .3, sx, 1.65, sz - 3.8, '#a8855a'); bx(scn, 6, 1.1, 1.2, sx, .55, sz, '#8d6e3f'); bx(scn, 6.2, .12, 1.4, sx, 1.14, sz, '#c9a36a');
+  ['#e53935', '#fdd835', '#43a047', '#fb8c00', '#8e24aa'].forEach((c, k) => bx(scn, .5, .5, .5, sx - 2.2 + k * 1.1, 1.45, sz, c));
+  [-2.4, 0, 2.4].forEach(k => bx(scn, 1.6, .15, .7, sx + k, 1.8, sz - 3.4, '#6b4423'));
+  const kp = person('#2a8f6a'); kp.position.set(sx, 0, sz - 2.3); kp.add(tag('Tendero')); scn.add(kp);
+  const ts = tag('🏪 TIENDA', 2, 5.4); ts.position.x = sx; ts.position.z = sz; scn.add(ts);
+  /* Ambientación */
+  [-80, -60, -40, 40, 60, 80].forEach(v => { lamp(v, 3.8); lamp(3.8, v); });
+  [-1, 1].forEach(a => [-1, 1].forEach(b => [22, 44, 66, 88].forEach(v => lamp(a * 86.2, b * v))));
+  [[-12, -12], [-12, 12], [12, 12]].forEach(a => lamp(a[0], a[1]));
+  [[-9.5, 6], [-9.5, -6], [9.5, 6]].forEach(a => {
+    bx(scn, 2.2, .2, .7, a[0], .55, a[1], '#8a5a2b'); bx(scn, 2.2, .7, .15, a[0], 1, a[1] - .35, '#8a5a2b');
+    [-.9, .9].forEach(k => bx(scn, .15, .5, .5, a[0] + k, .25, a[1], '#4a3322'));
+  });
+  const wx = -26, wz = -30;
+  bx(scn, 3.2, 7, 3.2, wx, 3.5, wz, '#d8cfc0'); bx(scn, 1, 1.6, .2, wx, .8, wz + 1.65, '#5a3a1e');
+  const cone = new THREE.Mesh(new THREE.ConeGeometry(2.8, 2.4, 4), mat('#9b3a2e')); cone.rotation.y = Math.PI / 4; cone.position.set(wx, 8.2, wz); cone.castShadow = true; scn.add(cone);
+  wm = new THREE.Group(); wm.position.set(wx, 6.2, wz + 2); bx(wm, .6, .6, .6, 0, 0, 0, '#6b4423');
+  [0, 1].forEach(k => { const b = bx(wm, .55, 8.5, .15, 0, 0, 0, '#f3eee2'); b.rotation.z = k * Math.PI / 2; }); scn.add(wm);
+  for (let i = 0; i < 9; i++) {
+    const c = new THREE.Group();
+    [[0, 0, 0, 8, 2, 4], [3, .6, 1, 5, 2, 3], [-3, .4, -1, 5, 1.6, 3]].forEach(a => { const m = new THREE.Mesh(new THREE.BoxGeometry(a[3], a[4], a[5]), CMat); m.position.set(a[0], a[1], a[2]); c.add(m); });
+    c.position.set(rnd() * 130, 38 + Math.random() * 10, rnd() * 130); scn.add(c); CL.push(c);
+  }
+  const sn = 260, spos = new Float32Array(sn * 3);
+  for (let i = 0; i < sn; i++) { const a = Math.random() * 6.283, e = .2 + Math.random() * 1.3; spos[i * 3] = Math.cos(a) * Math.cos(e) * 95; spos[i * 3 + 1] = Math.sin(e) * 95; spos[i * 3 + 2] = Math.sin(a) * Math.cos(e) * 95; }
+  const sgeo = new THREE.BufferGeometry(); sgeo.setAttribute('position', new THREE.BufferAttribute(spos, 3));
+  stars = new THREE.Points(sgeo, new THREE.PointsMaterial({ color: 0xffffff, size: 2, sizeAttenuation: false, transparent: true, opacity: 0, fog: false }));
+  stars.frustumCulled = false; scn.add(stars);
+  for (let i = 0; i < FFN; i++) { FB[i * 3] = rnd() * 22; FB[i * 3 + 1] = .6 + Math.random() * 2.4; FB[i * 3 + 2] = rnd() * 16; }
+  const fgeo = new THREE.BufferGeometry(); fgeo.setAttribute('position', new THREE.BufferAttribute(new Float32Array(FFN * 3), 3));
+  ffl = new THREE.Points(fgeo, new THREE.PointsMaterial({ color: 0xd9ff7a, size: 4, sizeAttenuation: false, transparent: true, opacity: 0 }));
+  ffl.frustumCulled = false; scn.add(ffl);
   sd = 7;
-  grass();
-  for (let i = 0; i < 80; i++) node(0);
-  for (let i = 0; i < 30; i++) node(1);
-  pl = person(); scn.add(pl);
+  grass(); flowers(); forest();
+  for (let i = 0; i < 110; i++) node(0);
+  for (let i = 0; i < 40; i++) node(1);
+  pl = person(S.pc); scn.add(pl);
   ['axe', 'pick', 'sword'].forEach(k => { TL[k] = tool(k); pl.L[1].add(TL[k]); });
 };
 
 /* ---------- Lógica ---------- */
-const sync = i => {
-  const p = P[i], n = Math.min(S.o[i], 12);
+const syncPen = (fm, i, cnt, u) => {
+  const p = fm.P[i], n = Math.min(cnt, 12);
   while (p.an.length > n) p.grp.remove(p.an.pop());
   while (p.an.length < n) {
     const a = critter(i);
@@ -1414,26 +1527,42 @@ const sync = i => {
     a.position.set(p.cx + rnd() * 3, 0, p.cz + rnd() * 3);
     p.grp.add(a); p.an.push(a);
   }
-  const sc = (.55 + i * .07) * (1 + .07 * Math.min(S.u[i], 8));
+  const sc = (.55 + i * .07) * (1 + .07 * Math.min(u, 8));
   p.an.forEach(a => a.scale.setScalar(sc));
 };
+const sync = i => syncPen(MF, i, S.o[i], S.u[i]);
+const vis = () => FARMS.forEach(f => { const o = f === MF ? S.o : f.o; f.P.forEach((p, i) => { p.grp.visible = i === 0 || o[i - 1] > 0 || o[i] > 0; }); });
+const home = () => {
+  const fz = -MF.sz;
+  pl.position.set(MF.hx, 0, MF.hz + fz * 6.4); pl.rotation.y = fz > 0 ? 0 : Math.PI;
+};
 const syncAl = () => {
-  const n = S.p[6];
+  const n = S.p[6], fz = -MF.sz;
   while (AL.length > n) scn.remove(AL.pop());
   while (AL.length < n) {
     const a = person('#d94f4f'), k = AL.length, w = tool('sword');
     w.visible = true; a.L[1].add(w);
-    a.position.set(bX() + (k % 2 ? 3 : -3), 0, bZ - 6 - (k >> 1) * 3.5); a.hm = { x: a.position.x, z: a.position.z }; a.cd = 0; a.sw = 0;
+    a.position.set(MF.hx + (k % 2 ? 3.8 : -3.8), 0, MF.hz + fz * (8 + (k >> 1) * 3.5)); a.hm = { x: a.position.x, z: a.position.z }; a.cd = 0; a.sw = 0;
     scn.add(a); AL.push(a);
   }
 };
-const cv = () => CP.forEach((c, j) => {
+const cv = () => MF.CP.forEach((c, j) => {
   const d = S.cr[j]; c.m.visible = !!d;
   if (!d) return;
   const pr = Math.min(1, (Date.now() - d[1]) / 1000 / CR[d[0]][2]);
   c.m.scale.y = .25 + pr * .75;
   c.m.children.forEach(b => { b.material = mat(pr >= 1 ? CC[d[0]] : '#6fbf4a'); });
 });
+const enter = s => {
+  SLOT = s; MF = FARMS[s];
+  FARMS.forEach(f => clearFarm(f));
+  setSign(MF, '@' + (nm || 'Jugador'));
+  pl.body.material = mat(S.pc);
+  AL.forEach(a => scn.remove(a)); AL.length = 0;
+  E.forEach(e => scn.remove(e)); E.length = 0; hideBoss();
+  T.forEach((_, i) => sync(i)); syncAl(); cv(); vis(); home();
+  if (cam) cam.position.set(pl.position.x, 15 * camK, pl.position.z + 13 * camK);
+};
 const rw = (id, ico, two) => `<div class="tyw" id="${id}"><span>${ico}</span><div><b></b><small></small></div><div class="tyg"><button></button>${two ? '<button class="u"></button>' : ''}</div></div>`;
 const set = (id, a, b, c, cd, d, dd) => {
   const x = g(id).children, bt = x[2].children;
@@ -1441,6 +1570,7 @@ const set = (id, a, b, c, cd, d, dd) => {
   bt[0].textContent = c; bt[0].disabled = cd;
   if (bt[1]) { bt[1].textContent = d; bt[1].disabled = dd; }
 };
+const unlocked = i => i === 0 || S.o[i - 1] > 0 || S.o[i] > 0;
 const upd = () => {
   g('tyc2').textContent = '🪙 ' + nf(S.c);
   g('tyi').textContent = '+' + nf(ips()) + '/s';
@@ -1448,6 +1578,10 @@ const upd = () => {
   g('tygs').textContent = nf(S.b); g('tyab').textContent = S.a; g('tysh').textContent = S.sh;
   g('tyhp').style.width = Math.max(0, hp) + '%'; g('tyhg').style.width = hg + '%'; g('tyth').style.width = th + '%';
   g('tyd').textContent = dtxt; g('tyn').textContent = who();
+  if (!g('tysp').hidden) SI.forEach((x, j) => {
+    const have = x[4] === 'k' && S.k[x[5]], c = shp(j);
+    set('xs' + j, x[1], x[2], have ? 'Tienes ✅' : '🪙 ' + nf(c), have || S.c < c);
+  });
   if (g('tys').hidden) return;
   if (tab === 0) T.forEach((x, i) => {
     const e = g('ta' + i); e.hidden = !unlocked(i);
@@ -1476,7 +1610,7 @@ const buy = i => {
   if (S.c < c) return toast('Te faltan 🪙 ' + nf(c - S.c), 1200);
   S.c -= c; S.o[i]++; sync(i); ach('first'); snd('buy');
   if (S.o[i] === 1 && T[i + 1]) toast('🔓 Nuevo animal: ' + T[i + 1][1]);
-  upd(); save();
+  vis(); upd(); save();
 };
 const upg = i => {
   const c = uc(i);
@@ -1500,6 +1634,22 @@ const craft = j => {
   if (S.k[0] && S.k[1]) ach('craft');
   upd(); save();
 };
+const shopBuy = j => {
+  const x = SI[j], c = shp(j);
+  if (S.c < c) return toast('Te faltan 🪙 ' + nf(c - S.c), 1200);
+  if (x[4] === 'k' && S.k[x[5]]) return;
+  if (x[4] === 'h' && hp >= 100) return toast('Ya tienes la vida completa', 1200);
+  S.c -= c;
+  if (x[4] === 'f') S.i[x[5]]++;
+  else if (x[4] === 'a') S.a += 10;
+  else if (x[4] === 's') S.sh += 6;
+  else if (x[4] === 'k') S.k[x[5]] = 1;
+  else if (x[4] === 'w') { th = Math.min(100, th + 50); snd('drink'); }
+  else if (x[4] === 'h') hp = Math.min(100, hp + 60);
+  snd('buy'); toast('🛒 ' + x[0] + ' ' + x[1] + ' comprado', 1400);
+  if (S.k[0] && S.k[1]) ach('craft');
+  upd(); save();
+};
 const eatIt = j => {
   if (!S.i[j]) return;
   S.i[j]--; hg = Math.min(100, hg + IT[j][2]); th = Math.min(100, th + IT[j][3]); hp = Math.min(100, hp + IT[j][4]);
@@ -1516,15 +1666,19 @@ const collect = quiet => {
   if (S.tot >= 1e6) ach('rich');
   upd(); save(); submit();
 };
+const setColor = c => {
+  if (!hexOk(c)) return;
+  S.pc = c; pl.body.material = mat(c); snd('click'); g('tyco').hidden = true; toast('🎨 Color cambiado', 1200); save();
+};
 
 /* ---------- Muerte, combate y recursos ---------- */
 const hideBoss = () => { boss = null; g('tybo').hidden = true; };
 const wipe = () => {
-  const keep = S.ach, best = Math.max(S.best, S.n), rv = S.rv + 1, uid = S.uid, sx = S.sx;
-  S = fresh(); S.ach = keep; S.best = best; S.rv = rv; S.uid = uid; S.sx = sx;
+  const keep = S.ach, best = Math.max(S.best, S.n), rv = S.rv + 1, uid = S.uid, pcol = S.pc;
+  S = fresh(); S.ach = keep; S.best = best; S.rv = rv; S.uid = uid; S.pc = pcol;
   E.forEach(e => scn.remove(e)); E.length = 0;
   A.forEach(x => scn.remove(x.m)); A.length = 0;
-  T.forEach((_, i) => sync(i)); syncAl(); cv(); hideBoss();
+  T.forEach((_, i) => sync(i)); syncAl(); cv(); vis(); hideBoss();
   hp = 100; hg = 100; th = 100; wasN = false; held = ''; home();
   save(); cloud(true); upd();
 };
@@ -1547,7 +1701,7 @@ const dmg = (e, d, remote) => {
   ach('wolf'); upd();
 };
 const eat = a => {
-  const i = a.tier, p = P[i], k = p.an.indexOf(a);
+  const i = a.tier, p = MF.P[i], k = p.an.indexOf(a);
   if (k < 0) return;
   p.grp.remove(a); p.an.splice(k, 1);
   S.o[i] = Math.max(0, S.o[i] - 1); sync(i); snd('wolf');
@@ -1555,13 +1709,13 @@ const eat = a => {
 };
 const nearA = e => {
   let b = null, bd = 1e9;
-  P.forEach(p => p.an.forEach(a => { const d = dist(a.position, e.position); if (d < bd) { bd = d; b = a; } }));
+  MF.P.forEach(p => p.an.forEach(a => { const d = dist(a.position, e.position); if (d < bd) { bd = d; b = a; } }));
   return b;
 };
 const spawn = () => {
-  const e = wolf();
-  const an = Math.random() * 6.28, rr = 38 + Math.random() * 14;
-  e.position.set(Math.max(-WB, Math.min(WB, bX() + Math.cos(an) * rr)), 0, Math.max(-WB, Math.min(WB, bZ - 10 + Math.sin(an) * rr)));
+  const e = wolf(), c = MF.c;
+  const an = Math.random() * 6.28, rr = 34 + Math.random() * 16;
+  e.position.set(Math.max(-WB, Math.min(WB, c.x + Math.cos(an) * rr)), 0, Math.max(-WB, Math.min(WB, c.z + Math.sin(an) * rr)));
   e.hp = 4 * 1.25 ** Math.min(S.n, 25) * 1.5 ** tier(); e.cd = 0; e.rt = 0; e.fl = 0; e.base = 1.15 + .12 * tier();
   e.scale.setScalar(e.base); scn.add(e); E.push(e);
 };
@@ -1592,6 +1746,10 @@ const shotFx = (x, z, dx, dz) => {
     FX.push({ m, vx: dx * 30 + rnd() * 3, vy: rnd() * .6, vz: dz * 30 + rnd() * 3, life: .3 });
   }
 };
+const openShop = () => {
+  const sp2 = g('tysp'); g('tys').hidden = true; g('tyco').hidden = true;
+  sp2.hidden = !sp2.hidden; snd('click'); upd();
+};
 const act = () => {
   if (t < cdA || hold) return;
   cdA = t + .4; swing = .25;
@@ -1599,7 +1757,8 @@ const act = () => {
   let hit = false;
   E.slice().forEach(e => { if (dist(e.position, ps) < 3.6 + (e.boss ? 3 : 0)) { dmg(e, d); hit = true; } });
   if (hit) { held = 'sword'; snd('sword'); return; }
-  const pj = CP.findIndex(c => Math.hypot(c.x - ps.x, c.z - ps.z) < 3);
+  if (dist(ps, SHP) < 7.5) { swing = 0; held = ''; openShop(); return; }
+  const pj = MF.CP.findIndex(c => Math.hypot(c.x - ps.x, c.z - ps.z) < 3);
   if (pj >= 0) {
     swing = .2; held = ''; const c = S.cr[pj];
     if (!c) { S.cr[pj] = [selC, Date.now()]; snd('plant'); toast('🌱 Plantaste ' + CR[selC][1], 1500); cv(); save(); return; }
@@ -1619,7 +1778,7 @@ const act = () => {
     else toast('💧 Bebes agua…', 900);
     upd(); return;
   }
-  if (nd.r && !S.k[0]) { swing = 0; return toast('Necesitas un pico ⛏️: créalo en 🛒 Craft', 2600); }
+  if (nd.r && !S.k[0]) { swing = 0; return toast('Necesitas un pico ⛏️: créalo en 🛒 o cómpralo en la tienda del centro', 2600); }
   held = nd.r ? 'pick' : S.k[1] ? 'axe' : '';
   pl.rotation.y = Math.atan2(nd.g.position.x - ps.x, nd.g.position.z - ps.z);
   nd.hp -= nd.r ? 1 : S.k[1] ? 2 : 1; snd(nd.r ? 'rock' : 'chop');
@@ -1636,7 +1795,7 @@ const act = () => {
 const shoot = () => {
   if (t < cdB || hold) return;
   if (!S.p[5]) return toast('Compra el Arco 🏹 en 🛒 Mejoras', 2400);
-  if (S.a < 1) return toast('Sin flechas: crea más en 🛒 Craft', 2400);
+  if (S.a < 1) return toast('Sin flechas: crea más en 🛒 Craft o cómpralas en la tienda', 2400);
   cdB = t + .5; S.a--; swing = .15; held = ''; snd('bow');
   let tg = null, bd = 28;
   E.forEach(e => { const d = dist(e.position, pl.position); if (d < bd) { bd = d; tg = e; } });
@@ -1647,11 +1806,11 @@ const shoot = () => {
 };
 const blast = () => {
   if (t < cdC || hold) return;
-  if (!S.k[2]) return toast('Crea la Escopeta 🔫 en 🛒 Craft', 2400);
-  if (S.sh < 1) return toast('Sin cartuchos: crea más en 🛒 Craft', 2400);
+  if (!S.k[2]) return toast('Consigue la Escopeta 🔫 (Craft o tienda del centro)', 2400);
+  if (S.sh < 1) return toast('Sin cartuchos: crea o compra más', 2400);
   cdC = t + .9; S.sh--; swing = .2; held = '';
   const ps = pl.position; let dx = Math.sin(pl.rotation.y), dz = Math.cos(pl.rotation.y), bd = 16, tg = null;
-  Object.values(mp.peers).forEach(p => { const d = Math.hypot(p.x - ps.x, p.z - ps.z); if (d < bd) { bd = d; tg = { x: p.x, z: p.z }; } });
+  Object.values(mp.peers).forEach(p => { if (safe(p)) return; const d = Math.hypot(p.x - ps.x, p.z - ps.z); if (d < bd) { bd = d; tg = { x: p.x, z: p.z }; } });
   E.forEach(e => { const d = dist(e.position, ps); if (d < bd) { bd = d; tg = { x: e.position.x, z: e.position.z }; } });
   if (tg) { const l = Math.hypot(tg.x - ps.x, tg.z - ps.z) || 1; dx = (tg.x - ps.x) / l; dz = (tg.z - ps.z) / l; pl.rotation.y = Math.atan2(dx, dz); }
   shotFx(ps.x, ps.z, dx, dz); snd('shot');
@@ -1666,7 +1825,7 @@ const onShot = d => {
   if (!d || d.i === myId || !scn || hold || !isFinite(d.x + d.z + d.dx + d.dz)) return;
   shotFx(d.x, d.z, d.dx, d.dz); snd('shot');
   if (t < inv) return;
-  if (Math.hypot(pl.position.x - bX(), pl.position.z - (bZ - 10)) < 30) return; /* tu base es zona segura */
+  if (safe(pl.position)) return; /* las granjas son zona segura */
   const px = pl.position.x - d.x, pz = pl.position.z - d.z, r = Math.hypot(px, pz);
   if (r < .1 || r > 16 || (px * d.dx + pz * d.dz) / r < .93) return;
   hp -= 35 * .9 ** S.p[4]; snd('hurt');
@@ -1682,9 +1841,19 @@ const COLS = ['#a855f7', '#f97316', '#14b8a6', '#ec4899', '#eab308', '#6366f1'];
 const peer = d => {
   if (!d || d.i === myId || !scn || !isFinite(d.x + d.z + d.r)) return;
   let p = mp.peers[d.i];
+  const pn = String(d.n || 'Jugador').slice(0, 24);
   if (!p) {
-    const m = person(COLS[d.i.charCodeAt(0) % COLS.length]); m.add(tag(d.n || 'Jugador')); m.position.set(d.x, 0, d.z); scn.add(m);
-    p = mp.peers[d.i] = { m }; ach('team'); toast('👥 ' + (d.n || 'Un jugador') + ' está en el servidor', 2500);
+    const m = person(hexOk(d.c) ? d.c : COLS[d.i.charCodeAt(0) % COLS.length]); m.add(tag(pn)); m.position.set(d.x, 0, d.z); scn.add(m);
+    p = mp.peers[d.i] = { m, s: -1, c: hexOk(d.c) ? d.c : '' }; ach('team'); toast('👥 ' + pn + ' está en el servidor', 2500);
+  }
+  if (hexOk(d.c) && d.c !== p.c) { p.c = d.c; p.m.body.material = mat(d.c); }
+  const s = Number.isInteger(d.s) && d.s >= 0 && d.s < 4 && d.s !== SLOT ? d.s : -1;
+  if (s >= 0) {
+    if (s !== p.s) { if (p.s >= 0) clearFarm(FARMS[p.s]); p.s = s; setSign(FARMS[s], '@' + pn); }
+    if (Array.isArray(d.o) && d.o.length === T.length) {
+      const o = FARMS[s].o = d.o.map(v => Math.max(0, Math.min(12, v | 0)));
+      T.forEach((_, i) => syncPen(FARMS[s], i, o[i], 0));
+    }
   }
   p.x = d.x; p.z = d.z; p.r = d.r; p.t = t;
 };
@@ -1706,14 +1875,57 @@ const sendChat = () => {
   bubble(pl, v); chatLog(nm || 'Yo', v); mpSend('c', { i: myId, n: nm || 'Jugador', m: v }); snd('click');
 };
 const mpOff = () => {
+  mp.tk++;
   if (mp.ch) { try { sb.removeChannel(mp.ch); } catch {} }
   Object.values(mp.peers).forEach(p => scn && scn.remove(p.m));
-  Object.assign(mp, { code: '', ch: null, ok: false, peers: {} });
+  Object.assign(mp, { code: '', ch: null, ok: false, peers: {}, slot: -1, res: null });
+  if (MF) FARMS.forEach(f => { if (f !== MF) clearFarm(f); });
 };
-const mpOn = code => {
-  if (typeof sb === 'undefined' || !sb) { toast('El multijugador necesita tu cuenta', 3000); return false; }
-  mpOff(); mp.code = code;
-  mp.ch = sb.channel('vkf-' + code, { config: { broadcast: { self: false } } })
+const scanStop = () => {
+  clearTimeout(scanT);
+  scanC.forEach(c => { try { sb.removeChannel(c); } catch {} });
+  scanC = [];
+};
+const scan = () => {
+  scanStop();
+  for (let i = 1; i <= NS; i++) {
+    const el = g('svs' + i); if (!el) continue;
+    if (typeof sb === 'undefined' || !sb) { el.textContent = 'Inicia sesión para jugar en línea'; continue; }
+    const c = sb.channel('vkf-pub' + i, { config: { presence: { key: 'scan' + myId + i } } });
+    c.on('presence', { event: 'sync' }, () => {
+      const n = Object.keys(c.presenceState()).length, b = g('sv' + i);
+      if (!b) return;
+      el.textContent = n >= 4 ? '🔴 Lleno · 4/4 granjas' : `${n ? '🟢' : '⚪'} ${n}/4 granjeros`;
+      b.disabled = n >= 4;
+    }).subscribe();
+    scanC.push(c);
+  }
+  scanT = setTimeout(scanStop, 3500);
+};
+const presSync = () => {
+  if (!mp.ch || !mp.ok) return;
+  const st = mp.ch.presenceState(), taken = new Set();
+  let clash = false;
+  Object.keys(st).forEach(k => {
+    if (k === myId) return;
+    (st[k] || []).forEach(m => {
+      if (m && Number.isInteger(m.slot)) { taken.add(m.slot); if (m.slot === mp.slot && k < myId) clash = true; }
+    });
+  });
+  if (mp.slot >= 0 && !clash) return;
+  let s = -1;
+  for (let q = 0; q < 4; q++) if (!taken.has(q)) { s = q; break; }
+  if (s < 0) { if (mp.res) { const r = mp.res; mp.res = null; r(-1); } return; }
+  mp.slot = s;
+  try { mp.ch.track({ slot: s, n: nm || 'Jugador' }); } catch {}
+  if (mp.res) { const r = mp.res; mp.res = null; r(s); } else if (clash) { enter(s); toast('🏡 Cambiaste de granja: otra persona entró al mismo tiempo', 3000); }
+};
+const mpOn = code => new Promise(res => {
+  if (typeof sb === 'undefined' || !sb) { toast('El multijugador necesita tu cuenta', 3000); res(null); return; }
+  mpOff(); scanStop(); mp.code = code; mp.res = res;
+  const tk = mp.tk;
+  mp.ch = sb.channel('vkf-' + code, { config: { broadcast: { self: false }, presence: { key: myId } } })
+    .on('presence', { event: 'sync' }, presSync)
     .on('broadcast', { event: 'p' }, m => peer(m.payload))
     .on('broadcast', { event: 'g' }, m => onShot(m.payload))
     .on('broadcast', { event: 'c' }, m => onChat(m.payload))
@@ -1722,15 +1934,38 @@ const mpOn = code => {
       if (d && d.to === myId && isFinite(d.a)) { S.c += d.a; toast('🔫 Eliminaste a ' + d.n + ' · +🪙 ' + nf(d.a), 3500); snd('coin'); upd(); save(); }
     })
     .on('broadcast', { event: 'bd' }, m => { const d = m.payload; if (d && boss && isFinite(d.f)) dmg(boss, Math.min(d.f, .1) * boss.mhp, 1); })
-    .subscribe(s => { if (s === 'SUBSCRIBED') mp.ok = true; });
-  return true;
+    .subscribe(s => { if (s === 'SUBSCRIBED') { mp.ok = true; later(() => { if (mp.tk === tk) presSync(); }, 700); } });
+  later(() => { if (mp.tk === tk && mp.res) { const r = mp.res; mp.res = null; mpOff(); r(null); } }, 8000);
+});
+const joinMp = async (code, msg) => {
+  if (busy) return;
+  busy = true; toast('🔌 Conectando…', 8000);
+  const s = await mpOn(code); busy = false;
+  if (s === null) return toast('No se pudo conectar. Inicia sesión y revisa tu conexión.', 3500);
+  if (s < 0) { mpOff(); scan(); return toast('🔴 Ese servidor está lleno (4/4)', 3000); }
+  enter(s); VKF.go(); toast(msg(s), 7000);
 };
 
 /* ---------- Bucle ---------- */
-const home = () => pl.position.set(bX(), 0, bZ - 5);
-const ok = (x, z) => Math.abs(x) <= WB && Math.abs(z) <= WB && !(Math.abs(x - bX()) < 2.3 && Math.abs(z - bZ) < 2.2) && LK.every(l => Math.hypot(x - l.x, z - l.z) > l.r);
+const ok = (x, z) => Math.abs(x) <= WB && Math.abs(z) <= WB && FARMS.every(f => Math.abs(x - f.hx) > 3.4 || Math.abs(z - f.hz) > 2.9) &&
+  !(Math.abs(x - SHP.x) < 3.6 && z < SHP.z + .9 && z > SHP.z - 4) && Math.hypot(x + 26, z + 30) > 2.8 && LK.every(l => Math.hypot(x - l.x, z - l.z) > l.r);
 const mmss = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const sm = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
+const deco = (dt, dk, nn, ps) => {
+  CL.forEach(c => { c.position.x += dt * 1.3; if (c.position.x > 135) c.position.x = -135; });
+  const v = 1 - .8 * dk; CMat.color.setRGB(v, v, v);
+  if (wm) wm.rotation.z += dt * .9;
+  if (nn !== lampOn) { lampOn = nn; LM.color.set(nn ? '#ffe9a0' : '#6d6a60'); }
+  stars.position.set(ps.x, 0, ps.z); stars.material.opacity = dk;
+  ffl.material.opacity = dk * .9;
+  if (dk > .02) {
+    const a = ffl.geometry.attributes.position.array;
+    for (let i = 0; i < FFN; i++) {
+      a[i * 3] = ps.x + FB[i * 3] + Math.sin(t * .7 + i) * 1.2; a[i * 3 + 1] = FB[i * 3 + 1] + Math.sin(t * 1.3 + i * 2) * .6; a[i * 3 + 2] = ps.z + FB[i * 3 + 2] + Math.cos(t * .6 + i) * 1.2;
+    }
+    ffl.geometry.attributes.position.needsUpdate = true;
+  }
+};
 const step = dt => {
   if (hold) return;
   t += dt;
@@ -1745,6 +1980,7 @@ const step = dt => {
   scn.background.copy(cD).lerp(cN, dk); scn.fog.color.copy(scn.background);
   amb.intensity = .8 - .5 * dk; dl.intensity = .55 - .4 * dk;
   dl.position.set(ps.x + 12, 28, ps.z + 10); dl.target.position.set(ps.x, 0, ps.z);
+  deco(dt, dk, nn, ps);
   if (nn && !wasN) { spn = 0; sp = 2; snd('night'); toast('🌙 ¡Cae la noche! Protege tus animales de los lobos 🐺', 4500); if (Math.floor((dayT - EPOCH) / CY) % 5 === 4) spawnBoss(); }
   if (!nn && wasN) dawn();
   if (nn && spn < quota() && (sp -= dt) <= 0) { spawn(); spn++; sp = 40 / quota(); }
@@ -1764,8 +2000,8 @@ const step = dt => {
   const sw = mv ? Math.sin(t * 11) * .8 : 0, L = pl.L;
   L[0].rotation.x = sw; L[1].rotation.x = swing ? -1.6 + Math.sin((.25 - swing) * 25) * 1.2 : -sw; L[2].rotation.x = -sw; L[3].rotation.x = sw;
   Object.keys(TL).forEach(k => { TL[k].visible = swing > 0 && held === k; });
-  /* Animales */
-  P.forEach(p => p.an.forEach(a => {
+  /* Animales (todas las granjas) */
+  FARMS.forEach(fm => fm.P.forEach(p => p.an.forEach(a => {
     const u = a.userData;
     if (u.w > 0) { u.w -= dt; a.position.y = 0; return; }
     const dx = u.tx - a.position.x, dz = u.tz - a.position.z, d = Math.hypot(dx, dz);
@@ -1773,7 +2009,7 @@ const step = dt => {
     a.position.x += dx / d * 1.4 * dt; a.position.z += dz / d * 1.4 * dt;
     a.position.y = Math.abs(Math.sin(t * 7 + u.ph)) * .12;
     a.rotation.y = Math.atan2(dx, dz);
-  }));
+  })));
   /* Lobos */
   E.forEach(e => {
     if (e.boss) {
@@ -1788,9 +2024,9 @@ const step = dt => {
       if ((e.rt -= dt) <= 0 || !e.ta || !e.ta.parent) { e.rt = .7; e.ta = nearA(e); }
       tg = e.ta; tp = tg ? tg.position : ps;
     }
-    const dx = tp.x - e.position.x, dz = tp.z - e.position.z, d = Math.hypot(dx, dz) || 1, rg = e.boss ? 4 : 1.5;
-    if (d > rg) { const s2 = (3.6 + Math.min(S.n * .12, 3) + tier() * .4) * (e.boss ? .75 : 1); e.position.x += dx / d * s2 * dt; e.position.z += dz / d * s2 * dt; e.rotation.y = Math.atan2(dx, dz); }
-    else if ((e.cd -= dt) <= 0) { e.cd = 1.2; if (tg) eat(tg); else hurt((8 + S.n * .8) * (1 + .25 * tier()) * (e.boss ? 2.5 : 1)); }
+    const dx = tp.x - e.position.x, dz = tp.z - e.position.z, d = Math.hypot(dx, dz) || 1, rg = 1.5;
+    if (d > rg) { const s2 = 3.6 + Math.min(S.n * .12, 3) + tier() * .4; e.position.x += dx / d * s2 * dt; e.position.z += dz / d * s2 * dt; e.rotation.y = Math.atan2(dx, dz); }
+    else if ((e.cd -= dt) <= 0) { e.cd = 1.2; if (tg) eat(tg); else hurt((8 + S.n * .8) * (1 + .25 * tier())); }
     if (e.fl > 0) { e.fl -= dt; e.scale.setScalar(e.base * (1 + e.fl * 2)); }
   });
   /* Aliados */
@@ -1832,9 +2068,12 @@ const step = dt => {
     const p = mp.peers[k], pm = p.m, f = Math.min(1, dt * 8), mvp = Math.hypot(p.x - pm.position.x, p.z - pm.position.z) > .05;
     pm.position.x += (p.x - pm.position.x) * f; pm.position.z += (p.z - pm.position.z) * f; pm.rotation.y = p.r;
     pm.L[2].rotation.x = mvp ? Math.sin(t * 11) * .8 : 0; pm.L[3].rotation.x = -pm.L[2].rotation.x;
-    if (t - p.t > 6) { scn.remove(pm); delete mp.peers[k]; }
+    if (t - p.t > 6) { scn.remove(pm); if (p.s >= 0 && FARMS[p.s] !== MF) clearFarm(FARMS[p.s]); delete mp.peers[k]; }
   });
-  if (mp.ch && mp.ok && (mp.pT += dt) > .2) { mp.pT = 0; mpSend('p', { i: myId, x: +ps.x.toFixed(1), z: +ps.z.toFixed(1), r: +pl.rotation.y.toFixed(2), n: nm || 'Jugador' }); }
+  if (mp.ch && mp.ok && mp.slot >= 0 && (mp.pT += dt) > .2) {
+    mp.pT = 0;
+    mpSend('p', { i: myId, x: +ps.x.toFixed(1), z: +ps.z.toFixed(1), r: +pl.rotation.y.toFixed(2), n: nm || 'Jugador', s: SLOT, c: S.pc, o: S.o });
+  }
   [pl].concat(Object.values(mp.peers).map(q => q.m)).forEach(bubUpd);
   /* Cámara y temporizadores */
   const f = 1 - Math.exp(-6 * dt);
@@ -1842,7 +2081,13 @@ const step = dt => {
   cam.position.y += (15 * camK - cam.position.y) * f;
   cam.position.z += (ps.z + 13 * camK - cam.position.z) * f;
   cam.lookAt(ps.x, 0, ps.z - 2);
-  if ((hT += dt) > .25) { hT = 0; P.forEach((p, i) => { p.grp.visible = unlocked(i); }); cv(); upd(); }
+  if ((hT += dt) > .25) {
+    hT = 0; vis(); cv();
+    const near = dist(ps, SHP) < 7.5;
+    if (near && !shNear) toast('🏪 Toca ⚔️ para abrir la tienda', 2400);
+    if (!near && !g('tysp').hidden) g('tysp').hidden = true;
+    shNear = near; upd();
+  }
   if ((sT += dt) > 5) { sT = 0; save(); cloud(); }
 };
 const loop = () => {
@@ -1864,12 +2109,14 @@ const ui = () => {
   dlg.className = 'tyd';
   dlg.innerHTML = `<canvas id="tyc"></canvas>
 <div class="tyh"><div><small>GRANJA VORKA</small><u id="tyn"></u><b id="tyc2">🪙 0</b><span id="tyi"></span><em id="tyb"></em><div class="tyd2"><span id="tyd"></span><div class="hp"><div id="tyhp"></div></div></div><div class="tyd2"><span>🍗</span><div class="hp hg"><div id="tyhg"></div></div><span>💧</span><div class="hp th"><div id="tyth"></div></div></div></div><button class="tyx" onclick="VKF.x()" aria-label="Cerrar">✕</button></div>
-<div class="tyr2"><button class="tyx" onclick="VKF.sh()" aria-label="Tienda e inventario">🛒</button><button class="tyx" onclick="VKF.rk()" aria-label="Ranking">🏆</button><button class="tyx" id="tymu" onclick="VKF.mu()" aria-label="Sonido">🔊</button><button class="tyx" onclick="VKF.ch()" aria-label="Chat">💬</button></div>
+<div class="tyr2"><button class="tyx" onclick="VKF.sh()" aria-label="Tienda e inventario">🛒</button><button class="tyx" onclick="VKF.rk()" aria-label="Ranking">🏆</button><button class="tyx" onclick="VKF.pc()" aria-label="Color del personaje">🎨</button><button class="tyx" id="tymu" onclick="VKF.mu()" aria-label="Sonido">🔊</button><button class="tyx" onclick="VKF.ch()" aria-label="Chat">💬</button></div>
+<div class="tyco" id="tyco" hidden><small>🎨 Color de tu personaje</small>${PC.map(c => `<i data-c="${c}" style="background:${c}"></i>`).join('')}</div>
 <div class="tycl" id="tycl"></div><div class="tych" id="tych" hidden><input id="tychi" maxlength="60" placeholder="Escribe un mensaje…" autocomplete="off"><button onclick="VKF.sc()">Enviar</button></div>
 <div class="tybo" id="tybo" hidden><b>👑 LOBO ALFA</b><div class="hp"><div id="tybh"></div></div></div>
 <div class="tyt" id="tyt"></div>
 <div class="tyj" id="tyj"><i id="tyjk"></i></div>
 <div class="tya"><button class="tyz" onclick="VKF.co()" aria-label="Cobrar caja">💰<small id="tygs"></small></button><button class="tyz" onclick="VKF.bw()" aria-label="Disparar arco">🏹<small id="tyab"></small></button><button class="tyz" onclick="VKF.gn()" aria-label="Disparar escopeta">🔫<small id="tysh"></small></button><button class="tyz big" onpointerdown="VKF.at()" aria-label="Atacar o recolectar">⚔️</button></div>
+<div class="tys" id="tysp" hidden><div class="tytb"><b class="tyst">🏪 Tienda de Vorka · comida y objetos</b><button onclick="VKF.shx()" aria-label="Cerrar tienda">✕</button></div>${SI.map((x, j) => rw('xs' + j, x[0])).join('')}</div>
 <div class="tys" id="tys" hidden><div class="tytb">${['🐾 Granja', '⚡ Mejoras', '🎒 Craft', '🏆 Logros'].map((n, i) => `<button class="${i ? '' : 'on'}" onclick="VKF.tb(${i})">${n}</button>`).join('')}<button onclick="VKF.sh()" aria-label="Cerrar tienda">✕</button></div>
 <div id="tv0">${T.map((x, i) => rw('ta' + i, x[0], 1)).join('')}</div>
 <div id="tv1" hidden>${PW.map((x, j) => rw('tp' + j, x[0])).join('')}</div>
@@ -1888,6 +2135,12 @@ const ui = () => {
     if (k === 'a') { if (b.classList.contains('u')) upg(n); else buy(n); } else if (k === 'p') pbuy(n); else if (k === 'r') craft(n);
     else if (k === 'c') { selC = n; upd(); } else if (k === 'e') eatIt(n); else if (k === 'm') sellOre(n);
   });
+  g('tysp').addEventListener('click', e => {
+    const b = e.target.closest('button'), r = b && b.closest('.tyw');
+    if (!r || b.disabled) return;
+    snd('click'); shopBuy(+r.id.slice(2));
+  });
+  g('tyco').addEventListener('click', e => { const c = e.target.dataset && e.target.dataset.c; if (c) setColor(c); });
   g('tychi').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
   const el = g('tyj'), kn = g('tyjk');
   let id = null;
@@ -1908,39 +2161,38 @@ const ui = () => {
   });
   addEventListener('keyup', e => { if (e.key) keys[e.key.toLowerCase()] = 0; });
   dlg.addEventListener('close', () => {
-    run = false; cancelAnimationFrame(raf); jx = jy = 0; keys = {}; g('tyrk').hidden = true; ambStop();
+    run = false; cancelAnimationFrame(raf); jx = jy = 0; keys = {}; g('tyrk').hidden = true; g('tysp').hidden = true; g('tyco').hidden = true; ambStop(); scanStop(); busy = false;
     save(); submit(true); cloud(true); mpOff();
   });
   addEventListener('resize', resize);
 };
 const welcome = () => {
   const fresh0 = !S.tot && !S.n && !S.o.some(x => x);
+  const srv = Array.from({ length: NS }, (_, k) => `<button class="gb2" id="sv${k + 1}" onclick="VKF.pub(${k + 1})">🌍 Servidor ${k + 1}<small id="svs${k + 1}">Buscando…</small></button>`).join('');
   g('tyv').innerHTML = `<div class="tyq"><small>GRANJA VORKA</small><b>¡Bienvenido${nm ? ', @' + esc(nm) : ''}!</b>
-<p class="tyqp">${fresh0 ? 'Cuida tus animales, cultiva, pesca, crea herramientas y defiéndete de los lobos cuando cae la noche.' : `Tu granja te espera: día ${S.n + 1} · 🪙 ${nf(S.c)}${S.best ? ' · récord: ' + S.best + ' noche' + (S.best === 1 ? '' : 's') : ''}.`}</p>
-<button class="btn p" onclick="VKF.pub()">🌍 ${fresh0 ? 'Entrar' : 'Continuar'} al servidor público</button>
+<p class="tyqp">${fresh0 ? 'Cada jugador tiene su propia casa y granja en una esquina del mapa. Cuida tus animales, cultiva, pesca y defiéndete de los lobos cuando cae la noche.' : `Tu granja te espera: día ${S.n + 1} · 🪙 ${nf(S.c)}${S.best ? ' · récord: ' + S.best + ' noche' + (S.best === 1 ? '' : 's') : ''}.`}</p>
+<div class="tyd3">SERVIDORES PÚBLICOS · 4 GRANJEROS POR SALA</div>${srv}
 <div class="tyd3">OTRAS FORMAS DE JUGAR</div>
-<button class="gb2" onclick="VKF.mh()">🔒 Crear sala privada<small>Genera un código para tus amigos</small></button>
+<button class="gb2" onclick="VKF.mh()">🔒 Crear sala privada<small>Genera un código para tus amigos (máx. 4)</small></button>
 <button class="gb2" onclick="VKF.mj()">🔗 Unirse con código<small>Entra a la sala privada de un amigo</small></button>
-<button class="gb2" onclick="VKF.go()">🌱 Jugar solo<small>Sin otros jugadores</small></button>
+<button class="gb2" onclick="VKF.so()">🌱 Jugar solo<small>Tu granja sin otros jugadores</small></button>
 <button class="gb2" onclick="VKF.rk()">🏆 Ranking<small>Los mejores granjeros</small></button>
-<p class="tyqp">🔫 La escopeta es la única arma que daña a otros jugadores (te llevas el 30% de sus monedas). Cada 5 noches aparece un 👑 Lobo Alfa que se derrota entre todos. Si mueres de hambre, sed o por lobos, pierdes la granja.</p>
+<p class="tyqp">🏪 En el centro del mapa hay una tienda con comida y objetos. 🎨 Cambia el color de tu personaje con el botón de la paleta. 🔫 La escopeta es la única arma que daña a otros jugadores (fuera de las granjas, que son zona segura; te llevas el 30% de sus monedas). Cada 5 noches aparece un 👑 Lobo Alfa que se derrota entre todos. Si mueres de hambre, sed o por lobos, pierdes la granja.</p>
 <button class="tyrs" onclick="VKF.x()">Salir</button></div>`;
-  g('tyv').hidden = false; hold = true;
+  g('tyv').hidden = false; hold = true; scan();
 };
 const go = async () => {
   try { if (!ren) world(); } catch (e) { g('tyldp').textContent = 'Tu dispositivo no permite el modo 3D.'; return; }
   await loadCloud();
   if (!dlg.open) return;
-  mpOff(); buildBase();
+  mpOff();
   if (pl.tg) pl.remove(pl.tg); pl.tg = tag('@' + (nm || 'Jugador')); pl.add(pl.tg);
   const d = Math.min(Math.max((Date.now() - S.ts) / 1000, 0), OFFLINE), gain = ips() * d;
   S.b += gain;
   gm = d > 60 && gain > 0 ? `¡Tu caja acumuló 🪙 ${nf(gain)} mientras no estabas!` : '';
-  E.forEach(e => scn.remove(e)); E.length = 0;
-  A.forEach(a => scn.remove(a.m)); A.length = 0; hideBoss();
-  wasN = false; hp = 100; hg = 100; th = 100; held = ''; home();
-  T.forEach((_, i) => sync(i)); syncAl(); cv(); resize(); upd();
-  cam.position.set(pl.position.x, 15 * camK, pl.position.z + 13 * camK);
+  A.forEach(a => scn.remove(a.m)); A.length = 0;
+  wasN = false; hp = 100; hg = 100; th = 100; held = '';
+  resize(); enter(Math.random() * 4 | 0); upd();
   clk = new THREE.Clock(); run = true; loop();
   setTimeout(() => { if (dlg.open) { g('tyld').hidden = true; welcome(); } }, 700);
 };
@@ -1962,30 +2214,33 @@ const VKF = window.VKF = {
   },
   x: () => dlg && dlg.close(),
   go: () => {
-    g('tyv').hidden = true; hold = false; ax(); ambStart();
-    toast(gm || 'Camina hasta un 🌳 o 🪨 y toca ⚔️. Compra en 🛒. ¡De noche vienen lobos!', 5000); gm = '';
+    g('tyv').hidden = true; hold = false; ax(); ambStart(); scanStop();
+    toast(gm || 'Estás en tu casa 🏡 Tus animales y huertos están al lado. Compra comida en la 🏪 tienda del centro. ¡De noche vienen lobos!', 5000); gm = '';
   },
-  pub: () => { const o = mpOn('publico'); VKF.go(); toast(o ? '🌍 Conectado al servidor público' : 'Sin cuenta: jugando solo', 3500); },
+  pub: n => joinMp('pub' + n, s => '🌍 Servidor ' + n + ' · tu granja está en la esquina ' + ['↖', '↗', '↙', '↘'][s]),
+  so: () => { mpOff(); enter(Math.random() * 4 | 0); VKF.go(); },
   rv: () => { g('tyo').hidden = true; hold = false; toast('Empiezas de nuevo con 🪙 ' + START, 3000); },
   mh: () => {
     const c = Array.from({ length: 5 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random() * 31 | 0]).join('');
-    if (mpOn(c)) { VKF.go(); toast('🔒 Sala creada. Código: ' + c + ' · díselo a tus amigos', 9000); }
+    joinMp(c, s => '🔒 Sala creada. Código: ' + c + ' · díselo a tus amigos (esquina ' + ['↖', '↗', '↙', '↘'][s] + ')');
   },
   mj: () => {
     const c = (prompt('Código de la sala privada:') || '').trim().toUpperCase();
     if (c.length < 3) return;
-    if (mpOn(c)) { VKF.go(); toast('🔗 Entraste a la sala ' + c, 4000); }
+    joinMp(c, s => '🔗 Entraste a la sala ' + c + ' · tu granja: esquina ' + ['↖', '↗', '↙', '↘'][s]);
   },
   ch: () => { const b = g('tych'); b.hidden = !b.hidden; if (!b.hidden) g('tychi').focus(); },
   sc: sendChat,
   rk: rank,
   rkx: () => { g('tyrk').hidden = true; },
+  pc: () => { g('tyco').hidden = !g('tyco').hidden; g('tys').hidden = true; g('tysp').hidden = true; },
   mu: () => { mute = !mute; g('tymu').textContent = mute ? '🔇' : '🔊'; if (mute) ambStop(); else ambStart(); },
-  sh: () => { g('tys').hidden = !g('tys').hidden; upd(); },
+  sh: () => { g('tysp').hidden = true; g('tyco').hidden = true; g('tys').hidden = !g('tys').hidden; upd(); },
+  shx: () => { g('tysp').hidden = true; },
   tb: i => {
     tab = i;
     [0, 1, 2, 3].forEach(k => { g('tv' + k).hidden = k !== i; });
-    dlg.querySelectorAll('.tytb button').forEach((b, k) => b.classList.toggle('on', k === i));
+    dlg.querySelectorAll('#tys .tytb button').forEach((b, k) => b.classList.toggle('on', k === i));
     upd();
   },
   co: () => collect(), bw: shoot, gn: blast, at: act,
@@ -2014,6 +2269,10 @@ dialog.tyd::backdrop{background:#000}
 .th div{background:#4a9af5}
 .tyx{pointer-events:auto;flex:none;width:46px;height:46px;border-radius:50%;border:1px solid #ffffff55;background:#000b;color:#fff;font:800 18px Montserrat,sans-serif;cursor:pointer}
 .tyr2{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 70px);display:flex;flex-direction:column;gap:10px}
+.tyco{position:absolute;right:70px;top:calc(env(safe-area-inset-top) + 190px);display:grid;grid-template-columns:repeat(5,34px);gap:8px;padding:12px;border-radius:16px;background:#000d;border:1px solid #ffffff44;touch-action:manipulation}
+.tyco[hidden]{display:none}
+.tyco small{grid-column:1/-1;color:#fff;font-weight:700;font-size:12px}
+.tyco i{display:block;width:34px;height:34px;border-radius:50%;border:2px solid #fff9;cursor:pointer}
 .tybo{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 285px);width:min(86vw,420px);transform:translateX(-50%);padding:8px 12px;border-radius:14px;background:#000c;color:#fff;text-align:center;pointer-events:none}
 .tybo[hidden]{display:none}
 .tybo b{display:block;margin-bottom:6px;font-size:13px;letter-spacing:.1em}
@@ -2031,6 +2290,7 @@ dialog.tyd::backdrop{background:#000}
 .tytb button{flex:1;padding:10px 2px;border-radius:12px;border:1px solid var(--line);background:#0c0c0e;color:var(--mu);font:800 11px Montserrat,sans-serif;cursor:pointer}
 .tytb button.on{border-color:var(--ac);color:#fff;background:#ff5a1f22}
 .tytb button:last-child{flex:none;width:44px}
+.tyst{flex:1;align-self:center;font-size:14px}
 .tyw{display:grid;grid-template-columns:40px 1fr auto;gap:8px 10px;align-items:center;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:16px;background:#0c0c0e}
 .tyw[hidden]{display:none}
 .tyw>span{font-size:30px;text-align:center}
@@ -2055,6 +2315,7 @@ dialog.tyd::backdrop{background:#000}
 .tyld i{display:block;width:40%;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--ac),#ffb27a);animation:tyl 1.1s ease-in-out infinite alternate}
 @keyframes tyl{from{margin-left:0}to{margin-left:60%}}
 .gb2{display:block;width:100%;margin-top:10px;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:#0c0c0e;color:#fff;font:800 14px Montserrat,sans-serif;text-align:left;cursor:pointer}
+.gb2:disabled{opacity:.45}
 .gb2 small{display:block;margin-top:2px;color:var(--mu);font-weight:500;font-size:12px}
 .tyd3{margin-top:18px;color:var(--ac);font-weight:800;letter-spacing:.25em;font-size:11px}
 .tyqh{display:flex;align-items:center;gap:12px}
@@ -2086,7 +2347,7 @@ const ready = f => document.readyState === 'loading' ? addEventListener('DOMCont
 ready(() => {
   document.head.insertAdjacentHTML('beforeend', `<style>${css}</style>`);
   const j = g('juegos');
-  if (j) j.insertAdjacentHTML('beforebegin', `<div class="fgcard"><span>🐔</span><div><b>Granja Vorka 3D</b><small>Mientras esperas tu recarga: cuida tu granja, cultiva, pesca, defiéndela de noche y juega con todos en el servidor público. Empiezas con ${START} monedas.</small></div><button class="btn p" onclick="VKF.open()">Jugar</button></div>`);
+  if (j) j.insertAdjacentHTML('beforebegin', `<div class="fgcard"><span>🐔</span><div><b>Granja Vorka 3D</b><small>Mientras esperas tu recarga: ten tu propia casa y granja en un servidor de 4 jugadores, cultiva, pesca, compra en la tienda del centro y defiéndete de noche. Empiezas con ${START} monedas.</small></div><button class="btn p" onclick="VKF.open()">Jugar</button></div>`);
   const gmsg = g('gmsg');
   if (gmsg) new MutationObserver(() => {
     if (/pagado con tu saldo/.test(gmsg.textContent) && !gmsg.querySelector('.fgk'))
