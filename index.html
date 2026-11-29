@@ -1002,8 +1002,7 @@ ready(() => {
 })();
 </script>
 <script>
-/* VORKASTORE · Granja Vorka 3D: tycoon + supervivencia (día/noche, lobos, espada, arco, armadura,
-   árboles, rocas e inventario con crafteo). REEMPLAZA al bloque anterior de la granja:
+/* VORKASTORE · Granja Vorka 3D (tycoon + supervivencia + multijugador). REEMPLAZA al bloque anterior de la granja:
    borra el viejo y pega este antes de </body>, debajo de los otros <script>. */
 (() => {
 /* ===== EDITA AQUÍ ===== */
@@ -1018,9 +1017,16 @@ const T = [
 ];
 // Mejoras con monedas: [emoji, nombre, costo base, ×costo por nivel, nivel máx]  (el orden NO se cambia)
 const PW = [['⚡', 'Velocidad', 150, 3, 10], ['💰', 'Dinero ×1.5', 500, 8, 40], ['🧲', 'Auto-cobro', 5000, 1, 1],
-  ['⚔️', 'Espada', 60, 4, 12], ['🛡️', 'Armadura', 80, 4, 12], ['🏹', 'Arco', 120, 4, 12]];
+  ['⚔️', 'Espada', 60, 4, 12], ['🛡️', 'Armadura', 80, 4, 12], ['🏹', 'Arco', 120, 4, 12],
+  ['🤝', 'Aliado', 300, 3, 8], ['🎖️', 'Entrenar aliados', 1000, 4, 15]];
 // Crafteo: [emoji, nombre, descripción, madera, piedra, herramienta (0 pico, 1 hacha, -1 flechas)]
 const RC = [['⛏️', 'Pico', 'Permite picar rocas', 6, 0, 0], ['🪓', 'Hacha', 'Talas más rápido y sacas más madera', 4, 3, 1], ['🏹', 'Flechas ×10', 'Munición del arco', 2, 1, -1]];
+// Logros: [id, emoji, título, descripción]
+const AC = [['first', '🐔', 'Primer animal', 'Compra tu primer animal'], ['tree', '🌳', 'Leñador', 'Consigue madera de un árbol'],
+  ['rock', '⛏️', 'Minero', 'Pica tu primera roca'], ['craft', '🛠️', 'Artesano', 'Crea el pico y el hacha'],
+  ['wolf', '🐺', 'Defensor nocturno', 'Derrota a un lobo'], ['night', '🌅', 'Superviviente', 'Sobrevive tu primera noche'],
+  ['ally', '🤝', 'Buena compañía', 'Contrata a un aliado'], ['d5', '⚠️', 'Veterano', 'Sobrevive 5 noches'],
+  ['rich', '💰', 'Magnate', 'Cobra 1M de monedas en total'], ['team', '👥', 'Trabajo en equipo', 'Juega con un amigo']];
 /* ======================= */
 
 const R = 1.15, KEY = 'vk_farm', SF = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
@@ -1032,11 +1038,12 @@ const nf = n => {
   while (n >= 1000) { n /= 1000; i++; }
   return +n.toFixed(n < 10 ? 2 : n < 100 ? 1 : 0) + SF[i];
 };
-const fresh = () => ({ c: START, b: 0, tot: 0, w: 0, s: 0, a: 0, n: 0, k: [0, 0], o: T.map(() => 0), u: T.map(() => 0), p: PW.map(() => 0), ts: Date.now() });
+const fresh = () => ({ c: START, b: 0, tot: 0, w: 0, s: 0, a: 0, n: 0, rv: 0, best: 0, ach: [], k: [0, 0], o: T.map(() => 0), u: T.map(() => 0), p: PW.map(() => 0), ts: Date.now() });
 const norm = s => {
   if (!s || !s.o || !s.u || s.o.length !== T.length || s.u.length !== T.length || !isFinite(s.c)) return null;
-  ['b', 'tot', 'w', 's', 'a', 'n'].forEach(k => { s[k] = +s[k] || 0; });
+  ['b', 'tot', 'w', 's', 'a', 'n', 'rv', 'best'].forEach(k => { s[k] = +s[k] || 0; });
   s.ts = isFinite(s.ts) ? s.ts : Date.now();
+  if (!Array.isArray(s.ach)) s.ach = [];
   if (!Array.isArray(s.k) || s.k.length !== 2) s.k = [0, 0];
   if (!Array.isArray(s.p)) s.p = [];
   while (s.p.length < PW.length) s.p.push(0);
@@ -1049,14 +1056,22 @@ const bc = i => T[i][2] * R ** S.o[i];
 const uc = i => T[i][2] * 8 * 4 ** S.u[i];
 const pc = j => PW[j][2] * PW[j][3] ** S.p[j];
 const spd = () => 9 * (1 + .12 * S.p[0]);
-const unlocked = i => i === 0 || S.o[i - 1] > 0 || S.o[i] > 0;
+const tier = () => Math.floor(S.n / 5);
+const quota = () => Math.min(60, Math.round((3 + S.n * 1.6) * (1 + .4 * tier())));
 const DESC = [l => `+${l * 12}% de velocidad`, l => `Ganancias ×${+(1.5 ** l).toFixed(2)}`, l => l ? 'Cobra sola cada 5 s' : 'Cobra la caja sola',
-  l => `Daño de espada: ${1 + 2 * l}`, l => `Recibes el ${Math.round(.9 ** l * 100)}% del daño`, l => l ? `Daño del arco: ${1.5 + 1.5 * l}` : 'Desbloquea el arco'];
+  l => `Daño de espada: ${1 + 2 * l}`, l => `Recibes el ${Math.round(.9 ** l * 100)}% del daño`, l => l ? `Daño del arco: ${1.5 + 1.5 * l}` : 'Desbloquea el arco',
+  l => l ? `${l} aliado${l > 1 ? 's' : ''} defienden de noche` : 'Guardias que pelean contra los lobos', l => `Daño de aliados: ${3 + 3 * l}`];
 
-let dlg, ren, scn, cam, clk, raf, pl, limbs, amb, dl, cD, cN, camK = 1, t = 0, hT = 0, sT = 0, tm, run = false, ld = false;
-let dayT = 6, wasN = false, sp = 0, spn = 0, cdA = 0, cdB = 0, swing = 0, hp = 100, inv = 0, ac = 0, tab = 0, dtxt = '';
-let jx = 0, jy = 0, keys = {}, subT = 0, cvT = 0;
-const P = [], ND = [], E = [], A = [], MC = {};
+let dlg, ren, scn, cam, clk, raf, pl, amb, dl, cD, cN, camK = 1, t = 0, hT = 0, sT = 0, tm, run = false, ld = false, hold = true, nm = '', gm = '';
+let dayT = 6, wasN = false, sp = 0, spn = 0, cdA = 0, cdB = 0, swing = 0, held = '', hp = 100, ac = 0, tab = 0, dtxt = '';
+let jx = 0, jy = 0, keys = {}, subT = 0, cvT = 0, sd = 7;
+const P = [], ND = [], E = [], A = [], AL = [], FX = [], TL = {}, MC = {};
+const myId = Math.random().toString(36).slice(2, 8);
+const mp = { role: '', code: '', ch: null, ok: false, w: null, wt: 0, dirty: false, peers: {}, pT: 0, sT: 0 };
+const G = () => mp.role === 'guest';
+const src = () => G() && mp.w ? mp.w : S;
+const unlocked = i => { const s = src(); return i === 0 || s.o[i - 1] > 0 || s.o[i] > 0; };
+const sr = () => (sd = sd * 16807 % 2147483647) / 2147483647;
 const mat = c => MC[c] || (MC[c] = new THREE.MeshLambertMaterial({ color: c }));
 const mk = (w, h, d, c) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c));
 const rnd = () => Math.random() * 2 - 1;
@@ -1064,6 +1079,10 @@ const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const toast = (m, ms) => {
   const e = g('tyt'); e.textContent = m; e.style.opacity = 1;
   clearTimeout(tm); tm = setTimeout(() => { e.style.opacity = 0; }, ms || 2600);
+};
+const ach = id => {
+  if (S.ach.includes(id)) return;
+  S.ach.push(id); toast('🏆 Logro: ' + AC.find(a => a[0] === id)[2], 3500); save();
 };
 
 /* ---------- Cuenta: nombre, nube y ranking ---------- */
@@ -1075,15 +1094,15 @@ const cloud = async force => {
   cvT = Date.now(); S.ts = Date.now();
   try { await sb.from('farm_saves').upsert({ user_id: S.uid, data: S, updated_at: new Date().toISOString() }); } catch {}
 };
+const newer = (a, b) => a.rv !== b.rv ? a.rv > b.rv : a.tot !== b.tot ? a.tot > b.tot : a.ts >= b.ts;
 const loadCloud = async () => {
   const s = await sess();
   if (!s) return;
   const u = s.user; let c = null;
   try { const r = await sb.from('farm_saves').select('data').eq('user_id', u.id).maybeSingle(); c = norm(r.data && r.data.data); } catch {}
-  const keep = (!S.uid || S.uid === u.id) && (!c || S.tot > c.tot || (S.tot === c.tot && S.ts >= c.ts));
-  if (!keep) S = c || fresh();
-  S.uid = u.id;
-  g('tyn').textContent = '@' + nameOf(u);
+  if (!((!S.uid || S.uid === u.id) && (!c || newer(S, c)))) S = c || fresh();
+  S.uid = u.id; nm = nameOf(u);
+  g('tyn').textContent = '@' + nm;
 };
 const submit = async force => {
   if (typeof sb === 'undefined' || !sb || !(S.tot > 0)) return;
@@ -1092,7 +1111,7 @@ const submit = async force => {
   try { await sb.rpc('submit_farm_score', { p_score: S.tot }); } catch {}
 };
 const rank = async () => {
-  const box = g('tyk'), list = g('tyl'), foot = g('tyf');
+  const box = g('tyrk'), list = g('tyl'), foot = g('tyf');
   box.hidden = false; foot.textContent = ''; list.innerHTML = '<li class="e">Cargando…</li>';
   try {
     const s = await sess();
@@ -1113,9 +1132,9 @@ const rank = async () => {
 };
 
 /* ---------- Modelos ---------- */
-const person = () => {
+const person = c => {
   const p = new THREE.Group(), L = [];
-  const torso = mk(1, 1.2, .6, '#2e7bf6'); torso.position.y = 1.8;
+  const torso = mk(1, 1.2, .6, c || '#2e7bf6'); torso.position.y = 1.8;
   const head = mk(.8, .8, .8, '#ffd23f'); head.position.y = 2.85;
   const e1 = mk(.14, .14, .05, '#111'); e1.position.set(-.2, 2.95, .41);
   const e2 = e1.clone(); e2.position.x = .2;
@@ -1124,8 +1143,17 @@ const person = () => {
     const piv = new THREE.Group(), l = mk(.42, 1.15, .42, a[2]);
     piv.position.set(a[0], a[1], 0); l.position.y = -.5; piv.add(l); p.add(piv); L.push(piv);
   });
-  limbs = L;
+  p.L = L;
   return p;
+};
+const tool = kind => {
+  const k = new THREE.Group(), h = mk(.12, 1.1, .12, kind === 'sword' ? '#cfd8dc' : '#7b5230');
+  h.position.y = .1; k.add(h);
+  if (kind === 'axe') { const x = mk(.55, .4, .14, '#b0b8c0'); x.position.set(.25, .55, 0); k.add(x); }
+  else if (kind === 'pick') { const x = mk(1, .16, .14, '#b0b8c0'); x.position.y = .6; k.add(x); }
+  else { const x = mk(.5, .1, .14, '#d4af37'); x.position.y = -.4; k.add(x); }
+  k.position.set(0, -1, .3); k.rotation.x = Math.PI / 2; k.visible = false;
+  return k;
 };
 const critter = i => {
   const k = new THREE.Group(), c = T[i][4];
@@ -1149,11 +1177,20 @@ const wolf = () => {
 };
 const node = r => {
   const grp = new THREE.Group();
-  if (r) { const m = mk(1.7, 1.1, 1.5, '#8a8f98'); m.position.y = .55; m.rotation.y = Math.random() * 3; grp.add(m); }
+  if (r) { const m = mk(1.7, 1.1, 1.5, '#8a8f98'); m.position.y = .55; m.rotation.y = sr() * 3; grp.add(m); }
   else { const tr = mk(.6, 2, .6, '#7b5230'), lv = mk(2.3, 2.1, 2.3, '#2f8f46'); tr.position.y = 1; lv.position.y = 3; grp.add(tr, lv); }
-  grp.position.set((Math.random() < .5 ? -1 : 1) * (8 + Math.random() * 18), 0, -2 + Math.random() * 35);
+  grp.position.set((sr() < .5 ? -1 : 1) * (8 + sr() * 18), 0, -2 + sr() * 35);
   scn.add(grp);
-  ND.push({ g: grp, r, hp: r ? 5 : 4, mhp: r ? 5 : 4, rt: 0 });
+  ND.push({ g: grp, r, hp: r ? 5 : 4, mhp: r ? 5 : 4, rt: 0, an: 0 });
+};
+const tag = s => {
+  const c = document.createElement('canvas'); c.width = 256; c.height = 64;
+  const x = c.getContext('2d');
+  x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(0, 0, 256, 64);
+  x.fillStyle = '#fff'; x.font = '700 30px sans-serif'; x.textAlign = 'center'; x.fillText(String(s).slice(0, 14), 128, 43);
+  const sp2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
+  sp2.scale.set(3.2, .8, 1); sp2.position.y = 4.2;
+  return sp2;
 };
 const world = () => {
   ren = new THREE.WebGLRenderer({ canvas: g('tyc'), antialias: true });
@@ -1176,14 +1213,16 @@ const world = () => {
     });
     scn.add(grp); P.push({ grp, cx, cz, an: [] });
   });
+  sd = 7;
   for (let i = 0; i < 26; i++) node(0);
   for (let i = 0; i < 12; i++) node(1);
   pl = person(); pl.position.set(0, 0, 6); scn.add(pl);
+  ['axe', 'pick', 'sword'].forEach(k => { TL[k] = tool(k); pl.L[1].add(TL[k]); });
 };
 
 /* ---------- Lógica ---------- */
 const sync = i => {
-  const p = P[i], n = Math.min(S.o[i], 12);
+  const p = P[i], s = src(), n = Math.min(s.o[i], 12);
   while (p.an.length > n) p.grp.remove(p.an.pop());
   while (p.an.length < n) {
     const a = critter(i);
@@ -1191,8 +1230,18 @@ const sync = i => {
     a.position.set(p.cx + rnd() * 3, 0, p.cz + rnd() * 3);
     p.grp.add(a); p.an.push(a);
   }
-  const sc = (.55 + i * .07) * (1 + .07 * Math.min(S.u[i], 8));
+  const sc = (.55 + i * .07) * (1 + .07 * Math.min(s.u[i], 8));
   p.an.forEach(a => a.scale.setScalar(sc));
+};
+const syncAl = () => {
+  const n = G() ? 0 : S.p[6];
+  while (AL.length > n) scn.remove(AL.pop());
+  while (AL.length < n) {
+    const a = person('#d94f4f'), k = AL.length, w = tool('sword');
+    w.visible = true; a.L[1].add(w);
+    a.position.set(k % 2 ? 3 : -3, 0, -8 - (k >> 1) * 9); a.hm = { x: a.position.x, z: a.position.z }; a.cd = 0; a.sw = 0;
+    scn.add(a); AL.push(a);
+  }
 };
 const rw = (id, ico, two) => `<div class="tyw" id="${id}"><span>${ico}</span><div><b></b><small></small></div><div class="tyg"><button></button>${two ? '<button class="u"></button>' : ''}</div></div>`;
 const set = (id, a, b, c, cd, d, dd) => {
@@ -1225,11 +1274,12 @@ const upd = () => {
       set('tr' + j, x[1] + (have ? ' ✅' : ''), `${x[2]} · ${x[3]}🪵${x[4] ? ' ' + x[4] + '🪨' : ''}`, have ? 'Listo' : 'Craftear', !ok);
     });
   }
+  if (tab === 3) AC.forEach((a, i) => set('tg' + i, a[2], a[3], S.ach.includes(a[0]) ? '✅' : '🔒', true));
 };
 const buy = i => {
   const c = bc(i);
   if (S.c < c) return toast('Te faltan 🪙 ' + nf(c - S.c), 1200);
-  S.c -= c; S.o[i]++; sync(i);
+  S.c -= c; S.o[i]++; sync(i); ach('first');
   if (S.o[i] === 1 && T[i + 1]) toast('🔓 Nuevo animal: ' + T[i + 1][1]);
   upd(); save();
 };
@@ -1243,6 +1293,7 @@ const pbuy = j => {
   if (S.p[j] >= PW[j][4] || S.c < c) return;
   S.c -= c; S.p[j]++;
   toast(PW[j][0] + ' ' + PW[j][1] + (PW[j][4] > 1 ? ' · nivel ' + S.p[j] : ' activado'));
+  if (j === 6) { syncAl(); ach('ally'); }
   upd(); save();
 };
 const craft = j => {
@@ -1250,27 +1301,42 @@ const craft = j => {
   if (S.w < x[3] || S.s < x[4]) return;
   S.w -= x[3]; S.s -= x[4];
   if (x[5] >= 0) S.k[x[5]] = 1; else S.a += 10;
-  toast('🛠️ ' + x[1] + ' creado'); upd(); save();
+  toast('🛠️ ' + x[1] + ' creado');
+  if (S.k[0] && S.k[1]) ach('craft');
+  upd(); save();
 };
 const collect = quiet => {
+  if (G()) return toast('Eres invitado: la caja es del anfitrión', 2000);
   if (S.b < 1) { if (!quiet) toast('La caja aún está vacía', 1200); return; }
   const v = S.b; S.c += v; S.tot += v; S.b = 0;
   if (!quiet) toast('+🪙 ' + nf(v) + ' cobrados', 1500);
+  if (S.tot >= 1e6) ach('rich');
   upd(); save(); submit();
 };
 
-/* ---------- Combate y recursos ---------- */
+/* ---------- Muerte, combate y recursos ---------- */
+const wipe = () => {
+  const keep = S.ach, best = Math.max(S.best, S.n), rv = S.rv + 1, uid = S.uid;
+  S = fresh(); S.ach = keep; S.best = best; S.rv = rv; S.uid = uid;
+  E.forEach(e => scn.remove(e)); E.length = 0;
+  A.forEach(x => scn.remove(x.m)); A.length = 0;
+  T.forEach((_, i) => sync(i)); syncAl();
+  hp = 100; dayT = 6; wasN = false; held = ''; pl.position.set(0, 0, 6);
+  save(); cloud(true); upd();
+};
+const die = () => {
+  const n = S.n; submit(true);
+  wipe(); hold = true;
+  g('tyop').textContent = `Sobreviviste ${n} noche${n === 1 ? '' : 's'}. Pierdes tu granja y empiezas desde cero. Tus logros se conservan.`;
+  g('tyo').hidden = false;
+};
+const hurt = d => { hp -= d * .9 ** S.p[4]; if (hp <= 0) die(); };
 const dmg = (e, d) => {
   e.hp -= d; e.fl = .15;
   if (e.hp > 0) return;
   scn.remove(e);
   const i = E.indexOf(e); if (i >= 0) E.splice(i, 1);
-  S.c += 3 + S.n * 2;
-};
-const hurt = d => {
-  if (t < inv) return;
-  hp -= d * .9 ** S.p[4];
-  if (hp <= 0) { hp = 100; inv = t + 3; pl.position.set(0, 0, 6); S.c *= .9; toast('💀 Te derribaron: pierdes el 10% de tus monedas', 3500); }
+  S.c += 3 + S.n * 2; ach('wolf');
 };
 const eat = a => {
   const i = a.tier, p = P[i], k = p.an.indexOf(a);
@@ -1284,48 +1350,96 @@ const nearA = e => {
   P.forEach(p => p.an.forEach(a => { const d = dist(a.position, e.position); if (d < bd) { bd = d; b = a; } }));
   return b;
 };
-const quota = () => Math.min(40, 3 + Math.floor(S.n * 1.6));
 const spawn = () => {
   const e = wolf();
   e.position.set(Math.random() < .5 ? -30 : 30, 0, -50 + Math.random() * 80);
-  e.hp = 4 * 1.25 ** Math.min(S.n, 25); e.cd = 0; e.rt = 0; e.fl = 0;
-  scn.add(e); E.push(e);
+  e.hp = 4 * 1.25 ** Math.min(S.n, 25) * 1.5 ** tier(); e.cd = 0; e.rt = 0; e.fl = 0; e.base = 1.15 + .12 * tier();
+  e.scale.setScalar(e.base); scn.add(e); E.push(e);
 };
 const dawn = () => {
   E.forEach(e => scn.remove(e)); E.length = 0;
-  S.n++;
+  S.n++; ach('night'); if (S.n >= 5) ach('d5');
   const b = 50 + ips() * 45; S.c += b;
-  toast('☀️ ¡Amaneció! Noche superada: +🪙 ' + nf(b), 4000); upd(); save();
+  toast('☀️ ¡Amaneció! +🪙 ' + nf(b) + (S.n % 5 === 0 ? ' · ⚠️ ¡La dificultad aumenta!' : ''), 4500); upd(); save();
 };
-const act = () => {
-  if (t < cdA) return;
-  cdA = t + .4; swing = .2;
-  const d = 1 + 2 * S.p[3]; let hit = false;
-  E.slice().forEach(e => { if (dist(e.position, pl.position) < 3.6) { dmg(e, d); hit = true; } });
-  if (hit) return;
-  let nd = null, bd = 3.2;
-  ND.forEach(n => { if (n.g.visible) { const k = dist(n.g.position, pl.position); if (k < bd) { bd = k; nd = n; } } });
-  if (!nd) return;
-  if (nd.r && !S.k[0]) return toast('Necesitas un pico ⛏️: créalo en 🛒 Inventario', 2600);
-  nd.hp -= nd.r ? 1 : S.k[1] ? 2 : 1;
-  nd.g.scale.setScalar(.9); setTimeout(() => nd.g.scale.setScalar(1), 90);
-  if (nd.hp <= 0) {
-    const n = nd.r ? 3 : S.k[1] ? 4 : 2;
-    if (nd.r) S.s += n; else S.w += n;
-    nd.g.visible = false; nd.rt = t + 25; toast('+' + n + (nd.r ? ' 🪨' : ' 🪵'), 1200); upd(); save();
+const burst = (x, y, z, c, n) => {
+  for (let i = 0; i < n; i++) {
+    const m = mk(.25, .25, .25, c); m.position.set(x, y, z); scn.add(m);
+    FX.push({ m, vx: rnd() * 4, vy: 3 + Math.random() * 3, vz: rnd() * 4, life: .8 });
   }
 };
+const mpSend = (ev, d) => { if (mp.ch && mp.ok) mp.ch.send({ type: 'broadcast', event: ev, payload: d }); };
+const act = () => {
+  if (t < cdA || hold) return;
+  cdA = t + .4; swing = .25;
+  const d = 1 + 2 * S.p[3], ps = pl.position;
+  if (G()) { held = 'sword'; mpSend('h', { x: ps.x, z: ps.z, r: 3.6, d }); return; }
+  let hit = false;
+  E.slice().forEach(e => { if (dist(e.position, ps) < 3.6) { dmg(e, d); hit = true; } });
+  if (hit) { held = 'sword'; return; }
+  let nd = null, bd = 3.2;
+  ND.forEach(n => { if (n.g.visible && n.an <= 0) { const k = dist(n.g.position, ps); if (k < bd) { bd = k; nd = n; } } });
+  if (!nd) { swing = 0; return; }
+  if (nd.r && !S.k[0]) { swing = 0; return toast('Necesitas un pico ⛏️: créalo en 🛒 Craft', 2600); }
+  held = nd.r ? 'pick' : S.k[1] ? 'axe' : '';
+  pl.rotation.y = Math.atan2(nd.g.position.x - ps.x, nd.g.position.z - ps.z);
+  nd.hp -= nd.r ? 1 : S.k[1] ? 2 : 1;
+  nd.g.scale.setScalar(.9); setTimeout(() => { if (nd.an <= 0) nd.g.scale.setScalar(1); }, 90);
+  burst(nd.g.position.x, 1.4, nd.g.position.z, nd.r ? '#9aa0a8' : '#8a5a2b', 3);
+  if (nd.hp > 0) return;
+  const n = nd.r ? 3 : S.k[1] ? 4 : 2;
+  if (nd.r) S.s += n; else S.w += n;
+  burst(nd.g.position.x, 2.5, nd.g.position.z, nd.r ? '#8a8f98' : '#2f8f46', 10);
+  nd.an = .45; nd.rt = t + 25; ach(nd.r ? 'rock' : 'tree');
+  toast('+' + n + (nd.r ? ' 🪨' : ' 🪵'), 1200); upd(); save();
+};
 const shoot = () => {
-  if (t < cdB) return;
+  if (t < cdB || hold) return;
   if (!S.p[5]) return toast('Compra el Arco 🏹 en 🛒 Mejoras', 2400);
-  if (S.a < 1) return toast('Sin flechas: crea más en 🛒 Inventario', 2400);
-  cdB = t + .5; S.a--; swing = .15;
+  if (S.a < 1) return toast('Sin flechas: crea más en 🛒 Craft', 2400);
+  cdB = t + .5; S.a--; swing = .15; held = '';
   let tg = null, bd = 28;
   E.forEach(e => { const d = dist(e.position, pl.position); if (d < bd) { bd = d; tg = e; } });
   let dx = Math.sin(pl.rotation.y), dz = Math.cos(pl.rotation.y);
   if (tg) { dx = (tg.position.x - pl.position.x) / (bd || 1); dz = (tg.position.z - pl.position.z) / (bd || 1); pl.rotation.y = Math.atan2(dx, dz); }
+  if (G()) { if (tg) mpSend('h', { x: tg.position.x, z: tg.position.z, r: 1.8, d: 1.5 + 1.5 * S.p[5] }); upd(); return; }
   const m = mk(.12, .12, .9, '#f5e6a8'); m.position.set(pl.position.x, 1.8, pl.position.z); m.rotation.y = Math.atan2(dx, dz);
   scn.add(m); A.push({ m, dx, dz, life: 1.2 }); upd();
+};
+const hit = d => {
+  if (!d || !isFinite(d.x + d.z + d.r + d.d)) return;
+  E.slice().forEach(e => { if (Math.hypot(e.position.x - d.x, e.position.z - d.z) < Math.min(d.r, 4)) dmg(e, d.d); });
+};
+
+/* ---------- Multijugador (Supabase Realtime) ---------- */
+const peer = d => {
+  if (!d || d.i === myId || !scn) return;
+  let p = mp.peers[d.i];
+  if (!p) {
+    const m = person('#a855f7'); m.add(tag(d.n || 'Amigo')); m.position.set(d.x, 0, d.z); scn.add(m);
+    p = mp.peers[d.i] = { m }; ach('team'); toast('👥 ' + (d.n || 'Un amigo') + ' se unió', 2500);
+  }
+  p.x = d.x; p.z = d.z; p.r = d.r; p.t = t;
+};
+const mpOff = () => {
+  if (mp.ch) { try { sb.removeChannel(mp.ch); } catch {} }
+  Object.values(mp.peers).forEach(p => scn.remove(p.m));
+  const wasG = G();
+  Object.assign(mp, { role: '', code: '', ch: null, ok: false, w: null, dirty: false, peers: {} });
+  if (wasG) { E.forEach(e => scn.remove(e)); E.length = 0; T.forEach((_, i) => sync(i)); syncAl(); }
+  g('tyn').textContent = nm ? '@' + nm : '';
+};
+const mpOn = (role, code) => {
+  if (typeof sb === 'undefined' || !sb) return toast('El multijugador necesita tu cuenta', 3000);
+  mpOff();
+  mp.role = role; mp.code = code;
+  mp.ch = sb.channel('vkf-' + code, { config: { broadcast: { self: false } } })
+    .on('broadcast', { event: 'p' }, m => peer(m.payload))
+    .on('broadcast', { event: 'w' }, m => { if (G()) { mp.w = m.payload; mp.wt = t; dayT = mp.w.d; mp.dirty = true; } })
+    .on('broadcast', { event: 'h' }, m => { if (mp.role === 'host') hit(m.payload); })
+    .subscribe(s => { if (s === 'SUBSCRIBED') mp.ok = true; });
+  g('tyn').textContent = role === 'host' ? `@${nm} · 🤝 ${code}` : `🔗 Sesión ${code}`;
+  if (role === 'guest') { AL.forEach(a => scn.remove(a)); AL.length = 0; ach('team'); }
 };
 
 /* ---------- Bucle ---------- */
@@ -1333,20 +1447,24 @@ const ok = (x, z) => Math.abs(x) <= 27 && z <= 34 && z >= -60 && (z > -4 || Math
 const mmss = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const sm = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
 const step = dt => {
-  t += dt; S.b += ips() * dt;
+  if (hold) return;
+  t += dt;
+  const gs = G(), ps = pl.position;
+  if (!gs) { S.b += ips() * dt; hp = Math.min(100, hp + dt * (wasN ? 1 : 5)); }
   /* Día y noche */
   dayT += dt;
   const ph = (dayT % CY) / CY, dk = sm((ph - .6) / .08) * (1 - sm((ph - .94) / .06)), nn = dk > .5;
   scn.background.copy(cD).lerp(cN, dk); scn.fog.color.copy(scn.background);
   amb.intensity = .8 - .5 * dk; dl.intensity = .55 - .4 * dk;
-  if (nn && !wasN) { spn = 0; sp = 2; toast('🌙 ¡Cae la noche! Protege tus animales de los lobos 🐺', 4500); }
-  if (!nn && wasN) dawn();
+  if (!gs) {
+    if (nn && !wasN) { spn = 0; sp = 2; toast('🌙 ¡Cae la noche! Protege tus animales de los lobos 🐺', 4500); }
+    if (!nn && wasN) dawn();
+    if (nn && spn < quota() && (sp -= dt) <= 0) { spawn(); spn++; sp = 38 / quota(); }
+  }
   wasN = nn;
-  if (nn && spn < quota() && (sp -= dt) <= 0) { spawn(); spn++; sp = 38 / quota(); }
   dtxt = nn ? `🌙 Noche ${S.n + 1} · amanece en ${mmss((.97 - ph) * CY)}` : `☀️ Día ${S.n + 1} · noche en ${mmss((.64 - ph) * CY)}`;
-  hp = Math.min(100, hp + dt * (nn ? 1 : 5));
   /* Movimiento */
-  const K = keys, ps = pl.position;
+  const K = keys;
   let mx = jx + (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0);
   let mz = jy + (K.s || K.arrowdown ? 1 : 0) - (K.w || K.arrowup ? 1 : 0);
   const m = Math.hypot(mx, mz);
@@ -1354,10 +1472,11 @@ const step = dt => {
   const mv = m > .1, v = spd() * dt, nx = ps.x + mx * v, nz = ps.z + mz * v;
   if (ok(nx, ps.z)) ps.x = nx;
   if (ok(ps.x, nz)) ps.z = nz;
-  if (mv) pl.rotation.y = Math.atan2(mx, mz);
+  if (mv && swing <= 0) pl.rotation.y = Math.atan2(mx, mz);
   swing = Math.max(0, swing - dt);
-  const sw = mv ? Math.sin(t * 11) * .8 : 0;
-  limbs[0].rotation.x = sw; limbs[1].rotation.x = swing ? -2 : -sw; limbs[2].rotation.x = -sw; limbs[3].rotation.x = sw;
+  const sw = mv ? Math.sin(t * 11) * .8 : 0, L = pl.L;
+  L[0].rotation.x = sw; L[1].rotation.x = swing ? -1.6 + Math.sin((.25 - swing) * 25) * 1.2 : -sw; L[2].rotation.x = -sw; L[3].rotation.x = sw;
+  Object.keys(TL).forEach(k => { TL[k].visible = swing > 0 && held === k; });
   /* Animales */
   P.forEach(p => p.an.forEach(a => {
     const u = a.userData;
@@ -1368,37 +1487,84 @@ const step = dt => {
     a.position.y = Math.abs(Math.sin(t * 7 + u.ph)) * .12;
     a.rotation.y = Math.atan2(dx, dz);
   }));
-  /* Lobos */
-  E.forEach(e => {
-    let tg = null, tp;
-    if (dist(ps, e.position) < 10) tp = ps;
-    else {
-      if ((e.rt -= dt) <= 0 || !e.ta || !e.ta.parent) { e.rt = .7; e.ta = nearA(e); }
-      tg = e.ta; tp = tg ? tg.position : ps;
-    }
-    const dx = tp.x - e.position.x, dz = tp.z - e.position.z, d = Math.hypot(dx, dz) || 1;
-    if (d > 1.5) { const s2 = 3.6 + Math.min(S.n * .12, 3); e.position.x += dx / d * s2 * dt; e.position.z += dz / d * s2 * dt; e.rotation.y = Math.atan2(dx, dz); }
-    else if ((e.cd -= dt) <= 0) { e.cd = 1.2; if (tg) eat(tg); else hurt(8 + S.n * .8); }
-    if (e.fl > 0) { e.fl -= dt; e.scale.setScalar(1.15 * (1 + e.fl * 2)); }
+  if (!gs) {
+    /* Lobos */
+    E.forEach(e => {
+      let tg = null, tp;
+      if (dist(ps, e.position) < 10) tp = ps;
+      else {
+        if ((e.rt -= dt) <= 0 || !e.ta || !e.ta.parent) { e.rt = .7; e.ta = nearA(e); }
+        tg = e.ta; tp = tg ? tg.position : ps;
+      }
+      const dx = tp.x - e.position.x, dz = tp.z - e.position.z, d = Math.hypot(dx, dz) || 1;
+      if (d > 1.5) { const s2 = 3.6 + Math.min(S.n * .12, 3) + tier() * .4; e.position.x += dx / d * s2 * dt; e.position.z += dz / d * s2 * dt; e.rotation.y = Math.atan2(dx, dz); }
+      else if ((e.cd -= dt) <= 0) { e.cd = 1.2; if (tg) eat(tg); else hurt((8 + S.n * .8) * (1 + .25 * tier())); }
+      if (e.fl > 0) { e.fl -= dt; e.scale.setScalar(e.base * (1 + e.fl * 2)); }
+    });
+    /* Aliados */
+    AL.forEach(a => {
+      let tg = null, bd = 45;
+      E.forEach(e => { const d = dist(e.position, a.position); if (d < bd) { bd = d; tg = e; } });
+      const tp = tg ? tg.position : a.hm, dx = tp.x - a.position.x, dz = tp.z - a.position.z, d = Math.hypot(dx, dz);
+      if (d > (tg ? 2 : .3)) {
+        const s3 = tg ? 7 : 4; a.position.x += dx / d * s3 * dt; a.position.z += dz / d * s3 * dt; a.rotation.y = Math.atan2(dx, dz);
+        a.L[2].rotation.x = Math.sin(t * 10) * .7; a.L[3].rotation.x = -a.L[2].rotation.x;
+      } else if (tg && (a.cd -= dt) <= 0) { a.cd = .8; a.sw = .25; dmg(tg, 3 + 3 * S.p[7]); }
+      a.sw = Math.max(0, a.sw - dt);
+      a.L[1].rotation.x = a.sw ? -1.6 + Math.sin((.25 - a.sw) * 25) * 1.2 : 0;
+    });
+    /* Flechas */
+    A.slice().forEach(a => {
+      a.m.position.x += a.dx * 32 * dt; a.m.position.z += a.dz * 32 * dt; a.life -= dt;
+      const h = E.find(e => dist(e.position, a.m.position) < 1.3);
+      if (h) { dmg(h, 1.5 + 1.5 * S.p[5]); a.life = 0; }
+      if (a.life <= 0) { scn.remove(a.m); A.splice(A.indexOf(a), 1); }
+    });
+    if (S.p[2] && (ac += dt) > 5) { ac = 0; collect(true); }
+  } else if (mp.w) {
+    /* Invitado: se dibuja el mundo del anfitrión */
+    if (mp.dirty) { mp.dirty = false; T.forEach((_, i) => sync(i)); }
+    const e = mp.w.e;
+    while (E.length < e.length) { const w = wolf(); w.position.set(e[E.length][0], 0, e[E.length][1]); scn.add(w); E.push(w); }
+    while (E.length > e.length) scn.remove(E.pop());
+    E.forEach((w, i) => {
+      const dx = e[i][0] - w.position.x, dz = e[i][1] - w.position.z, f = Math.min(1, dt * 8);
+      if (Math.hypot(dx, dz) > .05) w.rotation.y = Math.atan2(dx, dz);
+      w.position.x += dx * f; w.position.z += dz * f;
+    });
+    if (t - mp.wt > 6) { toast('El anfitrión se desconectó', 3500); mpOff(); }
+  }
+  /* Partículas, árboles y rocas */
+  FX.slice().forEach(f => {
+    f.vy -= 16 * dt; f.m.position.x += f.vx * dt; f.m.position.y += f.vy * dt; f.m.position.z += f.vz * dt; f.m.rotation.x += 6 * dt;
+    if ((f.life -= dt) <= 0 || f.m.position.y < 0) { scn.remove(f.m); FX.splice(FX.indexOf(f), 1); }
   });
-  /* Flechas */
-  A.slice().forEach(a => {
-    a.m.position.x += a.dx * 32 * dt; a.m.position.z += a.dz * 32 * dt; a.life -= dt;
-    const h = E.find(e => dist(e.position, a.m.position) < 1.3);
-    if (h) { dmg(h, 1.5 + 1.5 * S.p[5]); a.life = 0; }
-    if (a.life <= 0) { scn.remove(a.m); A.splice(A.indexOf(a), 1); }
+  ND.forEach(n => {
+    if (n.an > 0) {
+      n.an -= dt;
+      const k = 1 - Math.max(0, n.an) / .45;
+      if (n.r) n.g.scale.setScalar(Math.max(.02, 1 - k)); else n.g.rotation.z = k * 1.5;
+      if (n.an <= 0) { n.g.visible = false; n.g.rotation.z = 0; n.g.scale.setScalar(1); }
+    } else if (!n.g.visible && t > n.rt) { n.g.visible = true; n.hp = n.mhp; }
   });
-  /* Árboles y rocas vuelven a crecer */
-  ND.forEach(n => { if (!n.g.visible && t > n.rt) { n.g.visible = true; n.hp = n.mhp; } });
-  if (S.p[2] && (ac += dt) > 5) { ac = 0; collect(true); }
-  /* Cámara */
+  /* Amigos y red */
+  Object.keys(mp.peers).forEach(k => {
+    const p = mp.peers[k], pm = p.m, f = Math.min(1, dt * 8);
+    pm.position.x += (p.x - pm.position.x) * f; pm.position.z += (p.z - pm.position.z) * f; pm.rotation.y = p.r;
+    if (t - p.t > 6) { scn.remove(pm); delete mp.peers[k]; }
+  });
+  if (mp.ch && mp.ok) {
+    if ((mp.pT += dt) > .2) { mp.pT = 0; mpSend('p', { i: myId, x: +ps.x.toFixed(1), z: +ps.z.toFixed(1), r: +pl.rotation.y.toFixed(2), n: nm || 'Jugador' }); }
+    if (mp.role === 'host' && (mp.sT += dt) > .3) { mp.sT = 0; mpSend('w', { d: dayT, n: S.n, o: S.o, u: S.u, e: E.map(e => [+e.position.x.toFixed(1), +e.position.z.toFixed(1)]) }); }
+  }
+  /* Cámara y temporizadores */
   const f = 1 - Math.exp(-6 * dt);
   cam.position.x += (ps.x - cam.position.x) * f;
   cam.position.y += (15 * camK - cam.position.y) * f;
   cam.position.z += (ps.z + 13 * camK - cam.position.z) * f;
   cam.lookAt(ps.x, 0, ps.z - 2);
   if ((hT += dt) > .25) { hT = 0; P.forEach((p, i) => { p.grp.visible = unlocked(i); }); upd(); }
-  if ((sT += dt) > 5) { sT = 0; save(); cloud(); }
+  if ((sT += dt) > 5) { sT = 0; if (!gs) { save(); cloud(); } }
 };
 const loop = () => {
   if (!run) return;
@@ -1421,21 +1587,25 @@ const ui = () => {
 <div class="tyh"><div><small>GRANJA VORKA</small><u id="tyn"></u><b id="tyc2">🪙 0</b><span id="tyi"></span><em id="tyb"></em><div class="tyd2"><span id="tyd"></span><div class="hp"><div id="tyhp"></div></div></div></div><button class="tyx" onclick="VKF.x()" aria-label="Cerrar">✕</button></div>
 <div class="tyr2"><button class="tyx" onclick="VKF.sh()" aria-label="Tienda e inventario">🛒</button><button class="tyx" onclick="VKF.rk()" aria-label="Ranking">🏆</button></div>
 <div class="tyt" id="tyt"></div>
-<div class="tyj" id="tyj"><i id="tyk"></i></div>
+<div class="tyj" id="tyj"><i id="tyjk"></i></div>
 <div class="tya"><button class="tyz" onclick="VKF.co()" aria-label="Cobrar caja">💰<small id="tygs"></small></button><button class="tyz" onclick="VKF.bw()" aria-label="Disparar arco">🏹<small id="tyab"></small></button><button class="tyz big" onpointerdown="VKF.at()" aria-label="Atacar o recolectar">⚔️</button></div>
-<div class="tys" id="tys" hidden><div class="tytb">${['🐾 Animales', '⚡ Mejoras', '🎒 Inventario'].map((n, i) => `<button class="${i ? '' : 'on'}" onclick="VKF.tb(${i})">${n}</button>`).join('')}<button onclick="VKF.sh()" aria-label="Cerrar tienda">✕</button></div>
+<div class="tys" id="tys" hidden><div class="tytb">${['🐾 Granja', '⚡ Mejoras', '🎒 Craft', '🏆 Logros'].map((n, i) => `<button class="${i ? '' : 'on'}" onclick="VKF.tb(${i})">${n}</button>`).join('')}<button onclick="VKF.sh()" aria-label="Cerrar tienda">✕</button></div>
 <div id="tv0">${T.map((x, i) => rw('ta' + i, x[0], 1)).join('')}</div>
 <div id="tv1" hidden>${PW.map((x, j) => rw('tp' + j, x[0])).join('')}</div>
-<div id="tv2" hidden><p class="tyinv" id="tyinv"></p>${RC.map((x, j) => rw('tr' + j, x[0])).join('')}<button class="tyrs" onclick="VKF.rs()">Reiniciar granja</button></div></div>
-<div class="tyk" id="tyk" hidden><div class="tyq"><div class="tyqh"><div><small>RANKING</small><b>🏆 Top granjeros</b></div><button class="tyx" onclick="VKF.rkx()" aria-label="Cerrar ranking">✕</button></div><p class="tyqp">Ordenado por el total cobrado en la caja.</p><ul class="tyl" id="tyl"></ul><p class="tyqp" id="tyf" style="color:#ffd84a;font-weight:700"></p></div></div>`;
+<div id="tv2" hidden><p class="tyinv" id="tyinv"></p>${RC.map((x, j) => rw('tr' + j, x[0])).join('')}<button class="tyrs" onclick="VKF.rs()">Reiniciar granja</button></div>
+<div id="tv3" hidden>${AC.map((a, i) => rw('tg' + i, a[1])).join('')}</div></div>
+<div class="tyk" id="tyld"><div class="tyq tyc3"><div class="big">🐔</div><b>GRANJA VORKA</b><p class="tyqp" id="tyldp">Cargando tu granja…</p><div class="tyld"><i></i></div><button class="tyrs" onclick="VKF.x()">Cerrar</button></div></div>
+<div class="tyk" id="tyv" hidden></div>
+<div class="tyk" id="tyo" hidden><div class="tyq tyc3"><div class="big">💀</div><b>Tu granja cayó</b><p class="tyqp" id="tyop"></p><button class="btn p" onclick="VKF.rv()">Empezar de nuevo</button></div></div>
+<div class="tyk" id="tyrk" hidden><div class="tyq"><div class="tyqh"><div><small>RANKING</small><b>🏆 Top granjeros</b></div><button class="tyx" onclick="VKF.rkx()" aria-label="Cerrar ranking">✕</button></div><p class="tyqp">Ordenado por el total cobrado en la caja.</p><ul class="tyl" id="tyl"></ul><p class="tyqp" id="tyf" style="color:#ffd84a;font-weight:700"></p></div></div>`;
   document.body.append(dlg);
   g('tys').addEventListener('click', e => {
     const b = e.target.closest('button'), r = b && b.closest('.tyw');
     if (!r || b.disabled) return;
     const k = r.id[1], n = +r.id.slice(2);
-    if (k === 'a') { if (b.classList.contains('u')) upg(n); else buy(n); } else if (k === 'p') pbuy(n); else craft(n);
+    if (k === 'a') { if (b.classList.contains('u')) upg(n); else buy(n); } else if (k === 'p') pbuy(n); else if (k === 'r') craft(n);
   });
-  const el = g('tyj'), kn = g('tyk');
+  const el = g('tyj'), kn = g('tyjk');
   let id = null;
   const mv = e => {
     const r = el.getBoundingClientRect(), H = r.width / 2;
@@ -1448,59 +1618,95 @@ const ui = () => {
   const up = e => { if (e.pointerId !== id) return; id = null; jx = jy = 0; kn.style.transform = ''; };
   el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
   addEventListener('keydown', e => {
-    if (!run || !e.key) return;
+    if (!run || hold || !e.key) return;
     const k = e.key.toLowerCase(); keys[k] = 1;
     if (k === ' ') act(); else if (k === 'f') shoot();
   });
   addEventListener('keyup', e => { if (e.key) keys[e.key.toLowerCase()] = 0; });
-  dlg.addEventListener('close', () => { run = false; cancelAnimationFrame(raf); jx = jy = 0; keys = {}; g('tyk').hidden = true; save(); submit(true); cloud(true); });
+  dlg.addEventListener('close', () => {
+    run = false; cancelAnimationFrame(raf); jx = jy = 0; keys = {}; g('tyrk').hidden = true;
+    if (!G()) { save(); submit(true); cloud(true); }
+    mpOff();
+  });
   addEventListener('resize', resize);
 };
+const welcome = () => {
+  const fresh0 = !S.tot && !S.n && !S.o.some(x => x);
+  g('tyv').innerHTML = `<div class="tyq"><small>GRANJA VORKA</small><b>¡Bienvenido${nm ? ', @' + esc(nm) : ''}!</b>
+<p class="tyqp">${fresh0 ? 'Cuida tus animales, junta recursos, crea herramientas y defiéndete de los lobos cuando cae la noche.' : `Tu granja te espera: día ${S.n + 1} · 🪙 ${nf(S.c)}${S.best ? ' · récord: ' + S.best + ' noche' + (S.best === 1 ? '' : 's') : ''}.`}</p>
+<button class="btn p" onclick="VKF.go()">▶ ${fresh0 ? 'Empezar' : 'Continuar mi granja'}</button>
+<div class="tyd3">MULTIJUGADOR</div>
+<button class="gb2" onclick="VKF.mh()">🤝 Crear sesión<small>Genera un código para tu amigo</small></button>
+<button class="gb2" onclick="VKF.mj()">🔗 Unirse<small>Entra a la granja de un amigo y ayúdalo</small></button>
+<button class="gb2" onclick="VKF.rk()">🏆 Ranking<small>Los mejores granjeros</small></button>
+<p class="tyqp">Si tu personaje muere, pierdes la granja y empiezas de cero. Cada 5 días la dificultad sube. El invitado ayuda en la granja del anfitrión y su partida personal queda intacta.</p>
+<button class="tyrs" onclick="VKF.x()">Salir</button></div>`;
+  g('tyv').hidden = false; hold = true;
+};
 const go = async () => {
-  try { if (!ren) world(); } catch (e) { toast('Tu dispositivo no permite el modo 3D.', 5000); return; }
+  try { if (!ren) world(); } catch (e) { g('tyldp').textContent = 'Tu dispositivo no permite el modo 3D.'; return; }
   await loadCloud();
   if (!dlg.open) return;
+  mpOff();
   const d = Math.min(Math.max((Date.now() - S.ts) / 1000, 0), OFFLINE), gain = ips() * d;
   S.b += gain;
+  gm = d > 60 && gain > 0 ? `¡Tu caja acumuló 🪙 ${nf(gain)} mientras no estabas!` : '';
   E.forEach(e => scn.remove(e)); E.length = 0;
   A.forEach(a => scn.remove(a.m)); A.length = 0;
-  dayT = 6; wasN = false; hp = 100;
-  T.forEach((_, i) => sync(i));
-  resize(); upd();
-  cam.position.set(pl.position.x, 15 * camK, pl.position.z + 13 * camK);
+  dayT = 6; wasN = false; hp = 100; held = ''; pl.position.set(0, 0, 6);
+  T.forEach((_, i) => sync(i)); syncAl(); resize(); upd();
+  cam.position.set(0, 15 * camK, 6 + 13 * camK);
   clk = new THREE.Clock(); run = true; loop();
-  toast(d > 60 && gain > 0 ? `¡Tu caja acumuló 🪙 ${nf(gain)} mientras no estabas!` : 'Camina hasta un 🌳 o 🪨 y toca ⚔️ para recolectar. Compra en 🛒. ¡De noche vienen lobos!', 5500);
+  setTimeout(() => { if (dlg.open) { g('tyld').hidden = true; welcome(); } }, 700);
 };
 
 const VKF = window.VKF = {
   open: () => {
     if (run || ld) return;
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
-    if (!dlg) ui();
-    dlg.showModal();
+    if (!dlg) ui(); else { g('tyld').hidden = false; g('tyv').hidden = true; g('tyo').hidden = true; g('tyldp').textContent = 'Cargando tu granja…'; }
+    hold = true; dlg.showModal();
     if (window.THREE) { go(); return; }
-    ld = true; toast('Cargando granja 3D…', 8000);
+    ld = true;
     const s = document.createElement('script');
     s.src = 'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js';
     s.onload = () => { ld = false; go(); };
-    s.onerror = () => { ld = false; toast('No se pudo cargar el juego 3D. Revisa tu conexión.', 6000); };
+    s.onerror = () => { ld = false; g('tyldp').textContent = 'No se pudo cargar el juego 3D. Revisa tu conexión.'; };
     document.head.append(s);
   },
   x: () => dlg && dlg.close(),
+  go: () => {
+    g('tyv').hidden = true; hold = false;
+    toast(gm || 'Camina hasta un 🌳 o 🪨 y toca ⚔️. Compra en 🛒. ¡De noche vienen lobos!', 5000); gm = '';
+  },
+  rv: () => { g('tyo').hidden = true; hold = false; toast('Empiezas de nuevo con 🪙 ' + START, 3000); },
+  mh: () => {
+    const c = Array.from({ length: 5 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random() * 31 | 0]).join('');
+    mpOn('host', c);
+    if (mp.role) { VKF.go(); toast('🤝 Sesión creada. Código: ' + c + ' · díselo a tu amigo', 9000); }
+  },
+  mj: () => {
+    const c = (prompt('Código de la sesión de tu amigo:') || '').trim().toUpperCase();
+    if (c.length < 3) return;
+    mpOn('guest', c);
+    if (mp.role) { VKF.go(); toast('🔗 Conectando con el anfitrión…', 5000); }
+  },
   rk: rank,
-  rkx: () => { g('tyk').hidden = true; },
-  sh: () => { g('tys').hidden = !g('tys').hidden; upd(); },
+  rkx: () => { g('tyrk').hidden = true; },
+  sh: () => {
+    if (G()) return toast('Eres invitado: la tienda es del anfitrión', 2500);
+    g('tys').hidden = !g('tys').hidden; upd();
+  },
   tb: i => {
     tab = i;
-    [0, 1, 2].forEach(k => { g('tv' + k).hidden = k !== i; });
+    [0, 1, 2, 3].forEach(k => { g('tv' + k).hidden = k !== i; });
     dlg.querySelectorAll('.tytb button').forEach((b, k) => b.classList.toggle('on', k === i));
     upd();
   },
   co: () => collect(), bw: shoot, at: act,
   rs: () => {
-    if (!confirm('¿Reiniciar tu granja? Perderás todo el progreso.')) return;
-    const uid = S.uid; S = fresh(); S.uid = uid; save(); cloud(true);
-    T.forEach((_, i) => sync(i)); upd();
+    if (!confirm('¿Reiniciar tu granja? Perderás todo el progreso (conservas tus logros).')) return;
+    wipe();
   }
 };
 
@@ -1515,7 +1721,7 @@ dialog.tyd::backdrop{background:#000}
 .tyh b{font-size:26px;line-height:1.15}
 .tyh span{margin-left:10px;color:#cfcfd6;font-size:13px}
 .tyh em{display:block;font-style:normal;color:#ffd84a;font-size:13px;font-weight:700}
-.tyd2{display:flex;align-items:center;gap:10px;margin-top:6px;padding:0!important;background:none!important}
+.tyd2{display:flex;align-items:center;gap:10px;margin-top:6px}
 .tyd2 span{margin:0;color:#fff;font-size:12px;font-weight:700;white-space:nowrap}
 .hp{flex:1;height:8px;min-width:40px;border-radius:6px;background:#ffffff33;overflow:hidden}
 .hp div{height:100%;width:100%;background:#ff4d4d;transition:width .2s}
@@ -1531,7 +1737,7 @@ dialog.tyd::backdrop{background:#000}
 .tys{position:absolute;left:0;right:0;bottom:0;max-height:55vh;overflow:auto;touch-action:pan-y;padding:12px 12px calc(env(safe-area-inset-bottom) + 14px);background:#111113;border:1px solid #6b2c20;border-bottom:0;border-radius:24px 24px 0 0;color:#fff}
 .tys[hidden]{display:none}
 .tytb{display:flex;gap:6px;position:sticky;top:-12px;z-index:2;margin:-12px -12px 4px;padding:12px;background:#111113}
-.tytb button{flex:1;padding:10px 4px;border-radius:12px;border:1px solid var(--line);background:#0c0c0e;color:var(--mu);font:800 12px Montserrat,sans-serif;cursor:pointer}
+.tytb button{flex:1;padding:10px 2px;border-radius:12px;border:1px solid var(--line);background:#0c0c0e;color:var(--mu);font:800 11px Montserrat,sans-serif;cursor:pointer}
 .tytb button.on{border-color:var(--ac);color:#fff;background:#ff5a1f22}
 .tytb button:last-child{flex:none;width:44px}
 .tyw{display:grid;grid-template-columns:40px 1fr auto;gap:8px 10px;align-items:center;margin-top:8px;padding:10px;border:1px solid var(--line);border-radius:16px;background:#0c0c0e}
@@ -1545,14 +1751,26 @@ dialog.tyd::backdrop{background:#000}
 .tyg button:disabled{opacity:.4}
 .tyinv{margin:10px 0 0;font:800 16px Montserrat,sans-serif}
 .tyrs{display:block;margin:14px auto 0;background:none;border:0;color:var(--mu);text-decoration:underline;font:700 12px Montserrat,sans-serif;cursor:pointer}
-.tyk{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:#000a}
+.tyk{position:absolute;inset:0;display:grid;place-items:center;padding:16px;background:#000a;overflow:auto}
 .tyk[hidden]{display:none}
-.tyq{width:min(440px,100%);max-height:82vh;overflow:auto;touch-action:pan-y;padding:18px;border-radius:24px;border:1px solid #6b2c20;background:#111113;color:#fff}
+#tyld{background:radial-gradient(520px 420px at 50% 35%,#ff5a1f38,transparent 70%),#0a0a0b}
+.tyq{width:min(440px,100%);max-height:88vh;overflow:auto;touch-action:pan-y;padding:18px;border-radius:24px;border:1px solid #6b2c20;background:#111113;color:#fff}
+.tyq>small{display:block;color:var(--ac);font-weight:800;letter-spacing:.25em;font-size:11px}
+.tyq>b{display:block;margin-top:4px;font-size:24px}
+.tyq .btn{width:100%;margin-top:14px;padding:14px}
+.tyc3{text-align:center}
+.tyc3 .big{font-size:54px}
+.tyld{height:8px;margin-top:18px;border-radius:6px;background:#ffffff22;overflow:hidden}
+.tyld i{display:block;width:40%;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--ac),#ffb27a);animation:tyl 1.1s ease-in-out infinite alternate}
+@keyframes tyl{from{margin-left:0}to{margin-left:60%}}
+.gb2{display:block;width:100%;margin-top:10px;padding:12px 14px;border-radius:16px;border:1px solid var(--line);background:#0c0c0e;color:#fff;font:800 14px Montserrat,sans-serif;text-align:left;cursor:pointer}
+.gb2 small{display:block;margin-top:2px;color:var(--mu);font-weight:500;font-size:12px}
+.tyd3{margin-top:18px;color:var(--ac);font-weight:800;letter-spacing:.25em;font-size:11px}
 .tyqh{display:flex;align-items:center;gap:12px}
 .tyqh>div{flex:1;min-width:0}
 .tyqh small{display:block;color:var(--ac);font-weight:800;letter-spacing:.2em;font-size:10px}
 .tyqh b{font-size:22px}
-.tyqp{margin:10px 0 0;color:var(--mu);font-size:13px}
+.tyqp{margin:10px 0 0;color:var(--mu);font-size:13px;line-height:1.5}
 .tyl{list-style:none;margin:8px 0 0;padding:0}
 .tyl li{display:flex;align-items:center;gap:10px;margin-top:6px;padding:10px 12px;border:1px solid #26262a;border-radius:14px;background:#0c0c0e}
 .tyl li.me{border-color:var(--ac);background:#ff5a1f22}
@@ -1570,12 +1788,12 @@ const ready = f => document.readyState === 'loading' ? addEventListener('DOMCont
 ready(() => {
   document.head.insertAdjacentHTML('beforeend', `<style>${css}</style>`);
   const j = g('juegos');
-  if (j) j.insertAdjacentHTML('beforebegin', `<div class="fgcard"><span>🐔</span><div><b>Granja Vorka 3D</b><small>Mientras esperas tu recarga: cuida tu granja, defiéndela de noche y crea herramientas. Empiezas con ${START} monedas.</small></div><button class="btn p" onclick="VKF.open()">Jugar</button></div>`);
-  const gm = g('gmsg');
-  if (gm) new MutationObserver(() => {
-    if (/pagado con tu saldo/.test(gm.textContent) && !gm.querySelector('.fgk'))
-      gm.insertAdjacentHTML('beforeend', '<br><a class="fgk" onclick="VKF.open()">🐔 Juega Granja Vorka mientras esperas</a>');
-  }).observe(gm, { childList: true });
+  if (j) j.insertAdjacentHTML('beforebegin', `<div class="fgcard"><span>🐔</span><div><b>Granja Vorka 3D</b><small>Mientras esperas tu recarga: cuida tu granja, defiéndela de noche, crea herramientas y juega con amigos. Empiezas con ${START} monedas.</small></div><button class="btn p" onclick="VKF.open()">Jugar</button></div>`);
+  const gmsg = g('gmsg');
+  if (gmsg) new MutationObserver(() => {
+    if (/pagado con tu saldo/.test(gmsg.textContent) && !gmsg.querySelector('.fgk'))
+      gmsg.insertAdjacentHTML('beforeend', '<br><a class="fgk" onclick="VKF.open()">🐔 Juega Granja Vorka mientras esperas</a>');
+  }).observe(gmsg, { childList: true });
   addEventListener('pagehide', save);
 });
 })();
