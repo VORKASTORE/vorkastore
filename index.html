@@ -1002,8 +1002,8 @@ ready(() => {
 })();
 </script>
 <script>
-/* VORKASTORE · Granja Vorka 3D v3
-   4 granjas por servidor (una por esquina), casa propia, tienda central, color de personaje, varios servidores, más ambientación.
+/* VORKASTORE · Granja Vorka 3D v4 🇨🇺
+   Novedades: vestuario (sombreros y gafas), torretas, banderas de Cuba, palmas, bodega cubana.
    REEMPLAZA al bloque anterior: borra el viejo <script> completo y pega este antes de </body>. */
 (() => {
 /* ===== EDITA AQUÍ ===== */
@@ -1011,31 +1011,40 @@ const START = 100, OFFLINE = 7200;
 const CY = 150; // segundos por día completo
 const NS = 6;   // cantidad de servidores públicos
 const T = [
-  ['🐔', 'Gallina', 10, 0.1, '#f7f3e8'], ['🐑', 'Oveja', 120, 1, '#e4e4e4'], ['🐖', 'Cerdo', 1400, 8, '#f4a6b8'],
+  ['🐔', 'Gallina', 10, 0.1, '#f7f3e8'], ['🐑', 'Oveja', 120, 1, '#e4e4e4'], ['🐖', 'Puerco', 1400, 8, '#f4a6b8'],
   ['🐄', 'Vaca', 16000, 60, '#8b5a3c'], ['🐴', 'Caballo', 2e5, 450, '#a0522d'], ['🦙', 'Llama', 2.5e6, 3500, '#d9c9a3'],
   ['🦌', 'Ciervo dorado', 3e7, 28000, '#d4af37'], ['🦄', 'Unicornio', 4e8, 2.2e5, '#ffffff'],
   ['👽', 'Alien granjero', 5e9, 1.8e6, '#7ee081'], ['🐲', 'Dragón', 7e10, 1.5e7, '#2e8b57']
 ];
 const PW = [['⚡', 'Velocidad', 150, 3, 10], ['💰', 'Dinero ×1.5', 500, 8, 40], ['🧲', 'Auto-cobro', 5000, 1, 1],
   ['⚔️', 'Espada', 60, 4, 12], ['🛡️', 'Armadura', 80, 4, 12], ['🏹', 'Arco', 120, 4, 12],
-  ['🤝', 'Aliado', 300, 3, 8], ['🎖️', 'Entrenar aliados', 1000, 4, 15]];
+  ['🤝', 'Aliado', 300, 3, 8], ['🎖️', 'Entrenar aliados', 1000, 4, 15],
+  ['🗼', 'Torreta', 2500, 2.2, 8], ['🔧', 'Daño de torretas', 1500, 3, 10]];
 // [emoji, nombre, descripción, madera, piedra, tipo (0 pico, 1 hacha, 2 escopeta, -1 flechas, -2 cartuchos)]
 const RC = [['⛏️', 'Pico', 'Permite picar rocas', 6, 0, 0], ['🪓', 'Hacha', 'Talas más rápido y sacas más madera', 4, 3, 1],
   ['🏹', 'Flechas ×10', 'Munición del arco', 2, 1, -1], ['🔫', 'Escopeta', 'Única arma que daña a jugadores', 12, 8, 2, 50000, 3],
   ['💥', 'Cartuchos ×6', 'Munición de escopeta', 2, 3, -2, 400, 0]];
 // Cultivos: [emoji, nombre, segundos en crecer]
-const CR = [['🌾', 'Trigo', 40], ['🌽', 'Maíz', 60], ['🎃', 'Calabaza', 90], ['🍓', 'Fresa', 50]];
-const CC = ['#e6c34a', '#f2d13b', '#e8821e', '#e0334a'];
+const CR = [['🍠', 'Boniato', 40], ['🌽', 'Maíz', 60], ['🍌', 'Plátano', 90], ['🎋', 'Caña', 50]];
+const CC = ['#c97a3a', '#f2d13b', '#d9c63a', '#9bd04a'];
 // Comida: [emoji, nombre, hambre, sed, vida]
-const IT = [['🌾', 'Trigo', 10, 0, 0], ['🌽', 'Maíz', 16, 0, 0], ['🎃', 'Calabaza', 28, 0, 5], ['🍓', 'Fresa', 8, 8, 0], ['🐟', 'Pescado', 30, 0, 8]];
-// Tienda del centro: [emoji, nombre, descripción, precio base, tipo (f comida, w agua, h vida, a flechas, s cartuchos, k herramienta), índice]
-const SI = [['🌾', 'Trigo', '🍗+10 · al inventario', 40, 'f', 0], ['🌽', 'Maíz', '🍗+16 · al inventario', 70, 'f', 1],
-  ['🎃', 'Calabaza', '🍗+28 ❤️+5 · al inventario', 120, 'f', 2], ['🍓', 'Fresa', '🍗+8 💧+8 · al inventario', 50, 'f', 3],
-  ['🐟', 'Pescado', '🍗+30 ❤️+8 · al inventario', 130, 'f', 4], ['🥤', 'Agua fresca', 'Bebes al instante 💧+50', 60, 'w'],
-  ['🧪', 'Poción de vida', 'Curas ❤️+60 al instante', 250, 'h'], ['🏹', 'Flechas ×10', 'Munición del arco', 150, 'a'],
-  ['💥', 'Cartuchos ×6', 'Munición de escopeta', 600, 's'], ['⛏️', 'Pico', 'Permite picar rocas', 400, 'k', 0],
-  ['🪓', 'Hacha', 'Talas más rápido', 600, 'k', 1], ['🔫', 'Escopeta', 'Única arma que daña a jugadores', 80000, 'k', 2]];
-const PC = ['#2e7bf6', '#e53935', '#43a047', '#fdd835', '#8e24aa', '#fb8c00', '#00acc1', '#ec407a', '#212121', '#f5f5f5'];
+const IT = [['🍠', 'Boniato', 12, 0, 0], ['🌽', 'Maíz', 16, 0, 0], ['🍌', 'Plátano maduro', 22, 0, 3], ['🎋', 'Caña (guarapo)', 8, 10, 0],
+  ['🐟', 'Pargo', 30, 0, 8], ['🥩', 'Carne de res', 38, 0, 6], ['🍲', 'Picadillo de soya', 28, 0, 4], ['🥛', 'Yogurt de soya', 12, 16, 0],
+  ['🍚', 'Congrí', 32, 0, 3], ['🥔', 'Yuca con mojo', 24, 0, 0], ['☕', 'Cafecito', 0, 4, 10]];
+// Bodega del centro: [emoji, nombre, descripción, precio base, tipo (f comida, w agua, h vida, a flechas, s cartuchos, k herramienta), índice]
+const SI = [['🍠', 'Boniato', '🍗+12 · al inventario', 40, 'f', 0], ['🌽', 'Maíz', '🍗+16 · al inventario', 70, 'f', 1],
+  ['🍌', 'Plátano maduro', '🍗+22 ❤️+3 · al inventario', 90, 'f', 2], ['🥩', 'Carne de res', '🍗+38 ❤️+6 · al inventario', 180, 'f', 5],
+  ['🍲', 'Picadillo de soya', '🍗+28 ❤️+4 · al inventario', 120, 'f', 6], ['🥛', 'Yogurt de soya', '🍗+12 💧+16 · al inventario', 80, 'f', 7],
+  ['🍚', 'Congrí', '🍗+32 ❤️+3 · al inventario', 140, 'f', 8], ['🥔', 'Yuca con mojo', '🍗+24 · al inventario', 100, 'f', 9],
+  ['🐟', 'Pargo', '🍗+30 ❤️+8 · al inventario', 130, 'f', 4], ['☕', 'Cafecito', '💧+4 ❤️+10 · al inventario', 60, 'f', 10],
+  ['🥤', 'Guarapo fresco', 'Bebes al instante 💧+50', 60, 'w'], ['🌿', 'Remedio de la abuela', 'Curas ❤️+60 al instante', 250, 'h'],
+  ['🏹', 'Flechas ×10', 'Munición del arco', 150, 'a'], ['💥', 'Cartuchos ×6', 'Munición de escopeta', 600, 's'],
+  ['⛏️', 'Pico', 'Permite picar rocas', 400, 'k', 0], ['🪓', 'Hacha', 'Talas más rápido', 600, 'k', 1],
+  ['🔫', 'Escopeta', 'Única arma que daña a jugadores', 80000, 'k', 2]];
+const PC = ['#002a8f', '#cf142b', '#43a047', '#fdd835', '#8e24aa', '#fb8c00', '#00acc1', '#ec407a', '#212121', '#f5f5f5'];
+// Vestuario: [emoji, nombre, precio]
+const HT = [['🧢', 'Gorra cubana', 300], ['👒', 'Sombrero de guano', 500], ['🎩', 'Sombrero de copa', 8000], ['🤠', 'Panamá blanco', 25000], ['👑', 'Corona dorada', 2e6]];
+const GL = [['🕶️', 'Gafas de sol', 600], ['🧐', 'Monóculo de oro', 40000], ['😎', 'Gafas de oro', 4e5], ['💎', 'Gafas de diamantes', 3e7]];
 const AC = [['first', '🐔', 'Primer animal', 'Compra tu primer animal'], ['tree', '🌳', 'Leñador', 'Consigue madera de un árbol'],
   ['rock', '⛏️', 'Minero', 'Pica tu primera roca'], ['craft', '🛠️', 'Artesano', 'Ten el pico y el hacha'],
   ['wolf', '🐺', 'Defensor nocturno', 'Derrota a un lobo'], ['night', '🌅', 'Superviviente', 'Sobrevive tu primera noche'],
@@ -1061,7 +1070,7 @@ const nf = n => {
   return +n.toFixed(n < 10 ? 2 : n < 100 ? 1 : 0) + SF[i];
 };
 const DPC = '#2e7bf6';
-const fresh = () => ({ c: START, b: 0, tot: 0, w: 0, s: 0, a: 0, sh: 0, n: 0, rv: 0, best: 0, ach: [], k: [0, 0, 0], i: [0, 0, 0, 0, 0], m: [0, 0, 0], pc: DPC, cr: [null, null, null, null, null, null], o: T.map(() => 0), u: T.map(() => 0), p: PW.map(() => 0), ts: Date.now() });
+const fresh = () => ({ c: START, b: 0, tot: 0, w: 0, s: 0, a: 0, sh: 0, n: 0, rv: 0, best: 0, ach: [], k: [0, 0, 0], i: IT.map(() => 0), m: [0, 0, 0], pc: DPC, wo: [], hat: -1, gl: -1, cr: [null, null, null, null, null, null], o: T.map(() => 0), u: T.map(() => 0), p: PW.map(() => 0), ts: Date.now() });
 const norm = s => {
   if (!s || !s.o || !s.u || s.o.length !== T.length || s.u.length !== T.length || !isFinite(s.c)) return null;
   ['b', 'tot', 'w', 's', 'a', 'sh', 'n', 'rv', 'best'].forEach(k => { s[k] = +s[k] || 0; });
@@ -1070,10 +1079,13 @@ const norm = s => {
   if (!Array.isArray(s.k)) s.k = [];
   while (s.k.length < 3) s.k.push(0);
   if (!Array.isArray(s.i)) s.i = [];
-  while (s.i.length < 5) s.i.push(0);
+  while (s.i.length < IT.length) s.i.push(0);
   if (!Array.isArray(s.m)) s.m = [];
   while (s.m.length < 3) s.m.push(0);
   if (!/^#[0-9a-f]{6}$/i.test(s.pc)) s.pc = DPC;
+  if (!Array.isArray(s.wo)) s.wo = [];
+  s.hat = Number.isInteger(s.hat) && s.hat < HT.length ? s.hat : -1;
+  s.gl = Number.isInteger(s.gl) && s.gl < GL.length ? s.gl : -1;
   if (!Array.isArray(s.cr)) s.cr = [];
   while (s.cr.length < 6) s.cr.push(null);
   if (!Array.isArray(s.p)) s.p = [];
@@ -1089,17 +1101,19 @@ const pc = j => PW[j][2] * PW[j][3] ** S.p[j];
 const shp = j => Math.round(SI[j][3] * (1 + S.n * .5));
 const spd = () => 9 * (1 + .12 * S.p[0]);
 const tier = () => Math.floor(S.n / 5);
+const tdmg = l => +(2 * 1.6 ** l).toFixed(1);
 const quota = () => Math.min(80, Math.round((6 + S.n * 2.2) * (1 + .4 * tier())));
 const DESC = [l => `+${l * 12}% de velocidad`, l => `Ganancias ×${+(1.5 ** l).toFixed(2)}`, l => l ? 'Cobra sola cada 5 s' : 'Cobra la caja sola',
   l => `Daño de espada: ${1 + 2 * l}`, l => `Recibes el ${Math.round(.9 ** l * 100)}% del daño`, l => l ? `Daño del arco: ${1.5 + 1.5 * l}` : 'Desbloquea el arco',
-  l => l ? `${l} aliado${l > 1 ? 's' : ''} defienden de noche` : 'Guardias que pelean contra los lobos', l => `Daño de aliados: ${3 + 3 * l}`];
+  l => l ? `${l} aliado${l > 1 ? 's' : ''} defienden de noche` : 'Guardias que pelean contra los lobos', l => `Daño de aliados: ${3 + 3 * l}`,
+  l => l ? `${l} torreta${l > 1 ? 's' : ''} protegen tus animales` : 'Dispara a los lobos que rondan tus animales', l => `Daño de torreta: ${tdmg(l)}`];
 
 let dlg, ren, scn, cam, clk, raf, pl, amb, dl, cD, cN, camK = 1, t = 0, hT = 0, sT = 0, tm, run = false, ld = false, hold = true, nm = '', gm = '';
 let dayT = 6, wasN = false, sp = 0, spn = 0, cdA = 0, cdB = 0, cdC = 0, swing = 0, held = '', hp = 100, hg = 100, th = 100, ac = 0, tab = 0, dtxt = '';
 let jx = 0, jy = 0, keys = {}, subT = 0, cvT = 0, sd = 7, selC = 0, boss = null, inv = 0;
-let AX, mute = false, amS = null, amA = null, amT = null, NB = null;
+let AX, mute = false, amS = null, amA = null, amT = null, NB = null, FT = null;
 let MF = null, SLOT = 0, shNear = false, lampOn = null, wm = null, stars = null, ffl = null, busy = false, scanC = [], scanT = 0;
-const E = [], A = [], AL = [], FX = [], TL = {}, MC = {}, ND = [], FARMS = [], CL = [];
+const E = [], A = [], AL = [], FX = [], TL = {}, MC = {}, ND = [], FARMS = [], CL = [], FLG = [];
 const FFN = 60, FB = new Float32Array(FFN * 3);
 const LK = [{ x: -45, z: 22, r: 7 }, { x: 52, z: -30, r: 8 }, { x: -22, z: -56, r: 7 }, { x: 30, z: 40, r: 6 }];
 const WB = 108, SHP = { x: 9, z: -9 };
@@ -1240,6 +1254,75 @@ const person = c => {
   });
   p.L = L;
   return p;
+};
+/* Sombreros y gafas */
+const hatM = i => {
+  const k = new THREE.Group();
+  if (i === 0) { bx(k, .88, .28, .88, 0, 3.35, 0, '#002a8f'); bx(k, .7, .08, .45, 0, 3.25, .6, '#cf142b'); bx(k, .22, .22, .05, 0, 3.38, .46, '#ffffff'); }
+  else if (i === 1 || i === 3) {
+    const c = i === 1 ? '#e6c677' : '#f3ead3';
+    bx(k, 1.7, .07, 1.7, 0, 3.27, 0, c); bx(k, .9, .4, .9, 0, 3.5, 0, c); bx(k, .92, .1, .92, 0, 3.4, 0, i === 1 ? '#7b5230' : '#111');
+  } else if (i === 2) { bx(k, 1.3, .07, 1.3, 0, 3.27, 0, '#111'); bx(k, .8, 1, .8, 0, 3.78, 0, '#111'); bx(k, .82, .15, .82, 0, 3.4, 0, '#cf142b'); }
+  else {
+    bx(k, .9, .3, .9, 0, 3.4, 0, '#d4af37');
+    [[-.3, -.3], [.3, -.3], [-.3, .3], [.3, .3], [0, 0]].forEach(a => bx(k, .2, .3, .2, a[0], 3.7, a[1], '#d4af37'));
+    bx(k, .15, .15, .05, 0, 3.42, .46, '#cf142b');
+  }
+  return k;
+};
+const glM = i => {
+  const k = new THREE.Group();
+  if (i === 1) {
+    bx(k, .36, .36, .06, .2, 2.95, .45, '#d4af37'); bx(k, .26, .26, .07, .2, 2.95, .46, '#cdeeff'); bx(k, .04, .7, .04, .4, 2.6, .43, '#d4af37');
+    return k;
+  }
+  const fr = i === 0 ? '#111' : i === 2 ? '#b8860b' : '#ffffff', ln = i === 0 ? '#111' : i === 2 ? '#f1c40f' : '#7ee8ff';
+  [-1, 1].forEach(s => {
+    bx(k, .36, .24, .06, s * .2, 2.95, .45, fr); bx(k, .28, .17, .07, s * .2, 2.95, .46, ln); bx(k, .05, .05, .5, s * .4, 2.97, .2, fr);
+  });
+  bx(k, .12, .06, .06, 0, 2.97, .45, fr);
+  if (i === 3) [[-.4, 3.1], [.4, 3.1]].forEach(a => bx(k, .09, .09, .09, a[0], a[1], .5, '#ffffff'));
+  return k;
+};
+const dress = (p, h, y) => {
+  const key = h + '/' + y; if (p.wk === key) return;
+  p.wk = key;
+  if (p.wh) p.remove(p.wh); if (p.wg) p.remove(p.wg);
+  p.wh = h >= 0 && HT[h] ? hatM(h) : null; p.wg = y >= 0 && GL[y] ? glM(y) : null;
+  if (p.wh) p.add(p.wh); if (p.wg) p.add(p.wg);
+};
+/* Bandera de Cuba */
+const flagTex = () => {
+  const c = document.createElement('canvas'); c.width = 300; c.height = 200;
+  const x = c.getContext('2d');
+  for (let i = 0; i < 5; i++) { x.fillStyle = i % 2 ? '#ffffff' : '#002a8f'; x.fillRect(0, i * 40, 300, 40); }
+  x.fillStyle = '#cf142b'; x.beginPath(); x.moveTo(0, 0); x.lineTo(173, 100); x.lineTo(0, 200); x.fill();
+  x.fillStyle = '#ffffff'; x.beginPath();
+  for (let i = 0; i < 10; i++) { const r = i % 2 ? 15 : 38, a = -Math.PI / 2 + i * Math.PI / 5; x.lineTo(58 + Math.cos(a) * r, 100 + Math.sin(a) * r); }
+  x.fill();
+  return new THREE.CanvasTexture(c);
+};
+const flag = (x, y, z, h, s) => {
+  const k = new THREE.Group();
+  bx(k, .14, h, .14, 0, h / 2, 0, '#d9d9d9'); bx(k, .3, .3, .3, 0, h + .1, 0, '#d4af37');
+  if (!FT) FT = flagTex();
+  const m = new THREE.Mesh(new THREE.PlaneGeometry(3 * s, 2 * s), new THREE.MeshBasicMaterial({ map: FT, side: THREE.DoubleSide }));
+  m.position.set(1.5 * s + .07, h - s - .1, 0);
+  const pv = new THREE.Group(); pv.add(m); k.add(pv); k.position.set(x, y, z);
+  FLG.push({ pv, ph: Math.random() * 6 });
+  return k;
+};
+const palm = (x, z) => {
+  const p = new THREE.Group();
+  bx(p, .45, 5, .45, 0, 2.5, 0, '#8b6b3d'); bx(p, .5, .5, .5, 0, 4.9, 0, '#6b4423');
+  for (let k = 0; k < 6; k++) { const f = new THREE.Group(); f.rotation.y = k * Math.PI / 3; f.position.y = 5; bx(f, .5, .1, 3, 0, 0, 1.5, '#2f9d4f').rotation.x = .35; p.add(f); }
+  p.position.set(x, 0, z); scn.add(p);
+};
+const palms = () => {
+  for (let i = 0; i < 20; i++) {
+    const a = i * .33 + .2, r = 22 + (i % 3) * 5, x = Math.cos(a) * r, z = Math.sin(a) * r;
+    if (!blocked(x, z, 1.2)) palm(x, z);
+  }
 };
 const tool = kind => {
   const k = new THREE.Group();
@@ -1399,7 +1482,7 @@ const setSign = (fm, txt) => {
 };
 const clearFarm = fm => {
   fm.P.forEach(p => { while (p.an.length) p.grp.remove(p.an.pop()); });
-  fm.o = T.map(() => 0); setSign(fm, 'Libre');
+  fm.o = T.map(() => 0); fm.tn = 0; setSign(fm, 'Libre');
 };
 const buildFarms = () => {
   for (let s = 0; s < 4; s++) {
@@ -1407,7 +1490,7 @@ const buildFarms = () => {
     scn.add(grp);
     const W = (a, b) => ({ x: sx * (104 - a), z: sz * (104 - b) });
     const fb = (w, h, d, a, b, y, c) => { const q = W(a, b); return bx(grp, w, h, d, q.x, y, q.z, c); };
-    const H = W(14, 10), fm = { s, sx, sz, grp, P: [], CP: [], o: T.map(() => 0), sign: null, hx: H.x, hz: H.z, c: W(30, 22) };
+    const H = W(14, 10), fm = { s, sx, sz, grp, P: [], CP: [], TU: [], tn: 0, o: T.map(() => 0), sign: null, hx: H.x, hz: H.z, c: W(30, 22) };
     const pad = W(30, 21); bx(grp, 62, .03, 46, pad.x, .015, pad.z, '#bfae82');
     /* Casa */
     bx(grp, 6, 3.4, 5, H.x, 1.7, H.z, '#d9a066');
@@ -1418,6 +1501,8 @@ const buildFarms = () => {
     bx(grp, .8, 2, .8, H.x - sx * 1.8, 4.6, H.z, '#8a8f98');
     bx(grp, 3, .15, 1.6, H.x, .08, H.z + fz * 3.6, '#a07a4a');
     for (let k = 0; k < 4; k++) { const q = W(9.5, 6.5 + k * 1.4); bx(grp, .5, .2, .5, q.x, .1, q.z, '#4f8f3a'); bx(grp, .3, .4, .3, q.x, .35, q.z, ['#ff6b8a', '#ffd93d', '#b57bff', '#ff9a3c'][k]); }
+    /* Bandera de Cuba junto a la casa */
+    const fq = W(19, 5); grp.add(flag(fq.x, 0, fq.z, 6.5, 1));
     /* Corrales */
     T.forEach((x, i) => {
       const a = 25 + (i % 4) * 10, b = 14 + (i >> 2) * 10, C = W(a, b), g2 = new THREE.Group();
@@ -1425,6 +1510,14 @@ const buildFarms = () => {
       [[8.4, .25, 0, 4], [8.4, .25, 0, -4], [.25, 8.4, 4, 0], [.25, 8.4, -4, 0]].forEach(f => bx(g2, f[0], .9, f[1], C.x + f[2], .45, C.z + f[3], '#e8d8b0'));
       const lb = tag(x[0], .7, 2.6); lb.position.x = C.x; lb.position.z = C.z; g2.add(lb);
       grp.add(g2); fm.P.push({ grp: g2, cx: C.x, cz: C.z, an: [] });
+    });
+    /* Torretas (se activan al comprarlas) */
+    [[19, 12], [19, 36], [61, 12], [61, 36], [40, 8], [40, 40.5], [19, 24], [61, 24]].forEach(a => {
+      const q = W(a[0], a[1]), g3 = new THREE.Group(), h = new THREE.Group();
+      g3.position.set(q.x, 0, q.z);
+      bx(g3, 1.3, .5, 1.3, 0, .25, 0, '#002a8f'); bx(g3, .5, 1.1, .5, 0, 1, 0, '#cfd8dc');
+      h.position.y = 1.75; bx(h, .9, .6, .9, 0, 0, 0, '#cf142b'); bx(h, .22, .22, 1.1, 0, 0, .8, '#37474f'); bx(h, .3, .3, .1, 0, 0, .46, '#ffffff');
+      g3.add(h); g3.visible = false; grp.add(g3); fm.TU.push({ x: q.x, z: q.z, g: g3, h, cd: 0 });
     });
     /* Huertos junto a la casa */
     [4, 9].forEach(a => [22, 27.5, 33].forEach(b => {
@@ -1472,16 +1565,19 @@ const world = () => {
     s.receiveShadow = w.receiveShadow = true; scn.add(s, w);
   });
   buildFarms();
-  /* Tienda del centro */
+  /* Bodega del centro */
   const sx = SHP.x, sz = SHP.z;
   [[-3.2, -3.6], [3.2, -3.6], [-3.2, .7], [3.2, .7]].forEach(a => bx(scn, .3, 3.6, .3, sx + a[0], 1.8, sz + a[1], '#7b5230'));
-  bx(scn, 7.8, .35, 5.4, sx, 3.75, sz - 1.45, '#c0392b');
+  bx(scn, 7.8, .35, 5.4, sx, 3.75, sz - 1.45, '#cf142b');
   [-2.7, -.9, .9, 2.7].forEach(k => bx(scn, .9, .37, 5.4, sx + k, 3.76, sz - 1.45, '#f5f0e6'));
   bx(scn, 7, 3.3, .3, sx, 1.65, sz - 3.8, '#a8855a'); bx(scn, 6, 1.1, 1.2, sx, .55, sz, '#8d6e3f'); bx(scn, 6.2, .12, 1.4, sx, 1.14, sz, '#c9a36a');
   ['#e53935', '#fdd835', '#43a047', '#fb8c00', '#8e24aa'].forEach((c, k) => bx(scn, .5, .5, .5, sx - 2.2 + k * 1.1, 1.45, sz, c));
   [-2.4, 0, 2.4].forEach(k => bx(scn, 1.6, .15, .7, sx + k, 1.8, sz - 3.4, '#6b4423'));
-  const kp = person('#2a8f6a'); kp.position.set(sx, 0, sz - 2.3); kp.add(tag('Tendero')); scn.add(kp);
-  const ts = tag('🏪 TIENDA', 2, 5.4); ts.position.x = sx; ts.position.z = sz; scn.add(ts);
+  const kp = person('#2a8f6a'); kp.position.set(sx, 0, sz - 2.3); kp.add(tag('Bodeguero')); dress(kp, 1, -1); scn.add(kp);
+  const ts = tag('🏪 BODEGA', 2, 5.4); ts.position.x = sx; ts.position.z = sz; scn.add(ts);
+  scn.add(flag(sx + 3.5, 3.9, sz - 3.4, 3.2, .8));
+  /* Banderas de Cuba en la plaza */
+  [[6, 6], [-6, 6], [-6, -6], [6, -6]].forEach(a => scn.add(flag(a[0], 0, a[1], 9, 1.4)));
   /* Ambientación */
   [-80, -60, -40, 40, 60, 80].forEach(v => { lamp(v, 3.8); lamp(3.8, v); });
   [-1, 1].forEach(a => [-1, 1].forEach(b => [22, 44, 66, 88].forEach(v => lamp(a * 86.2, b * v))));
@@ -1510,7 +1606,7 @@ const world = () => {
   ffl = new THREE.Points(fgeo, new THREE.PointsMaterial({ color: 0xd9ff7a, size: 4, sizeAttenuation: false, transparent: true, opacity: 0 }));
   ffl.frustumCulled = false; scn.add(ffl);
   sd = 7;
-  grass(); flowers(); forest();
+  grass(); flowers(); forest(); palms();
   for (let i = 0; i < 110; i++) node(0);
   for (let i = 0; i < 40; i++) node(1);
   pl = person(S.pc); scn.add(pl);
@@ -1531,7 +1627,11 @@ const syncPen = (fm, i, cnt, u) => {
   p.an.forEach(a => a.scale.setScalar(sc));
 };
 const sync = i => syncPen(MF, i, S.o[i], S.u[i]);
-const vis = () => FARMS.forEach(f => { const o = f === MF ? S.o : f.o; f.P.forEach((p, i) => { p.grp.visible = i === 0 || o[i - 1] > 0 || o[i] > 0; }); });
+const vis = () => FARMS.forEach(f => {
+  const o = f === MF ? S.o : f.o, n = f === MF ? S.p[8] : (f.tn || 0);
+  f.P.forEach((p, i) => { p.grp.visible = i === 0 || o[i - 1] > 0 || o[i] > 0; });
+  f.TU.forEach((u, i) => { u.g.visible = i < n; });
+});
 const home = () => {
   const fz = -MF.sz;
   pl.position.set(MF.hx, 0, MF.hz + fz * 6.4); pl.rotation.y = fz > 0 ? 0 : Math.PI;
@@ -1557,7 +1657,7 @@ const enter = s => {
   SLOT = s; MF = FARMS[s];
   FARMS.forEach(f => clearFarm(f));
   setSign(MF, '@' + (nm || 'Jugador'));
-  pl.body.material = mat(S.pc);
+  pl.body.material = mat(S.pc); dress(pl, S.hat, S.gl);
   AL.forEach(a => scn.remove(a)); AL.length = 0;
   E.forEach(e => scn.remove(e)); E.length = 0; hideBoss();
   T.forEach((_, i) => sync(i)); syncAl(); cv(); vis(); home();
@@ -1582,6 +1682,11 @@ const upd = () => {
     const have = x[4] === 'k' && S.k[x[5]], c = shp(j);
     set('xs' + j, x[1], x[2], have ? 'Tienes ✅' : '🪙 ' + nf(c), have || S.c < c);
   });
+  if (!g('tyco').hidden) {
+    g('tyco').querySelectorAll('i').forEach(i => i.classList.toggle('on', i.dataset.c === S.pc));
+    HT.forEach((x, j) => { const own = S.wo.includes('h' + j), on = S.hat === j; set('wh' + j, x[1] + (on ? ' ✅' : ''), own ? 'Ya es tuyo' : 'Sombrero', own ? (on ? 'Quitar' : 'Usar') : '🪙 ' + nf(x[2]), !own && S.c < x[2]); });
+    GL.forEach((x, j) => { const own = S.wo.includes('g' + j), on = S.gl === j; set('wg' + j, x[1] + (on ? ' ✅' : ''), own ? 'Ya es tuyo' : 'Presume tu riqueza', own ? (on ? 'Quitar' : 'Usar') : '🪙 ' + nf(x[2]), !own && S.c < x[2]); });
+  }
   if (g('tys').hidden) return;
   if (tab === 0) T.forEach((x, i) => {
     const e = g('ta' + i); e.hidden = !unlocked(i);
@@ -1623,7 +1728,18 @@ const pbuy = j => {
   S.c -= c; S.p[j]++; snd('buy');
   toast(PW[j][0] + ' ' + PW[j][1] + (PW[j][4] > 1 ? ' · nivel ' + S.p[j] : ' activado'));
   if (j === 6) { syncAl(); ach('ally'); }
+  if (j === 8) vis();
   upd(); save();
+};
+const wearBuy = (k, j) => {
+  const L = k === 'h' ? HT : GL, cur = k === 'h' ? 'hat' : 'gl', key = k + j;
+  if (!L[j]) return;
+  if (S.wo.includes(key)) S[cur] = S[cur] === j ? -1 : j;
+  else {
+    if (S.c < L[j][2]) return toast('Te faltan 🪙 ' + nf(L[j][2] - S.c), 1200);
+    S.c -= L[j][2]; S.wo.push(key); S[cur] = j; snd('buy'); toast(L[j][0] + ' ' + L[j][1] + ' · ¡a presumir!', 2000);
+  }
+  dress(pl, S.hat, S.gl); upd(); save();
 };
 const craft = j => {
   const x = RC[j];
@@ -1668,14 +1784,14 @@ const collect = quiet => {
 };
 const setColor = c => {
   if (!hexOk(c)) return;
-  S.pc = c; pl.body.material = mat(c); snd('click'); g('tyco').hidden = true; toast('🎨 Color cambiado', 1200); save();
+  S.pc = c; pl.body.material = mat(c); snd('click'); upd(); save();
 };
 
 /* ---------- Muerte, combate y recursos ---------- */
 const hideBoss = () => { boss = null; g('tybo').hidden = true; };
 const wipe = () => {
-  const keep = S.ach, best = Math.max(S.best, S.n), rv = S.rv + 1, uid = S.uid, pcol = S.pc;
-  S = fresh(); S.ach = keep; S.best = best; S.rv = rv; S.uid = uid; S.pc = pcol;
+  const keep = S.ach, best = Math.max(S.best, S.n), rv = S.rv + 1, uid = S.uid, pcol = S.pc, wo = S.wo, hat = S.hat, gl = S.gl;
+  S = fresh(); S.ach = keep; S.best = best; S.rv = rv; S.uid = uid; S.pc = pcol; S.wo = wo; S.hat = hat; S.gl = gl;
   E.forEach(e => scn.remove(e)); E.length = 0;
   A.forEach(x => scn.remove(x.m)); A.length = 0;
   T.forEach((_, i) => sync(i)); syncAl(); cv(); vis(); hideBoss();
@@ -1685,7 +1801,7 @@ const wipe = () => {
 const die = () => {
   const n = S.n; submit(true); snd('die');
   wipe(); hold = true;
-  g('tyop').textContent = `Sobreviviste ${n} noche${n === 1 ? '' : 's'}. Pierdes tu granja y empiezas desde cero. Tus logros se conservan.`;
+  g('tyop').textContent = `Sobreviviste ${n} noche${n === 1 ? '' : 's'}. Pierdes tu granja y empiezas desde cero. Tus logros y tu vestuario se conservan.`;
   g('tyo').hidden = false;
 };
 const hurt = d => { hp -= d * .9 ** S.p[4]; snd('hurt'); if (hp <= 0) die(); };
@@ -1746,6 +1862,13 @@ const shotFx = (x, z, dx, dz) => {
     FX.push({ m, vx: dx * 30 + rnd() * 3, vy: rnd() * .6, vz: dz * 30 + rnd() * 3, life: .3 });
   }
 };
+const tracer = (x, z, tx, tz) => {
+  const d = Math.hypot(tx - x, tz - z) || 1, dx = (tx - x) / d, dz = (tz - z) / d;
+  for (let i = 0; i < 2; i++) {
+    const m = mk(.16, .16, .16, i ? '#fff3b0' : '#ffd36b'); m.position.set(x + dx * (1.2 + i * .6), 1.75, z + dz * (1.2 + i * .6)); scn.add(m);
+    FX.push({ m, vx: dx * 50, vy: 1.5, vz: dz * 50, life: Math.min(.3, d / 50) });
+  }
+};
 const openShop = () => {
   const sp2 = g('tysp'); g('tys').hidden = true; g('tyco').hidden = true;
   sp2.hidden = !sp2.hidden; snd('click'); upd();
@@ -1774,11 +1897,11 @@ const act = () => {
     held = ''; const a = Math.atan2(ps.x - lk.x, ps.z - lk.z); pl.rotation.y = a + Math.PI;
     burst(lk.x + Math.sin(a) * lk.r * .9, .3, lk.z + Math.cos(a) * lk.r * .9, '#7fbcff', 6);
     th = Math.min(100, th + 7); snd('drink');
-    if (Math.random() < .35) { S.i[4]++; snd('fish'); toast('🐟 ¡Pescaste un pez!', 1500); save(); }
+    if (Math.random() < .35) { S.i[4]++; snd('fish'); toast('🐟 ¡Pescaste un pargo!', 1500); save(); }
     else toast('💧 Bebes agua…', 900);
     upd(); return;
   }
-  if (nd.r && !S.k[0]) { swing = 0; return toast('Necesitas un pico ⛏️: créalo en 🛒 o cómpralo en la tienda del centro', 2600); }
+  if (nd.r && !S.k[0]) { swing = 0; return toast('Necesitas un pico ⛏️: créalo en 🛒 o cómpralo en la bodega del centro', 2600); }
   held = nd.r ? 'pick' : S.k[1] ? 'axe' : '';
   pl.rotation.y = Math.atan2(nd.g.position.x - ps.x, nd.g.position.z - ps.z);
   nd.hp -= nd.r ? 1 : S.k[1] ? 2 : 1; snd(nd.r ? 'rock' : 'chop');
@@ -1795,7 +1918,7 @@ const act = () => {
 const shoot = () => {
   if (t < cdB || hold) return;
   if (!S.p[5]) return toast('Compra el Arco 🏹 en 🛒 Mejoras', 2400);
-  if (S.a < 1) return toast('Sin flechas: crea más en 🛒 Craft o cómpralas en la tienda', 2400);
+  if (S.a < 1) return toast('Sin flechas: crea más en 🛒 Craft o cómpralas en la bodega', 2400);
   cdB = t + .5; S.a--; swing = .15; held = ''; snd('bow');
   let tg = null, bd = 28;
   E.forEach(e => { const d = dist(e.position, pl.position); if (d < bd) { bd = d; tg = e; } });
@@ -1806,7 +1929,7 @@ const shoot = () => {
 };
 const blast = () => {
   if (t < cdC || hold) return;
-  if (!S.k[2]) return toast('Consigue la Escopeta 🔫 (Craft o tienda del centro)', 2400);
+  if (!S.k[2]) return toast('Consigue la Escopeta 🔫 (Craft o bodega del centro)', 2400);
   if (S.sh < 1) return toast('Sin cartuchos: crea o compra más', 2400);
   cdC = t + .9; S.sh--; swing = .2; held = '';
   const ps = pl.position; let dx = Math.sin(pl.rotation.y), dz = Math.cos(pl.rotation.y), bd = 16, tg = null;
@@ -1847,9 +1970,11 @@ const peer = d => {
     p = mp.peers[d.i] = { m, s: -1, c: hexOk(d.c) ? d.c : '' }; ach('team'); toast('👥 ' + pn + ' está en el servidor', 2500);
   }
   if (hexOk(d.c) && d.c !== p.c) { p.c = d.c; p.m.body.material = mat(d.c); }
+  dress(p.m, Number.isInteger(d.h) && d.h >= 0 && d.h < HT.length ? d.h : -1, Number.isInteger(d.y) && d.y >= 0 && d.y < GL.length ? d.y : -1);
   const s = Number.isInteger(d.s) && d.s >= 0 && d.s < 4 && d.s !== SLOT ? d.s : -1;
   if (s >= 0) {
     if (s !== p.s) { if (p.s >= 0) clearFarm(FARMS[p.s]); p.s = s; setSign(FARMS[s], '@' + pn); }
+    FARMS[s].tn = Math.max(0, Math.min(8, d.tu | 0));
     if (Array.isArray(d.o) && d.o.length === T.length) {
       const o = FARMS[s].o = d.o.map(v => Math.max(0, Math.min(12, v | 0)));
       T.forEach((_, i) => syncPen(FARMS[s], i, o[i], 0));
@@ -1955,6 +2080,7 @@ const deco = (dt, dk, nn, ps) => {
   CL.forEach(c => { c.position.x += dt * 1.3; if (c.position.x > 135) c.position.x = -135; });
   const v = 1 - .8 * dk; CMat.color.setRGB(v, v, v);
   if (wm) wm.rotation.z += dt * .9;
+  FLG.forEach(f => { f.pv.rotation.y = Math.sin(t * 2.2 + f.ph) * .3; });
   if (nn !== lampOn) { lampOn = nn; LM.color.set(nn ? '#ffe9a0' : '#6d6a60'); }
   stars.position.set(ps.x, 0, ps.z); stars.material.opacity = dk;
   ffl.material.opacity = dk * .9;
@@ -2029,6 +2155,16 @@ const step = dt => {
     else if ((e.cd -= dt) <= 0) { e.cd = 1.2; if (tg) eat(tg); else hurt((8 + S.n * .8) * (1 + .25 * tier())); }
     if (e.fl > 0) { e.fl -= dt; e.scale.setScalar(e.base * (1 + e.fl * 2)); }
   });
+  /* Torretas: disparan a los lobos cerca de tus animales */
+  for (let i = 0; i < S.p[8] && i < MF.TU.length; i++) {
+    const u = MF.TU[i]; u.cd -= dt;
+    let tg = null, bd = 24;
+    E.forEach(e => { if (e.boss) return; const d = Math.hypot(e.position.x - u.x, e.position.z - u.z); if (d < bd) { bd = d; tg = e; } });
+    if (!tg) continue;
+    u.h.rotation.y = Math.atan2(tg.position.x - u.x, tg.position.z - u.z) - u.g.rotation.y;
+    if (u.cd > 0) continue;
+    u.cd = .7; tracer(u.x, u.z, tg.position.x, tg.position.z); snd('bow'); dmg(tg, tdmg(S.p[9]));
+  }
   /* Aliados */
   AL.forEach(a => {
     let tg = null, bd = 45;
@@ -2072,7 +2208,7 @@ const step = dt => {
   });
   if (mp.ch && mp.ok && mp.slot >= 0 && (mp.pT += dt) > .2) {
     mp.pT = 0;
-    mpSend('p', { i: myId, x: +ps.x.toFixed(1), z: +ps.z.toFixed(1), r: +pl.rotation.y.toFixed(2), n: nm || 'Jugador', s: SLOT, c: S.pc, o: S.o });
+    mpSend('p', { i: myId, x: +ps.x.toFixed(1), z: +ps.z.toFixed(1), r: +pl.rotation.y.toFixed(2), n: nm || 'Jugador', s: SLOT, c: S.pc, h: S.hat, y: S.gl, tu: S.p[8], o: S.o });
   }
   [pl].concat(Object.values(mp.peers).map(q => q.m)).forEach(bubUpd);
   /* Cámara y temporizadores */
@@ -2084,7 +2220,7 @@ const step = dt => {
   if ((hT += dt) > .25) {
     hT = 0; vis(); cv();
     const near = dist(ps, SHP) < 7.5;
-    if (near && !shNear) toast('🏪 Toca ⚔️ para abrir la tienda', 2400);
+    if (near && !shNear) toast('🏪 Toca ⚔️ para abrir la bodega', 2400);
     if (!near && !g('tysp').hidden) g('tysp').hidden = true;
     shNear = near; upd();
   }
@@ -2108,21 +2244,21 @@ const ui = () => {
   dlg = document.createElement('dialog');
   dlg.className = 'tyd';
   dlg.innerHTML = `<canvas id="tyc"></canvas>
-<div class="tyh"><div><small>GRANJA VORKA</small><u id="tyn"></u><b id="tyc2">🪙 0</b><span id="tyi"></span><em id="tyb"></em><div class="tyd2"><span id="tyd"></span><div class="hp"><div id="tyhp"></div></div></div><div class="tyd2"><span>🍗</span><div class="hp hg"><div id="tyhg"></div></div><span>💧</span><div class="hp th"><div id="tyth"></div></div></div></div><button class="tyx" onclick="VKF.x()" aria-label="Cerrar">✕</button></div>
-<div class="tyr2"><button class="tyx" onclick="VKF.sh()" aria-label="Tienda e inventario">🛒</button><button class="tyx" onclick="VKF.rk()" aria-label="Ranking">🏆</button><button class="tyx" onclick="VKF.pc()" aria-label="Color del personaje">🎨</button><button class="tyx" id="tymu" onclick="VKF.mu()" aria-label="Sonido">🔊</button><button class="tyx" onclick="VKF.ch()" aria-label="Chat">💬</button></div>
-<div class="tyco" id="tyco" hidden><small>🎨 Color de tu personaje</small>${PC.map(c => `<i data-c="${c}" style="background:${c}"></i>`).join('')}</div>
+<div class="tyh"><div><small>GRANJA VORKA 🇨🇺</small><u id="tyn"></u><b id="tyc2">🪙 0</b><span id="tyi"></span><em id="tyb"></em><div class="tyd2"><span id="tyd"></span><div class="hp"><div id="tyhp"></div></div></div><div class="tyd2"><span>🍗</span><div class="hp hg"><div id="tyhg"></div></div><span>💧</span><div class="hp th"><div id="tyth"></div></div></div></div><button class="tyx" onclick="VKF.x()" aria-label="Cerrar">✕</button></div>
+<div class="tyr2"><button class="tyx" onclick="VKF.sh()" aria-label="Tienda e inventario">🛒</button><button class="tyx" onclick="VKF.rk()" aria-label="Ranking">🏆</button><button class="tyx" onclick="VKF.pc()" aria-label="Vestuario">👕</button><button class="tyx" id="tymu" onclick="VKF.mu()" aria-label="Sonido">🔊</button><button class="tyx" onclick="VKF.ch()" aria-label="Chat">💬</button></div>
+<div class="tys" id="tyco" hidden><div class="tytb"><b class="tyst">👕 Vestuario cubano</b><button id="tywx" aria-label="Cerrar vestuario">✕</button></div><div class="tyd3" style="margin-top:6px">🎨 COLOR DE ROPA</div><div class="tysw">${PC.map(c => `<i data-c="${c}" style="background:${c}"></i>`).join('')}</div><div class="tyd3">🎩 SOMBREROS</div>${HT.map((x, j) => rw('wh' + j, x[0])).join('')}<div class="tyd3">🕶️ GAFAS · presume tu riqueza</div>${GL.map((x, j) => rw('wg' + j, x[0])).join('')}</div>
 <div class="tycl" id="tycl"></div><div class="tych" id="tych" hidden><input id="tychi" maxlength="60" placeholder="Escribe un mensaje…" autocomplete="off"><button onclick="VKF.sc()">Enviar</button></div>
 <div class="tybo" id="tybo" hidden><b>👑 LOBO ALFA</b><div class="hp"><div id="tybh"></div></div></div>
 <div class="tyt" id="tyt"></div>
 <div class="tyj" id="tyj"><i id="tyjk"></i></div>
 <div class="tya"><button class="tyz" onclick="VKF.co()" aria-label="Cobrar caja">💰<small id="tygs"></small></button><button class="tyz" onclick="VKF.bw()" aria-label="Disparar arco">🏹<small id="tyab"></small></button><button class="tyz" onclick="VKF.gn()" aria-label="Disparar escopeta">🔫<small id="tysh"></small></button><button class="tyz big" onpointerdown="VKF.at()" aria-label="Atacar o recolectar">⚔️</button></div>
-<div class="tys" id="tysp" hidden><div class="tytb"><b class="tyst">🏪 Tienda de Vorka · comida y objetos</b><button onclick="VKF.shx()" aria-label="Cerrar tienda">✕</button></div>${SI.map((x, j) => rw('xs' + j, x[0])).join('')}</div>
+<div class="tys" id="tysp" hidden><div class="tytb"><b class="tyst">🏪 Bodega Cubana · comida y objetos</b><button onclick="VKF.shx()" aria-label="Cerrar tienda">✕</button></div>${SI.map((x, j) => rw('xs' + j, x[0])).join('')}</div>
 <div class="tys" id="tys" hidden><div class="tytb">${['🐾 Granja', '⚡ Mejoras', '🎒 Craft', '🏆 Logros'].map((n, i) => `<button class="${i ? '' : 'on'}" onclick="VKF.tb(${i})">${n}</button>`).join('')}<button onclick="VKF.sh()" aria-label="Cerrar tienda">✕</button></div>
 <div id="tv0">${T.map((x, i) => rw('ta' + i, x[0], 1)).join('')}</div>
 <div id="tv1" hidden>${PW.map((x, j) => rw('tp' + j, x[0])).join('')}</div>
 <div id="tv2" hidden><p class="tyinv" id="tyinv"></p>${RC.map((x, j) => rw('tr' + j, x[0])).join('')}<div class="tyd3">🌱 CULTIVOS · elige y toca ⚔️ en un huerto</div>${CR.map((x, j) => rw('tc' + j, x[0])).join('')}<div class="tyd3">🍽️ COMER</div>${IT.map((x, j) => rw('te' + j, x[0])).join('')}<div class="tyd3">⛏️ MINERALES</div>${OR.map((x, j) => rw('tm' + j, x[0])).join('')}<button class="tyrs" onclick="VKF.rs()">Reiniciar granja</button></div>
 <div id="tv3" hidden>${AC.map((a, i) => rw('tg' + i, a[1])).join('')}</div></div>
-<div class="tyk" id="tyld"><div class="tyq tyc3"><div class="big">🐔</div><b>GRANJA VORKA</b><p class="tyqp" id="tyldp">Cargando tu granja…</p><div class="tyld"><i></i></div><button class="tyrs" onclick="VKF.x()">Cerrar</button></div></div>
+<div class="tyk" id="tyld"><div class="tyq tyc3"><div class="big">🇨🇺</div><b>GRANJA VORKA</b><p class="tyqp" id="tyldp">Cargando tu granja…</p><div class="tyld"><i></i></div><button class="tyrs" onclick="VKF.x()">Cerrar</button></div></div>
 <div class="tyk" id="tyv" hidden></div>
 <div class="tyk" id="tyo" hidden><div class="tyq tyc3"><div class="big">💀</div><b>Tu granja cayó</b><p class="tyqp" id="tyop"></p><button class="btn p" onclick="VKF.rv()">Empezar de nuevo</button></div></div>
 <div class="tyk" id="tyrk" hidden><div class="tyq"><div class="tyqh"><div><small>RANKING</small><b>🏆 Top granjeros</b></div><button class="tyx" onclick="VKF.rkx()" aria-label="Cerrar ranking">✕</button></div><p class="tyqp">Ordenado por el total cobrado en la caja.</p><ul class="tyl" id="tyl"></ul><p class="tyqp" id="tyf" style="color:#ffd84a;font-weight:700"></p></div></div>`;
@@ -2140,7 +2276,16 @@ const ui = () => {
     if (!r || b.disabled) return;
     snd('click'); shopBuy(+r.id.slice(2));
   });
-  g('tyco').addEventListener('click', e => { const c = e.target.dataset && e.target.dataset.c; if (c) setColor(c); });
+  g('tyco').addEventListener('click', e => {
+    const c = e.target.dataset && e.target.dataset.c;
+    if (c) return setColor(c);
+    const b = e.target.closest('button');
+    if (!b || b.disabled) return;
+    if (b.id === 'tywx') { g('tyco').hidden = true; return; }
+    const r = b.closest('.tyw');
+    if (!r) return;
+    snd('click'); wearBuy(r.id[1], +r.id.slice(2));
+  });
   g('tychi').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
   const el = g('tyj'), kn = g('tyjk');
   let id = null;
@@ -2169,15 +2314,15 @@ const ui = () => {
 const welcome = () => {
   const fresh0 = !S.tot && !S.n && !S.o.some(x => x);
   const srv = Array.from({ length: NS }, (_, k) => `<button class="gb2" id="sv${k + 1}" onclick="VKF.pub(${k + 1})">🌍 Servidor ${k + 1}<small id="svs${k + 1}">Buscando…</small></button>`).join('');
-  g('tyv').innerHTML = `<div class="tyq"><small>GRANJA VORKA</small><b>¡Bienvenido${nm ? ', @' + esc(nm) : ''}!</b>
-<p class="tyqp">${fresh0 ? 'Cada jugador tiene su propia casa y granja en una esquina del mapa. Cuida tus animales, cultiva, pesca y defiéndete de los lobos cuando cae la noche.' : `Tu granja te espera: día ${S.n + 1} · 🪙 ${nf(S.c)}${S.best ? ' · récord: ' + S.best + ' noche' + (S.best === 1 ? '' : 's') : ''}.`}</p>
+  g('tyv').innerHTML = `<div class="tyq"><small>GRANJA VORKA 🇨🇺</small><b>¡Bienvenido${nm ? ', @' + esc(nm) : ''}!</b>
+<p class="tyqp">${fresh0 ? 'Cada jugador tiene su propia casa y granja en una esquina del mapa. Cuida tus animales, cultiva boniato y plátano, pesca y defiéndete de los lobos cuando cae la noche. ¡Asere, a trabajar!' : `Tu granja te espera: día ${S.n + 1} · 🪙 ${nf(S.c)}${S.best ? ' · récord: ' + S.best + ' noche' + (S.best === 1 ? '' : 's') : ''}.`}</p>
 <div class="tyd3">SERVIDORES PÚBLICOS · 4 GRANJEROS POR SALA</div>${srv}
 <div class="tyd3">OTRAS FORMAS DE JUGAR</div>
 <button class="gb2" onclick="VKF.mh()">🔒 Crear sala privada<small>Genera un código para tus amigos (máx. 4)</small></button>
 <button class="gb2" onclick="VKF.mj()">🔗 Unirse con código<small>Entra a la sala privada de un amigo</small></button>
 <button class="gb2" onclick="VKF.so()">🌱 Jugar solo<small>Tu granja sin otros jugadores</small></button>
 <button class="gb2" onclick="VKF.rk()">🏆 Ranking<small>Los mejores granjeros</small></button>
-<p class="tyqp">🏪 En el centro del mapa hay una tienda con comida y objetos. 🎨 Cambia el color de tu personaje con el botón de la paleta. 🔫 La escopeta es la única arma que daña a otros jugadores (fuera de las granjas, que son zona segura; te llevas el 30% de sus monedas). Cada 5 noches aparece un 👑 Lobo Alfa que se derrota entre todos. Si mueres de hambre, sed o por lobos, pierdes la granja.</p>
+<p class="tyqp">🏪 En el centro del mapa está la Bodega con carne de res, picadillo de soya, yogurt de soya, congrí y más. 👕 Con el botón del vestuario cambias tu color y compras sombreros y gafas. 🗼 Las torretas (en Mejoras) defienden a tus animales de los lobos. 🔫 La escopeta es la única arma que daña a otros jugadores (fuera de las granjas, que son zona segura; te llevas el 30% de sus monedas). Cada 5 noches aparece un 👑 Lobo Alfa que se derrota entre todos. Si mueres de hambre, sed o por lobos, pierdes la granja.</p>
 <button class="tyrs" onclick="VKF.x()">Salir</button></div>`;
   g('tyv').hidden = false; hold = true; scan();
 };
@@ -2215,7 +2360,7 @@ const VKF = window.VKF = {
   x: () => dlg && dlg.close(),
   go: () => {
     g('tyv').hidden = true; hold = false; ax(); ambStart(); scanStop();
-    toast(gm || 'Estás en tu casa 🏡 Tus animales y huertos están al lado. Compra comida en la 🏪 tienda del centro. ¡De noche vienen lobos!', 5000); gm = '';
+    toast(gm || 'Estás en tu casa 🏡 Tus animales y huertos están al lado. Compra comida en la 🏪 bodega del centro. ¡De noche vienen lobos!', 5000); gm = '';
   },
   pub: n => joinMp('pub' + n, s => '🌍 Servidor ' + n + ' · tu granja está en la esquina ' + ['↖', '↗', '↙', '↘'][s]),
   so: () => { mpOff(); enter(Math.random() * 4 | 0); VKF.go(); },
@@ -2233,7 +2378,7 @@ const VKF = window.VKF = {
   sc: sendChat,
   rk: rank,
   rkx: () => { g('tyrk').hidden = true; },
-  pc: () => { g('tyco').hidden = !g('tyco').hidden; g('tys').hidden = true; g('tysp').hidden = true; },
+  pc: () => { g('tyco').hidden = !g('tyco').hidden; g('tys').hidden = true; g('tysp').hidden = true; upd(); },
   mu: () => { mute = !mute; g('tymu').textContent = mute ? '🔇' : '🔊'; if (mute) ambStop(); else ambStart(); },
   sh: () => { g('tysp').hidden = true; g('tyco').hidden = true; g('tys').hidden = !g('tys').hidden; upd(); },
   shx: () => { g('tysp').hidden = true; },
@@ -2245,7 +2390,7 @@ const VKF = window.VKF = {
   },
   co: () => collect(), bw: shoot, gn: blast, at: act,
   rs: () => {
-    if (!confirm('¿Reiniciar tu granja? Perderás todo el progreso (conservas tus logros).')) return;
+    if (!confirm('¿Reiniciar tu granja? Perderás todo el progreso (conservas tus logros y tu vestuario).')) return;
     wipe();
   }
 };
@@ -2269,10 +2414,6 @@ dialog.tyd::backdrop{background:#000}
 .th div{background:#4a9af5}
 .tyx{pointer-events:auto;flex:none;width:46px;height:46px;border-radius:50%;border:1px solid #ffffff55;background:#000b;color:#fff;font:800 18px Montserrat,sans-serif;cursor:pointer}
 .tyr2{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 70px);display:flex;flex-direction:column;gap:10px}
-.tyco{position:absolute;right:70px;top:calc(env(safe-area-inset-top) + 190px);display:grid;grid-template-columns:repeat(5,34px);gap:8px;padding:12px;border-radius:16px;background:#000d;border:1px solid #ffffff44;touch-action:manipulation}
-.tyco[hidden]{display:none}
-.tyco small{grid-column:1/-1;color:#fff;font-weight:700;font-size:12px}
-.tyco i{display:block;width:34px;height:34px;border-radius:50%;border:2px solid #fff9;cursor:pointer}
 .tybo{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 285px);width:min(86vw,420px);transform:translateX(-50%);padding:8px 12px;border-radius:14px;background:#000c;color:#fff;text-align:center;pointer-events:none}
 .tybo[hidden]{display:none}
 .tybo b{display:block;margin-bottom:6px;font-size:13px;letter-spacing:.1em}
@@ -2286,6 +2427,10 @@ dialog.tyd::backdrop{background:#000}
 .tyz small{position:absolute;bottom:-2px;right:-2px;min-width:20px;padding:1px 5px;border-radius:10px;background:var(--ac);font:800 11px Montserrat,sans-serif}
 .tys{position:absolute;left:0;right:0;bottom:0;max-height:55vh;overflow:auto;touch-action:pan-y;padding:12px 12px calc(env(safe-area-inset-bottom) + 14px);background:#111113;border:1px solid #6b2c20;border-bottom:0;border-radius:24px 24px 0 0;color:#fff}
 .tys[hidden]{display:none}
+#tyco{max-height:44vh}
+.tysw{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;touch-action:manipulation}
+.tysw i{display:block;width:34px;height:34px;border-radius:50%;border:2px solid #fff6;cursor:pointer}
+.tysw i.on{border-color:#fff;box-shadow:0 0 0 3px var(--ac)}
 .tytb{display:flex;gap:6px;position:sticky;top:-12px;z-index:2;margin:-12px -12px 4px;padding:12px;background:#111113}
 .tytb button{flex:1;padding:10px 2px;border-radius:12px;border:1px solid var(--line);background:#0c0c0e;color:var(--mu);font:800 11px Montserrat,sans-serif;cursor:pointer}
 .tytb button.on{border-color:var(--ac);color:#fff;background:#ff5a1f22}
@@ -2347,11 +2492,11 @@ const ready = f => document.readyState === 'loading' ? addEventListener('DOMCont
 ready(() => {
   document.head.insertAdjacentHTML('beforeend', `<style>${css}</style>`);
   const j = g('juegos');
-  if (j) j.insertAdjacentHTML('beforebegin', `<div class="fgcard"><span>🐔</span><div><b>Granja Vorka 3D</b><small>Mientras esperas tu recarga: ten tu propia casa y granja en un servidor de 4 jugadores, cultiva, pesca, compra en la tienda del centro y defiéndete de noche. Empiezas con ${START} monedas.</small></div><button class="btn p" onclick="VKF.open()">Jugar</button></div>`);
+  if (j) j.insertAdjacentHTML('beforebegin', `<div class="fgcard"><span>🇨🇺</span><div><b>Granja Vorka 3D</b><small>Mientras esperas tu recarga: ten tu propia casa y granja en un servidor de 4 jugadores, cultiva, pesca, compra en la bodega del centro, ponte sombreros y gafas, y defiéndete de noche con torretas. Empiezas con ${START} monedas.</small></div><button class="btn p" onclick="VKF.open()">Jugar</button></div>`);
   const gmsg = g('gmsg');
   if (gmsg) new MutationObserver(() => {
     if (/pagado con tu saldo/.test(gmsg.textContent) && !gmsg.querySelector('.fgk'))
-      gmsg.insertAdjacentHTML('beforeend', '<br><a class="fgk" onclick="VKF.open()">🐔 Juega Granja Vorka mientras esperas</a>');
+      gmsg.insertAdjacentHTML('beforeend', '<br><a class="fgk" onclick="VKF.open()">🇨🇺 Juega Granja Vorka mientras esperas</a>');
   }).observe(gmsg, { childList: true });
   addEventListener('pagehide', save);
 });
