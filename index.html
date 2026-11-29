@@ -2752,5 +2752,208 @@ ready(() => {
 });
 })();
 </script>
+  <script>
+/* VORKASTORE · Depósitos por SALDO MÓVIL y TARJETA con recibo + términos y ayuda actualizados.
+   PEGAR justo antes de </body>, DEBAJO del último script (el de la granja).
+   Antes, ejecuta pagos-manuales.sql en Supabase. */
+(() => {
+/* ===== EDITA AQUÍ ===== */
+const RATE = { movil: 360, tarjeta: 1260 };   // lo que cuesta 1 USDT en cada método
+const MIN_PAGO = 30;                          // minutos que tiene el cliente para enviar el pago
+const MIN_REVISION = 30;                      // minutos estimados para aprobar el crédito
+const DATA = {
+  movil: { name: 'Saldo móvil', icon: '📲', unit: 'de saldo', pre: 'MOV', bg: '#e67e22', lines: [['Enviar saldo móvil al', '59153813']] },
+  tarjeta: { name: 'Tarjeta', icon: '💳', unit: 'CUP', pre: 'TAR', bg: '#2e7bf6', lines: [['Tarjeta', '9224 0699 9938 6994'], ['Número a confirmar', '59153813']] }
+};
+/* ======================= */
+
+const g = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const fm = x => Number(x).toLocaleString('en-US');
+const mm = s => `${String(s / 60 | 0).padStart(2, '0')}:${String(s % 60).padStart(2, '0')}`;
+const vw = g('vw'), vi = g('vi');
+let mt = null, st = { m: 'movil', usdt: '', ref: '', left: 0, file: null };
+const view = (html, green) => { clearInterval(mt); vw.classList.toggle('g', !!green); vi.innerHTML = html; vw.scrollTop = 0; };
+const u = () => { const x = parseFloat(String(st.usdt).replace(',', '.')); return x > 0 ? Math.round(x * 100) / 100 : 0; };
+const toPay = () => Math.ceil(Math.round(u() * RATE[st.m] * 100) / 100);
+
+document.head.insertAdjacentHTML('beforeend', '<style>.mprev{display:block;max-width:100%;max-height:260px;margin:12px auto 0;border-radius:14px;border:1px solid #1f4a3a}.mprev[hidden]{display:none}</style>');
+
+/* ---------- Pantalla: método de pago (3 opciones) ---------- */
+const methods = () => view(`<div class="vt"><div class="vb d">+</div></div>
+<div class="vk g" style="text-align:left">Ingresar fondos</div>
+<div class="vh" style="text-align:left;margin-top:14px">SELECCIONE SU<br><span>MÉTODO DE PAGO</span></div>
+<p class="vp" style="text-align:left">Elige cómo deseas ingresar balance a tu billetera de VORKASTORE.</p>
+<div style="display:flex;justify-content:space-between;align-items:center;margin-top:26px"><span class="vk w">Métodos disponibles</span><span class="vk">03 opciones</span></div>
+<button class="vm" onclick="VK.a()"><span class="vu">₮</span><div><b>USDT BEP20</b><span>BNB Smart Chain</span><em>● DISPONIBLE</em></div><u>→</u></button>
+${['movil', 'tarjeta'].map(k => `<button class="vm" onclick="VKP.s('${k}')"><span class="vu" style="background:${DATA[k].bg}">${DATA[k].icon}</span><div><b>${DATA[k].name}</b><span>1 USDT = ${fm(RATE[k])} ${DATA[k].unit}</span><em>● DISPONIBLE · CON RECIBO</em></div><u>→</u></button>`).join('')}
+<div class="vc g" style="margin-top:22px"><div class="vk g" style="font-size:14px;letter-spacing:.04em">PAGOS PROTEGIDOS</div><p class="vp" style="margin-top:6px">Con saldo móvil o tarjeta envías la captura del recibo y aprobamos tu crédito manualmente. Con USDT, sigue las instrucciones de la red BEP20.</p></div>
+<button class="vf t" onclick="VK.w()">← Regresar a mi billetera</button>`, 1);
+
+/* ---------- Pantalla: cuántos USDT quiere ---------- */
+const amountView = () => {
+  const D = DATA[st.m];
+  view(`<div class="vu s" style="background:${D.bg}">${D.icon}</div>
+<div class="vh" style="font-size:30px">${D.name.toUpperCase()}</div>
+<p class="vp">Escribe cuántos USDT quieres comprar y calculamos cuánto debes enviar.</p>
+<div class="vl" style="margin-top:14px"><span class="vk">Tasa de cambio</span><b>1 USDT = ${fm(RATE[st.m])} ${D.unit}</b></div>
+<div class="vc g"><div style="display:flex;align-items:center;gap:12px"><span class="vs">01</span><div style="flex:1"><div class="vk w">Cantidad a comprar</div><p class="vp">Mínimo 1 USDT</p></div><span class="vtag">${D.icon}</span></div>
+<div class="vin"><span class="vu" style="width:44px;height:44px;font-size:22px">₮</span><input id="mam" inputmode="decimal" placeholder="10" value="${esc(st.usdt)}" oninput="VKP.i(this.value)"><span class="vtag">USDT</span></div>
+<div class="vr"><div><div class="vk w">Debes enviar</div><p class="vp">Total a pagar</p></div><div style="text-align:right"><b id="mrc">${fm(toPay())}</b><div class="vk g">${D.unit}</div></div></div></div>
+<div class="vmsg" id="mmsg"></div>
+<button class="vf g" onclick="VKP.n()">Continuar →</button><button class="vf" onclick="VK.m()">Cancelar</button>`, 1);
+};
+
+/* ---------- Pantalla: pagar y adjuntar recibo ---------- */
+const payView = () => {
+  const D = DATA[st.m], n = D.lines.length;
+  st.file = null; st.left = MIN_PAGO * 60;
+  view(`<div class="vu s" style="background:${D.bg}">${D.icon}</div><div class="vk w" style="font-size:16px">Pagar con</div><div class="vh" style="font-size:30px">${D.name.toUpperCase()}</div>
+<div class="vtm">⏱ TIEMPO PARA PAGAR <b id="mtm">${mm(st.left)}</b></div>
+<div class="vc g" style="text-align:center"><div class="vk">Monto a enviar</div><div class="vbig" style="font-size:40px;margin:8px 0"><span style="color:var(--gr)">${fm(toPay())}</span> <small style="font-size:18px;color:var(--gr)">${D.unit}</small></div><p class="vp">Recibirás ${esc(u())} USDT en tu balance</p><button class="vf t" style="margin-top:12px" onclick="VKP.c('${toPay()}',this)">Copiar monto</button></div>
+<div class="vl"><span class="vk">Referencia del pedido</span><b>${st.ref}</b></div>
+${D.lines.map((l, i) => `<div class="vc g"><span class="vs">0${i + 1}</span><b>${l[0].toUpperCase()}</b><div class="vad">${l[1]}</div><button class="vf g" onclick="VKP.c('${l[1].replace(/\s/g, '')}',this)">Copiar</button></div>`).join('')}
+<div class="vc g"><span class="vs">0${n + 1}</span><b>ADJUNTA TU RECIBO</b><p class="vp" style="margin-top:6px">Haz el pago exacto y sube la captura del recibo. Revisaremos y aprobaremos tu crédito. Si el tiempo termina y ya pagaste, envíalo igual.</p>
+<input id="mfile" type="file" accept="image/*" hidden onchange="VKP.f(this)"><label for="mfile" class="vf t" style="text-align:center;margin-top:12px">📷 Seleccionar captura</label><img id="mprev" class="mprev" alt="Recibo" hidden>
+<div class="vmsg" id="mmsg"></div><button class="vf g" id="mgo" onclick="VKP.go()">Enviar recibo</button></div>
+<button class="vf" onclick="VK.m()">Cancelar</button>`, 1);
+  mt = setInterval(() => {
+    const t = g('mtm');
+    if (!t) return clearInterval(mt);
+    st.left--;
+    t.textContent = st.left > 0 ? mm(st.left) : 'EXPIRADO';
+    if (st.left <= 0) clearInterval(mt);
+  }, 1000);
+};
+
+/* ---------- Pantalla: recibo enviado ---------- */
+const doneView = () => {
+  const D = DATA[st.m], wa = (typeof WHATSAPP === 'string' ? WHATSAPP : '#') + '?text=' + encodeURIComponent(`Hola, envié un depósito por ${D.name}: ${u()} USDT (${fm(toPay())} ${D.unit}). Referencia: ${st.ref}`);
+  view(`<div class="vu s" style="background:var(--gr);color:#05200e">✓</div><div class="vh" style="font-size:28px">RECIBO <span>ENVIADO</span></div>
+<p class="vp">Estamos revisando tu pago. Normalmente aprobamos en menos de ${MIN_REVISION} minutos y tu saldo aparece en la billetera.</p>
+<div class="vl"><span class="vk">Referencia</span><b>${st.ref}</b></div>
+<div class="vl"><span class="vk">Recibirás</span><b>${esc(u())} USDT</b></div>
+<div class="vl"><span class="vk">Estado</span><b>En revisión</b></div>
+<div class="vc g"><div class="vk g" style="font-size:14px;letter-spacing:.04em">MIENTRAS ESPERAS</div><p class="vp" style="margin-top:6px">Te recomendamos jugar <b>Granja VORKA 3D</b>, el mini juego de la pantalla de inicio: cuida tu granja, pesca, cultiva y juega con amigos.</p><button class="vf g" onclick="VKP.g()">🇨🇺 Jugar Granja VORKA 3D</button></div>
+<a class="vf t" href="${esc(wa)}" target="_blank" rel="noopener" style="text-align:center">💬 Avisar por WhatsApp</a>
+<button class="vf" onclick="VK.w()">← Volver a mi billetera</button>`, 1);
+};
+
+/* ---------- Imagen: se reduce antes de subirla ---------- */
+const shrink = f => new Promise((ok, no) => {
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => {
+    const k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    c.toBlob(b => b ? ok(b) : no(new Error('No se pudo procesar la imagen')), 'image/jpeg', .82);
+  };
+  img.onerror = () => no(new Error('No se pudo leer la imagen'));
+  img.src = url;
+});
+
+/* ---------- Acciones ---------- */
+window.VKP = {
+  s: k => { st = { m: k, usdt: '', ref: '', left: 0, file: null }; amountView(); },
+  i: v => { st.usdt = v; g('mrc').textContent = fm(toPay()); },
+  n: () => {
+    if (!(u() >= 1)) { g('mmsg').textContent = 'Escribe un monto válido (mínimo 1 USDT).'; return; }
+    st.ref = DATA[st.m].pre + '-' + String(Math.floor(Math.random() * 1e8)).padStart(8, '0');
+    payView();
+  },
+  c: async (t, b) => {
+    const o = b.textContent;
+    try { await navigator.clipboard.writeText(t); b.textContent = 'Copiado ✓'; } catch { b.textContent = 'Copia manualmente'; }
+    setTimeout(() => b.textContent = o, 1600);
+  },
+  f: el => {
+    const f = el.files && el.files[0], p = g('mprev');
+    if (!f) return;
+    if (!/^image\//.test(f.type)) { g('mmsg').textContent = 'Elige una imagen (captura del recibo).'; return; }
+    st.file = f; g('mmsg').textContent = '';
+    p.src = URL.createObjectURL(f); p.hidden = false;
+  },
+  go: async () => {
+    const m = g('mmsg'), b = g('mgo');
+    if (!st.file) { m.textContent = 'Adjunta la captura del recibo.'; return; }
+    if (typeof sb === 'undefined' || !sb) { m.textContent = 'Conecta Supabase en el código.'; return; }
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { document.getElementById('login').showModal(); return; }
+    b.disabled = true; m.textContent = 'Subiendo recibo…';
+    try {
+      const blob = await shrink(st.file), path = session.user.id + '/' + st.ref + '-' + Date.now() + '.jpg';
+      const up = await sb.storage.from('recibos').upload(path, blob, { contentType: 'image/jpeg' });
+      if (up.error) throw up.error;
+      const url = sb.storage.from('recibos').getPublicUrl(path).data.publicUrl;
+      const { error } = await sb.from('deposits').insert({ amount: u(), txhash: st.ref, method: st.m, receipt_url: url, local_amount: toPay() });
+      if (error) throw error;
+      doneView();
+    } catch (e) {
+      b.disabled = false;
+      const msg = String((e && e.message) || e);
+      m.textContent = /column|schema|bucket|not found|policy/i.test(msg) ? 'Falta activar los pagos manuales en Supabase (ejecuta pagos-manuales.sql). ' + msg
+        : /duplicate|unique/i.test(msg) ? 'Esta referencia ya fue enviada.' : 'No se pudo enviar: ' + msg;
+    }
+  },
+  g: () => { VK.x(); if (window.VKF) VKF.open(); }
+};
+VK.m = methods; /* el botón "Depositar" ahora abre los 3 métodos */
+
+/* ---------- Términos, privacidad y ayuda ---------- */
+const win = (t, html) => {
+  const d = document.querySelector('dialog.gm'); if (!d) return;
+  d.innerHTML = `<div class="gh"><div style="flex:1;min-width:0"><small>VORKASTORE</small><h2>${t}</h2></div><button class="gx" onclick="VKM.x()" aria-label="Cerrar">✕</button></div>${html}`;
+  if (!d.open) d.showModal(); d.scrollTop = 0;
+};
+const ps = a => a.map(p => `<p class="gp">${p}</p>`).join('');
+const wa = () => `<a class="gb p" href="${typeof WHATSAPP === 'string' ? WHATSAPP : '#'}" target="_blank" rel="noopener">Escribir por WhatsApp</a>`;
+VKM.help = () => win('Ayuda', ps([
+  '<b>1. Deposita saldo.</b> Entra a Depositar y elige USDT (BEP20), saldo móvil o tarjeta.',
+  `<b>2. Saldo móvil o tarjeta.</b> Escribe cuántos USDT quieres (1 USDT = ${fm(RATE.movil)} de saldo móvil, o ${fm(RATE.tarjeta)} CUP por tarjeta). Te mostramos el monto exacto, los datos de pago y un temporizador de ${MIN_PAGO} minutos. Haz el pago y sube la captura del recibo.`,
+  `<b>3. Aprobación.</b> Revisamos tu recibo manualmente. Normalmente aprobamos en menos de ${MIN_REVISION} minutos y el saldo aparece en tu billetera. Puedes ver el estado en Movimientos.`,
+  '<b>4. Mientras esperas.</b> Juega Granja VORKA 3D en la pantalla de inicio.',
+  '<b>5. Compra.</b> Con saldo aprobado, elige un juego, el paquete e introduce tu ID de jugador. Si un pedido no se puede entregar, el importe se devuelve a tu saldo.',
+  'Si tienes una duda o necesitas una revisión humana, escríbenos por WhatsApp con tu referencia o número de pedido.'
+]) + wa());
+VKM.t = () => win('Términos y condiciones', ps([
+  'Al utilizar VORKASTORE aceptas proporcionar datos correctos del jugador y revisar cuidadosamente el ID, servidor, paquete y método de pago antes de confirmar.',
+  'Los pedidos se procesan conforme a la disponibilidad del servicio. Si un pedido no puede completarse y corresponde reembolso, el saldo se devuelve a tu billetera de VORKASTORE.',
+  'Métodos de pago: USDT por la red BEP20, saldo móvil y tarjeta. Enviar USDT por otra red puede provocar su pérdida definitiva.',
+  `Tasas: 1 USDT = ${fm(RATE.movil)} de saldo móvil, o ${fm(RATE.tarjeta)} CUP por tarjeta. Se aplica la tasa mostrada al crear el depósito; las tasas pueden cambiar.`,
+  'Saldo móvil y tarjeta requieren enviar el monto exacto y adjuntar la captura del recibo. El crédito se acredita solo después de la aprobación manual de VORKASTORE.',
+  `Tienes ${MIN_PAGO} minutos desde que generas el depósito para enviar el pago. Si ya pagaste y el tiempo terminó, envía el recibo igualmente.`,
+  'Los recibos falsos, alterados o repetidos serán rechazados y pueden causar la suspensión de la cuenta.',
+  'Los nombres, marcas y logotipos de videojuegos pertenecen a sus respectivos titulares. VORKASTORE es un servicio independiente de recargas y no afirma afiliación oficial con dichos titulares.'
+]));
+VKM.pv = () => win('Política de privacidad', ps([
+  'VORKASTORE utiliza los datos de cuenta necesarios para prestar el servicio: nombre, correo, teléfono, historial de depósitos, pedidos y saldos.',
+  'Los depósitos se registran con su importe, método, referencia y, según el caso, el hash de la transacción (TxID) o la captura del recibo que subes, para revisión administrativa.',
+  'No publicamos tus datos personales. Tus datos, movimientos y saldos no se muestran públicamente.',
+  'Puedes solicitar asistencia sobre tu cuenta escribiéndonos por WhatsApp.'
+]));
+
+/* ---------- Corrige los avisos viejos "solo USDT" en toda la página ---------- */
+const FIX = [
+  ['Pagos solo en USDT (red BEP20). Por ahora no aceptamos saldo móvil ni transferencia.', 'Pagos con USDT (BEP20), saldo móvil o tarjeta. Con saldo móvil y tarjeta envías la captura del recibo.'],
+  ['Solo aceptamos USDT (red BEP20).', 'Aceptamos USDT (BEP20), saldo móvil y tarjeta.'],
+  ['Por ahora no aceptamos saldo móvil ni transferencia.', 'Con saldo móvil y tarjeta envías la captura del recibo.'],
+  ['Pagos solo en USDT (BEP20)', '💳 Métodos de pago'],
+  ['Envía únicamente USDT por la red BEP20. Con otra red pierdes los fondos.', 'Si pagas con USDT, envía solo por la red BEP20: con otra red pierdes los fondos.']
+];
+const fix = root => {
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => /^(SCRIPT|STYLE)$/.test(n.parentNode.nodeName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  for (let nd; (nd = w.nextNode());) {
+    let v = nd.nodeValue; const o = v;
+    FIX.forEach(f => { if (v.includes(f[0])) v = v.split(f[0]).join(f[1]); });
+    if (v !== o) nd.nodeValue = v;
+  }
+};
+fix(document.body);
+new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => {
+  const el = n.nodeType === 1 ? n : n.nodeType === 3 ? n.parentNode : null;
+  if (el && !(el.closest && el.closest('dialog.tyd'))) fix(el);
+}))).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>
