@@ -1869,7 +1869,13 @@ const R = [
 ];
 
 const el = document.getElementById('farm-src');
-if (!el) { console.error('Granja: falta cambiar <script> por <script type="text/plain" id="farm-src">'); return; }
+if (!el) {
+  const b = document.createElement('div');
+  b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#c0392b;color:#fff;padding:12px;font:700 13px sans-serif';
+  b.textContent = 'Parche de la granja: falta 1 cambio. En la linea donde empieza la granja (antes del comentario VORKASTORE · Granja Vorka 3D) cambia <script> por <script type="text/plain" id="farm-src">';
+  document.body.append(b);
+  return;
+}
 let s = el.textContent, miss = 0;
 R.forEach(([a, b]) => {
   if (s.includes(a)) s = s.replace(a, () => b);
