@@ -1001,13 +1001,15 @@ ready(() => {
 });
 })();
 </script>
-  <script>
-/* VORKASTORE · Granja Vorka 3D v6 🇨🇺 (minimapa, ranking arreglado, créditos de desarrolladores)
+<script>
+/* VORKASTORE · Granja Vorka 3D v7 🇨🇺 (HUD compacto estilo Minecraft, admin @heyyalexo con skin de gato y comandos)
    Novedades: vestuario (sombreros y gafas), torretas, banderas de Cuba, palmas, bodega cubana.
    REEMPLAZA al bloque anterior: borra el viejo <script> completo y pega este antes de </body>. */
 (() => {
 /* ===== EDITA AQUÍ ===== */
 const START = 100, OFFLINE = 7200;
+const ADMIN = 'heyyalexo';   // usuario administrador
+const ADMIN_UID = '';        // opcional: pega aquí tu user id (comando /uid) para que nadie más pueda ser admin
 const CY = 1900; // segundos por día completo (la noche dura ≈10 min)
 const NS = 6;   // cantidad de servidores públicos
 const T = [
@@ -1054,7 +1056,8 @@ const AC = [['first', '🐔', 'Primer animal', 'Compra tu primer animal'], ['tre
   ['rock', '⛏️', 'Minero', 'Pica tu primera roca'], ['craft', '🛠️', 'Artesano', 'Ten el pico y el hacha'],
   ['wolf', '🐺', 'Defensor nocturno', 'Derrota a un lobo'], ['night', '🌅', 'Superviviente', 'Sobrevive tu primera noche'],
   ['ally', '🤝', 'Buena compañía', 'Contrata a un aliado'], ['d5', '⚠️', 'Veterano', 'Sobrevive 5 noches'],
-  ['rich', '💰', 'Magnate', 'Cobra 1M de monedas en total'], ['team', '👥', 'Trabajo en equipo', 'Juega con un amigo']];
+  ['rich', '💰', 'Magnate', 'Cobra 1M de monedas en total'], ['team', '👥', 'Trabajo en equipo', 'Juega con un amigo'],
+  ['vip', '👑', 'Visita del admin', '@heyyalexo se une a tu servidor']];
 // Minerales: [emoji, nombre, precio de venta]
 const OR = [['🔩', 'Hierro', 800], ['🥇', 'Oro', 6000], ['💎', 'Diamante', 50000]];
 const EPOCH = 1795910400; // referencia del reloj global de rondas
@@ -1118,7 +1121,7 @@ let dlg, ren, scn, cam, clk, raf, pl, amb, dl, cD, cN, camK = 1, t = 0, hT = 0, 
 let dayT = 6, wasN = false, sp = 0, spn = 0, cdA = 0, cdB = 0, cdC = 0, swing = 0, held = '', hp = 100, hg = 100, th = 100, ac = 0, tab = 0, dtxt = '';
 let jx = 0, jy = 0, keys = {}, subT = 0, cvT = 0, sd = 7, selC = 0, boss = null, inv = 0;
 let AX, mute = false, amS = null, amA = null, amT = null, NB = null, FT = null;
-let mmT = 0, en = 100, inH = false, slp = null, tgt = null, arrM = null, mkM = null, RAY = null, PLN = null;
+let lastGift = 0, mmT = 0, en = 100, inH = false, slp = null, tgt = null, arrM = null, mkM = null, RAY = null, PLN = null;
 const VN = [], BL = [], IX = 0, IZ = 300;
 let MF = null, SLOT = 0, shNear = false, lampOn = null, wm = null, stars = null, ffl = null, busy = false, scanC = [], scanT = 0;
 const E = [], A = [], AL = [], FX = [], TL = {}, MC = {}, ND = [], FARMS = [], CL = [], FLG = [];
@@ -1129,6 +1132,9 @@ let CMat = null, LM = null;
 const myId = Math.random().toString(36).slice(2, 8);
 const mp = { code: '', ch: null, ok: false, peers: {}, pT: 0, slot: -1, res: null, tk: 0 };
 const who = () => (nm ? '@' + nm : '') + (mp.ch ? ' · ' + (mp.code.startsWith('pub') ? '🌍 Servidor ' + mp.code.slice(3) : '🔒 ' + mp.code) + ' · ' + (Object.keys(mp.peers).length + 1) + '/4👥' : ' · 🌱 Solo');
+const isAdN = n => String(n || '').replace(/^@/, '').toLowerCase() === ADMIN;
+const isAdm = () => isAdN(nm) && (!ADMIN_UID || S.uid === ADMIN_UID);
+const ADC = '#7dd3fc';
 const sr = () => (sd = sd * 16807 % 2147483647) / 2147483647;
 const mat = c => MC[c] || (MC[c] = new THREE.MeshLambertMaterial({ color: c }));
 const mk = (w, h, d, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.castShadow = m.receiveShadow = true; return m; };
@@ -1244,7 +1250,7 @@ const rank = async () => {
     if (top.error) top = await sb.from('farm_scores').select('user_id,name,score').order('score', { ascending: false }).limit(30);
     if (top.error) throw top.error;
     const rows = top.data || [];
-    list.innerHTML = rows.map((r, i) => `<li class="${r.user_id === uid ? 'me' : ''}"><span>${['🥇', '🥈', '🥉'][i] || '#' + (i + 1)}</span><b>${esc(r.name || 'Jugador')}</b><em>🪙 ${nf(+r.score || 0)}${r.coins != null ? `<small>💰 ahora: ${nf(+r.coins || 0)}</small>` : ''}</em></li>`).join('') || '<li class="e">Aún no hay puntajes. ¡Sé el primero!</li>';
+    list.innerHTML = rows.map((r, i) => `<li class="${r.user_id === uid ? 'me' : ''}"><span>${['🥇', '🥈', '🥉'][i] || '#' + (i + 1)}</span><b${isAdN(r.name) ? ' style="color:#7dd3fc"' : ''}>${esc(r.name || 'Jugador')}</b><em>🪙 ${nf(+r.score || 0)}${r.coins != null ? `<small>💰 ahora: ${nf(+r.coins || 0)}</small>` : ''}</em></li>`).join('') || '<li class="e">Aún no hay puntajes. ¡Sé el primero!</li>';
     if (rows.length && !rows.some(r => r.user_id === uid)) {
       const me = await sb.from('farm_scores').select('score').eq('user_id', uid).maybeSingle();
       if (me.data) { const { count } = await sb.from('farm_scores').select('*', { count: 'exact', head: true }).gt('score', me.data.score); foot.textContent = `Tu posición: #${(count || 0) + 1} · 🪙 ${nf(me.data.score)}`; }
@@ -1256,7 +1262,7 @@ const rank = async () => {
 const person = c => {
   const p = new THREE.Group(), L = [];
   p.body = bx(p, 1, 1.2, .6, 0, 1.8, 0, c || DPC);
-  bx(p, .8, .8, .8, 0, 2.85, 0, '#ffd23f');
+  p.head = bx(p, .8, .8, .8, 0, 2.85, 0, '#ffd23f');
   bx(p, .14, .14, .05, -.2, 2.95, .41, '#111'); bx(p, .14, .14, .05, .2, 2.95, .41, '#111');
   [[-.75, 2.35, '#ffd23f'], [.75, 2.35, '#ffd23f'], [-.25, 1.2, '#3fa34d'], [.25, 1.2, '#3fa34d']].forEach(a => {
     const piv = new THREE.Group(); bx(piv, .42, 1.15, .42, 0, -.5, 0, a[2]);
@@ -1300,6 +1306,31 @@ const dress = (p, h, y) => {
   if (p.wh) p.remove(p.wh); if (p.wg) p.remove(p.wg);
   p.wh = h >= 0 && HT[h] ? hatM(h) : null; p.wg = y >= 0 && GL[y] ? glM(y) : null;
   if (p.wh) p.add(p.wh); if (p.wg) p.add(p.wg);
+  if (p.catCap) p.catCap.visible = h < 0;
+};
+/* Skin del admin: gato con traje azul, gorra azul, orejas y cola */
+const paint = (m, c) => { if (!m.cat) m.body.material = mat(c); };
+const catSkin = p => {
+  if (p.cat) return; p.cat = 1; p.wk = null;
+  const suit = mat('#2a78a8');
+  p.body.material = suit; p.head.material = mat('#e9b98e');
+  [0, 1, 2, 3].forEach(i => { p.L[i].children[0].material = suit; });
+  [0, 1].forEach(i => bx(p.L[i], .3, .2, .3, 0, -1.1, 0, '#e9b98e'));
+  [2, 3].forEach(i => bx(p.L[i], .46, .22, .62, 0, -1.1, .1, '#3b2a22'));
+  bx(p, .3, .62, .05, 0, 1.95, .31, '#ffffff'); bx(p, .14, .6, .06, 0, 1.92, .33, '#e87a1e');
+  bx(p, .84, .2, .84, 0, 3.18, 0, '#6d6d78');
+  [-1, 1].forEach(q => {
+    bx(p, .2, .22, .04, q * .2, 2.95, .43, '#63c5ff'); bx(p, .1, .12, .05, q * .2, 2.95, .45, '#1a0f0f');
+    bx(p, .24, .5, .16, q * .3, 3.6, 0, '#55555f'); bx(p, .12, .32, .06, q * .3, 3.58, .09, '#f2a58e');
+    bx(p, .45, .02, .02, q * .55, 2.75, .3, '#222222');
+  });
+  bx(p, .12, .09, .05, 0, 2.78, .43, '#b86f6f'); bx(p, .06, .09, .05, .12, 2.62, .43, '#ffffff');
+  const cap = new THREE.Group();
+  bx(cap, .88, .26, .88, 0, 3.34, 0, '#2f6fd0'); bx(cap, .7, .07, .42, 0, 3.24, .6, '#1f4fa8'); bx(cap, .12, .12, .12, 0, 3.5, 0, '#1f4fa8');
+  p.catCap = cap; p.add(cap);
+  const tl = new THREE.Group(); tl.position.set(0, 1.35, -.32);
+  [[0, 0, -.3, .3, '#9a9aa5'], [0, .1, -.78, .28, '#e0b383'], [0, .32, -1.2, .26, '#9a9aa5'], [0, .62, -1.5, .3, '#e0b383']].forEach(a => bx(tl, a[3], a[3], .5, a[0], a[1], a[2], a[4]));
+  bx(tl, .32, .32, .1, 0, .2, -1, '#2b2b33'); p.tail = tl; p.add(tl);
 };
 /* Bandera de Cuba */
 const flagTex = () => {
@@ -1419,12 +1450,12 @@ const node = r => {
   scn.add(grp);
   ND.push({ g: grp, pv, ph, r, hp: r ? 5 : 4, mhp: r ? 5 : 4, rt: 0, an: 0 });
 };
-const tag = (s, k, y) => {
+const tag = (s, k, y, col) => {
   k = k || 1;
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
   const x = c.getContext('2d');
   x.fillStyle = 'rgba(0,0,0,.6)'; x.fillRect(0, 0, 256, 64);
-  x.fillStyle = '#fff'; x.font = '700 30px sans-serif'; x.textAlign = 'center'; x.fillText(String(s).slice(0, 14), 128, 43);
+  x.fillStyle = col || '#fff'; x.font = '700 30px sans-serif'; x.textAlign = 'center'; x.fillText(String(s).slice(0, 14), 128, 43);
   const sp2 = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false }));
   sp2.scale.set(3.2 * k, .8 * k, 1); sp2.position.y = y || 4.2;
   return sp2;
@@ -1486,9 +1517,9 @@ const lamp = (x, z) => {
   bx(scn, .25, 3.4, .25, x, 1.7, z, '#4a4038');
   const h = new THREE.Mesh(new THREE.BoxGeometry(.7, .6, .7), LM); h.position.set(x, 3.6, z); scn.add(h);
 };
-const setSign = (fm, txt) => {
+const setSign = (fm, txt, col) => {
   if (fm.sign) { fm.grp.remove(fm.sign); fm.sign.material.map.dispose(); fm.sign.material.dispose(); }
-  const s = tag(txt, 1.4, 7.2); s.position.x = fm.hx; s.position.z = fm.hz; fm.grp.add(s); fm.sign = s;
+  const s = tag(txt, 1.4, 7.2, col); s.position.x = fm.hx; s.position.z = fm.hz; fm.grp.add(s); fm.sign = s;
 };
 const clearFarm = fm => {
   fm.P.forEach(p => { while (p.an.length) p.grp.remove(p.an.pop()); });
@@ -1741,8 +1772,9 @@ const enter = s => {
   SLOT = s; MF = FARMS[s];
   if (inH || slp) { inH = false; slp = null; tgt = null; g('tysl').hidden = true; g('tyzz').hidden = true; pl.rotation.set(0, 0, 0); pl.position.y = 0; }
   FARMS.forEach(f => clearFarm(f));
-  setSign(MF, '@' + (nm || 'Jugador'));
-  pl.body.material = mat(S.pc); dress(pl, S.hat, S.gl);
+  setSign(MF, '@' + (nm || 'Jugador'), isAdm() ? ADC : '#fff');
+  if (isAdm()) catSkin(pl);
+  paint(pl, S.pc); dress(pl, S.hat, S.gl);
   AL.forEach(a => scn.remove(a)); AL.length = 0;
   E.forEach(e => scn.remove(e)); E.length = 0; hideBoss();
   T.forEach((_, i) => sync(i)); syncAl(); cv(); vis(); home();
@@ -1763,7 +1795,7 @@ const upd = () => {
   g('tygs').textContent = nf(S.b); g('tyab').textContent = S.a; g('tysh').textContent = S.sh;
   g('tyhp').style.width = Math.max(0, hp) + '%'; g('tyhg').style.width = hg + '%'; g('tyth').style.width = th + '%'; g('tyen').style.width = en + '%';
   dlg.classList.toggle('pn', !g('tys').hidden || !g('tysp').hidden || !g('tyco').hidden);
-  g('tyd').textContent = dtxt; g('tyn').textContent = who();
+  g('tyd').textContent = dtxt; g('tyn').textContent = who(); g('tyn').style.color = isAdm() ? ADC : '';
   if (inH) {
     const n = needT();
     g('tyslt').textContent = slp ? `😴 Durmiendo… ⚡ ${Math.round(en)}% · faltan ${mmss(n)} para la energía completa` : (en >= 100 ? '⚡ Energía al máximo' : `🛏️ Necesitas dormir ${mmss(n)} para recuperar toda la energía (⚡ ${Math.round(en)}%)`);
@@ -1875,7 +1907,7 @@ const collect = quiet => {
 };
 const setColor = c => {
   if (!hexOk(c)) return;
-  S.pc = c; pl.body.material = mat(c); snd('click'); upd(); save();
+  S.pc = c; paint(pl, c); snd('click'); upd(); save();
 };
 
 /* ---------- Casa y sueño ---------- */
@@ -2079,14 +2111,14 @@ const peer = d => {
   let p = mp.peers[d.i];
   const pn = String(d.n || 'Jugador').slice(0, 24);
   if (!p) {
-    const m = person(hexOk(d.c) ? d.c : COLS[d.i.charCodeAt(0) % COLS.length]); m.add(tag(pn)); m.position.set(d.x, 0, d.z); scn.add(m);
+    const m = person(hexOk(d.c) ? d.c : COLS[d.i.charCodeAt(0) % COLS.length]); if (isAdN(pn)) catSkin(m); m.add(tag(pn, 1, 4.2, isAdN(pn) ? ADC : '#fff')); m.position.set(d.x, 0, d.z); scn.add(m);
     p = mp.peers[d.i] = { m, s: -1, c: hexOk(d.c) ? d.c : '' }; ach('team'); toast('👥 ' + pn + ' está en el servidor', 2500);
   }
-  if (hexOk(d.c) && d.c !== p.c) { p.c = d.c; p.m.body.material = mat(d.c); }
+  if (hexOk(d.c) && d.c !== p.c) { p.c = d.c; paint(p.m, d.c); }
   dress(p.m, Number.isInteger(d.h) && d.h >= 0 && d.h < HT.length ? d.h : -1, Number.isInteger(d.y) && d.y >= 0 && d.y < GL.length ? d.y : -1);
   const s = Number.isInteger(d.s) && d.s >= 0 && d.s < 4 && d.s !== SLOT ? d.s : -1;
   if (s >= 0) {
-    if (s !== p.s) { if (p.s >= 0) clearFarm(FARMS[p.s]); p.s = s; setSign(FARMS[s], '@' + pn); }
+    if (s !== p.s) { if (p.s >= 0) clearFarm(FARMS[p.s]); p.s = s; setSign(FARMS[s], '@' + pn, isAdN(pn) ? ADC : '#fff'); }
     FARMS[s].tn = Math.max(0, Math.min(8, d.tu | 0));
     if (Array.isArray(d.o) && d.o.length === T.length) {
       const o = FARMS[s].o = d.o.map(v => Math.max(0, Math.min(12, v | 0)));
@@ -2098,7 +2130,7 @@ const peer = d => {
 const chatLog = (n, msg) => {
   const box = g('tycl'); if (!box) return;
   const d = document.createElement('div'); d.innerHTML = '<b></b> <span></span>';
-  d.children[0].textContent = n + ':'; d.children[1].textContent = msg; box.append(d);
+  d.children[0].textContent = n + ':'; if (isAdN(n)) d.children[0].style.color = ADC; d.children[1].textContent = msg; box.append(d);
   while (box.children.length > 5) box.firstChild.remove();
   setTimeout(() => d.remove(), 14000);
 };
@@ -2107,9 +2139,29 @@ const onChat = d => {
   const m = d.m.slice(0, 60); chatLog(String(d.n || 'Jugador').slice(0, 24), m);
   const p = mp.peers[d.i]; if (p) bubble(p.m, m);
 };
+const adminCmd = v => {
+  const a = v.slice(1).trim().split(/\s+/), c = (a[0] || '').toLowerCase(), n = parseFloat(a[1]);
+  const say = m => { chatLog('Admin', m); };
+  if (c === 'ayuda') return say('/dar n · /todos n · /curar · /limpiar · /boss · /uid');
+  if (c === 'dar' && n > 0) { S.c += n; upd(); save(); return say('+🪙 ' + nf(n)); }
+  if (c === 'todos' && n > 0) { mpSend('adm', { i: myId, n: nm, a: n, k: 'gift' }); return say('Enviaste 🪙 ' + nf(n) + ' a todos'); }
+  if (c === 'curar') { hp = hg = th = en = 100; upd(); return say('Curado ❤️🍗💧⚡'); }
+  if (c === 'limpiar') { E.forEach(e => scn.remove(e)); E.length = 0; hideBoss(); return say('Lobos eliminados'); }
+  if (c === 'boss') { spawnBoss(); return say('Lobo Alfa invocado'); }
+  if (c === 'uid') return say('Tu id: ' + (S.uid || 'sin sesión'));
+  say('Comando no válido. Usa /ayuda');
+};
+const onAdm = d => {
+  if (!d || d.i === myId || !isAdN(d.n) || !isFinite(d.a)) return;
+  if (d.k === 'gift') { const a = Math.min(d.a, 1e15); S.c += a; toast('👑 @' + d.n + ' te regaló 🪙 ' + nf(a), 5000); snd('coin'); upd(); save(); return; }
+  if (d.k !== 'join' || Date.now() - lastGift < 600000) return;
+  lastGift = Date.now(); const a = Math.max(5000, Math.floor(S.c * .15));
+  S.c += a; ach('vip'); toast('👑 ¡@' + d.n + ' se unió al servidor y te regaló 🪙 ' + nf(a) + '!', 6000); snd('coin'); upd(); save();
+};
 const sendChat = () => {
   const el = g('tychi'), v = el.value.trim().slice(0, 60); el.value = '';
   if (!v) return;
+  if (v[0] === '/' && isAdm()) return adminCmd(v);
   bubble(pl, v); chatLog(nm || 'Yo', v); mpSend('c', { i: myId, n: nm || 'Jugador', m: v }); snd('click');
 };
 const mpOff = () => {
@@ -2167,6 +2219,7 @@ const mpOn = code => new Promise(res => {
     .on('broadcast', { event: 'p' }, m => peer(m.payload))
     .on('broadcast', { event: 'g' }, m => onShot(m.payload))
     .on('broadcast', { event: 'c' }, m => onChat(m.payload))
+    .on('broadcast', { event: 'adm' }, m => onAdm(m.payload))
     .on('broadcast', { event: 'k' }, m => {
       const d = m.payload;
       if (d && d.to === myId && isFinite(d.a)) { S.c += d.a; toast('🔫 Eliminaste a ' + d.n + ' · +🪙 ' + nf(d.a), 3500); snd('coin'); upd(); save(); }
@@ -2182,6 +2235,7 @@ const joinMp = async (code, msg) => {
   if (s === null) return toast('No se pudo conectar. Inicia sesión y revisa tu conexión.', 3500);
   if (s < 0) { mpOff(); scan(); return toast('🔴 Ese servidor está lleno (4/4)', 3000); }
   enter(s); VKF.go(); toast(msg(s), 7000);
+  if (isAdm()) [1500, 5000].forEach(ms => later(() => mpSend('adm', { i: myId, n: nm, a: 0, k: 'join' }), ms));
 };
 
 /* ---------- Bucle ---------- */
@@ -2255,6 +2309,7 @@ const step = dt => {
   const sw = mv ? Math.sin(t * 11) * .8 : 0, L = pl.L;
   L[0].rotation.x = sw; L[1].rotation.x = swing ? -1.6 + Math.sin((.25 - swing) * 25) * 1.2 : -sw; L[2].rotation.x = -sw; L[3].rotation.x = sw;
   Object.keys(TL).forEach(k => { TL[k].visible = swing > 0 && held === k; });
+  if (pl.tail) pl.tail.rotation.y = Math.sin(t * 3) * .3;
   if (arrM) {
     arrM.visible = mv && !slp; mkM.visible = !!tgt && !slp;
     if (mv) { const nl = Math.hypot(mx, mz) || 1; arrM.position.set(ps.x + mx / nl * 2.8, ps.y + .35, ps.z + mz / nl * 2.8); arrM.rotation.y = Math.atan2(mx, mz); }
@@ -2347,7 +2402,7 @@ const step = dt => {
   Object.keys(mp.peers).forEach(k => {
     const p = mp.peers[k], pm = p.m, f = Math.min(1, dt * 8), mvp = Math.hypot(p.x - pm.position.x, p.z - pm.position.z) > .05;
     pm.position.x += (p.x - pm.position.x) * f; pm.position.z += (p.z - pm.position.z) * f; pm.rotation.y = p.r;
-    pm.L[2].rotation.x = mvp ? Math.sin(t * 11) * .8 : 0; pm.L[3].rotation.x = -pm.L[2].rotation.x;
+    pm.L[2].rotation.x = mvp ? Math.sin(t * 11) * .8 : 0; pm.L[3].rotation.x = -pm.L[2].rotation.x; if (pm.tail) pm.tail.rotation.y = Math.sin(t * 3) * .3;
     if (t - p.t > 6) { scn.remove(pm); if (p.s >= 0 && FARMS[p.s] !== MF) clearFarm(FARMS[p.s]); delete mp.peers[k]; }
   });
   if (mp.ch && mp.ok && mp.slot >= 0 && (mp.pT += dt) > .2) {
@@ -2406,7 +2461,8 @@ const ui = () => {
   dlg = document.createElement('dialog');
   dlg.className = 'tyd';
   dlg.innerHTML = `<canvas id="tyc"></canvas>
-<div class="tyh"><div><small>GRANJA DE VORKA 👨‍🌾 🇨🇺</small><u id="tyn"></u><b id="tyc2">🪙 0</b><span id="tyi"></span><em id="tyb"></em><div class="tyd2"><span id="tyd"></span><div class="hp"><div id="tyhp"></div></div></div><div class="tyd2"><span>🍗</span><div class="hp hg"><div id="tyhg"></div></div><span>💧</span><div class="hp th"><div id="tyth"></div></div><span>⚡</span><div class="hp en"><div id="tyen"></div></div></div></div><button class="tyx" onclick="VKF.x()" aria-label="Cerrar">✕</button></div>
+<div class="tyh"><div><small>GRANJA DE VORKA 👨‍🌾 🇨🇺</small><u id="tyn"></u><b id="tyc2">🪙 0</b><span id="tyi"></span><em id="tyb"></em><div class="tyd2"><span id="tyd"></span></div></div><button class="tyx" onclick="VKF.x()" aria-label="Cerrar">✕</button></div>
+<div class="tysb"><span>❤️</span><div class="hp"><div id="tyhp"></div></div><span>🍗</span><div class="hp hg"><div id="tyhg"></div></div><span>💧</span><div class="hp th"><div id="tyth"></div></div><span>⚡</span><div class="hp en"><div id="tyen"></div></div></div>
 <div class="tyr2"><button class="tyx" onclick="VKF.sh()" aria-label="Tienda e inventario">🛒</button><button class="tyx" onclick="VKF.rk()" aria-label="Ranking">🏆</button><button class="tyx" onclick="VKF.pc()" aria-label="Vestuario">👕</button><button class="tyx" id="tymu" onclick="VKF.mu()" aria-label="Sonido">🔊</button><button class="tyx" onclick="VKF.ch()" aria-label="Chat">💬</button></div>
 <canvas class="tymm" id="tymm" width="180" height="180" onclick="VKF.mm()"></canvas>
 <div class="tys" id="tyco" hidden><div class="tytb"><b class="tyst">👕 Vestuario cubano</b><button id="tywx" aria-label="Cerrar vestuario">✕</button></div><div class="tyd3" style="margin-top:6px">🎨 COLOR DE ROPA</div><div class="tysw">${PC.map(c => `<i data-c="${c}" style="background:${c}"></i>`).join('')}</div><div class="tyd3">🎩 SOMBREROS</div>${HT.map((x, j) => rw('wh' + j, x[0])).join('')}<div class="tyd3">🕶️ GAFAS · presume tu riqueza</div>${GL.map((x, j) => rw('wg' + j, x[0])).join('')}</div>
@@ -2499,7 +2555,7 @@ const go = async () => {
   await loadCloud();
   if (!dlg.open) return;
   mpOff();
-  if (pl.tg) pl.remove(pl.tg); pl.tg = tag('@' + (nm || 'Jugador')); pl.add(pl.tg);
+  if (pl.tg) pl.remove(pl.tg); pl.tg = tag('@' + (nm || 'Jugador'), 1, 4.2, isAdm() ? ADC : '#fff'); pl.add(pl.tg);
   const d = Math.min(Math.max((Date.now() - S.ts) / 1000, 0), OFFLINE), gain = ips() * d;
   S.b += gain;
   gm = d > 60 && gain > 0 ? `¡Tu caja acumuló 🪙 ${nf(gain)} mientras no estabas!` : '';
@@ -2570,26 +2626,26 @@ const css = `
 dialog.tyd{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;inset:0;padding:0;border:0;border-radius:0;background:#8fd3f4;overflow:hidden;touch-action:none;user-select:none;-webkit-user-select:none;animation:none}
 dialog.tyd::backdrop{background:#000}
 #tyc{display:block;width:100%;height:100%}
-.tyh{position:absolute;top:0;left:0;right:0;display:flex;align-items:flex-start;gap:12px;padding:calc(env(safe-area-inset-top) + 12px) 14px 0;pointer-events:none}
-.tyh>div{flex:1;min-width:0;padding:10px 14px;border-radius:18px;background:#000b;color:#fff}
-.tyh small{display:block;color:var(--ac);font-weight:800;letter-spacing:.2em;font-size:10px}
-.tyh u{display:block;text-decoration:none;color:#fff;font-size:13px;font-weight:700;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-.tyh b{font-size:26px;line-height:1.15}
-.tyh span{margin-left:10px;color:#cfcfd6;font-size:13px}
-.tyh em{display:block;font-style:normal;color:#ffd84a;font-size:13px;font-weight:700}
-.tyd2{display:flex;align-items:center;gap:8px;margin-top:6px}
-.tyd2 span{margin:0;color:#fff;font-size:12px;font-weight:700;white-space:nowrap}
+.tyh{position:absolute;top:0;left:0;right:0;display:flex;align-items:flex-start;justify-content:space-between;gap:8px;padding:calc(env(safe-area-inset-top) + 8px) 10px 0;pointer-events:none}
+.tyh>div{flex:0 1 auto;min-width:0;max-width:calc(100% - 46px);padding:6px 11px;border-radius:14px;background:#000b;color:#fff}
+.tyh small{display:block;color:var(--ac);font-weight:800;letter-spacing:.15em;font-size:8px}
+.tyh u{display:block;text-decoration:none;color:#fff;font-size:11px;font-weight:700;opacity:.85;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tyh b{font-size:19px;line-height:1.15}
+.tyh span{margin-left:6px;color:#cfcfd6;font-size:11px}
+.tyh em{display:block;font-style:normal;color:#ffd84a;font-size:11px;font-weight:700}
+.tyd2{display:flex;align-items:center;gap:8px;margin-top:2px}
+.tyd2 span{margin:0;color:#fff;font-size:11px;font-weight:700;white-space:nowrap}
 .hp{flex:1;height:8px;min-width:40px;border-radius:6px;background:#ffffff33;overflow:hidden}
 .hp div{height:100%;width:100%;background:#ff4d4d;transition:width .2s}
 .hg div{background:#e8a33d}
 .th div{background:#4a9af5}
-.tyx{pointer-events:auto;flex:none;width:38px;height:38px;border-radius:50%;border:1px solid #ffffff55;background:#000b;color:#fff;font:800 15px Montserrat,sans-serif;cursor:pointer}
-.tyr2{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 66px);display:flex;flex-direction:column;gap:7px;pointer-events:none}
-.tybo{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 285px);width:min(86vw,420px);transform:translateX(-50%);padding:8px 12px;border-radius:14px;background:#000c;color:#fff;text-align:center;pointer-events:none}
+.tyx{pointer-events:auto;flex:none;width:34px;height:34px;border-radius:50%;border:1px solid #ffffff55;background:#000b;color:#fff;font:800 14px Montserrat,sans-serif;cursor:pointer}
+.tyr2{position:absolute;right:10px;top:calc(env(safe-area-inset-top) + 50px);display:flex;flex-direction:column;gap:6px;pointer-events:none}
+.tybo{position:absolute;left:112px;right:54px;top:calc(env(safe-area-inset-top) + 100px);padding:6px 10px;border-radius:14px;background:#000c;color:#fff;text-align:center;pointer-events:none}
 .tybo[hidden]{display:none}
 .tybo b{display:block;margin-bottom:6px;font-size:13px;letter-spacing:.1em}
 .tybo .hp{height:12px}
-.tyt{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 345px);width:min(86vw,420px);transform:translateX(-50%);padding:10px 14px;border-radius:14px;background:#000c;color:#fff;font-size:13px;line-height:1.5;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
+.tyt{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 118px);width:min(86vw,420px);transform:translateX(-50%);padding:10px 14px;border-radius:14px;background:#000c;color:#fff;font-size:13px;line-height:1.5;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
 .tyj{position:absolute;left:22px;bottom:calc(env(safe-area-inset-bottom) + 28px);width:140px;height:140px;border-radius:50%;background:#ffffff33;border:2px solid #ffffff77}
 .tyj i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#fff;opacity:.85}
 .tya{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;justify-content:center;align-items:flex-end;gap:12px;z-index:3;pointer-events:none}
@@ -2651,14 +2707,14 @@ dialog.tyd::backdrop{background:#000}
 .fgcard>div{flex:1}
 .fgcard small{display:block;color:var(--mu);font-size:13px}
 .fgk{color:var(--ac);font-weight:700;cursor:pointer;text-decoration:underline}
-.tych{position:absolute;left:14px;right:80px;top:calc(env(safe-area-inset-top) + 252px);display:flex;gap:8px;touch-action:auto}
+.tych{position:absolute;left:10px;right:54px;top:calc(env(safe-area-inset-top) + 192px);display:flex;gap:8px;touch-action:auto}
 .tych[hidden]{display:none}
 .tych input{flex:1;min-width:0;padding:10px 12px;border-radius:12px;border:1px solid #ffffff55;background:#000c;color:#fff;font:600 16px Montserrat,sans-serif;user-select:text;-webkit-user-select:text}
 .tych button{padding:0 14px;border-radius:12px;border:0;background:var(--ac);color:#fff;font:800 13px Montserrat,sans-serif}
-.tycl{position:absolute;left:14px;bottom:calc(env(safe-area-inset-bottom) + 85px);max-width:62vw;pointer-events:none;color:#fff;font-size:13px;line-height:1.4;text-shadow:0 1px 3px #000}
+.tycl{position:absolute;left:10px;bottom:calc(env(safe-area-inset-bottom) + 150px);max-width:62vw;pointer-events:none;color:#fff;font-size:13px;line-height:1.4;text-shadow:0 1px 3px #000}
 .tycl div{margin-top:3px;padding:4px 8px;border-radius:10px;background:#0009}
 .tycl b{color:#ffd84a}
-.tymm{position:absolute;left:14px;top:calc(env(safe-area-inset-top) + 150px);width:92px;height:92px;border-radius:14px;border:2px solid #ffffff88;background:#0a1a0a;z-index:2;pointer-events:auto;touch-action:manipulation;opacity:.92}
+.tymm{position:absolute;left:10px;top:calc(env(safe-area-inset-top) + 100px);width:84px;height:84px;border-radius:14px;border:2px solid #ffffff88;background:#0a1a0a;z-index:2;pointer-events:auto;touch-action:manipulation;opacity:.92}
 .tymm.big{width:176px;height:176px}
 .tydev{display:flex;gap:22px;justify-content:center;margin-top:12px}
 .tydev div{text-align:center}
@@ -2668,9 +2724,12 @@ dialog.tyd::backdrop{background:#000}
 .tyl em small{display:block;color:#cfcfd6;font-weight:500;font-size:11px}
 .tys{z-index:6}
 .tyk{z-index:8}
-.pn .tya{display:none}
+.pn .tya,.pn .tysb{display:none}
+.tysb{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 76px);width:min(94vw,380px);display:flex;align-items:center;gap:5px;padding:5px 9px;border-radius:12px;background:#000a;pointer-events:none}
+.tysb span{font-size:12px}
+.tysb .hp{height:9px;min-width:0}
 .en div{background:#f4d03f}
-.tysl{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:7;padding:12px;border-radius:16px;background:#000d;border:1px solid #ffffff44;color:#fff;text-align:center;font:700 13px Montserrat,sans-serif;line-height:1.4}
+.tysl{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 112px);z-index:7;padding:12px;border-radius:16px;background:#000d;border:1px solid #ffffff44;color:#fff;text-align:center;font:700 13px Montserrat,sans-serif;line-height:1.4}
 .tysl[hidden]{display:none}
 .tysl div{display:flex;gap:8px;margin-top:10px}
 .tysl button{flex:1;padding:11px;border-radius:12px;border:1px solid var(--ac);background:var(--ac);color:#fff;font:800 13px Montserrat,sans-serif}
