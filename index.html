@@ -1002,13 +1002,13 @@ ready(() => {
 })();
 </script>
 <script>
-/* VORKASTORE · Granja Vorka 3D v4 🇨🇺
+/* VORKASTORE · Granja Vorka 3D v5 🇨🇺 (noches largas, toque/arrastre, casa y cama, energía, vendedores, edificios viejos)
    Novedades: vestuario (sombreros y gafas), torretas, banderas de Cuba, palmas, bodega cubana.
    REEMPLAZA al bloque anterior: borra el viejo <script> completo y pega este antes de </body>. */
 (() => {
 /* ===== EDITA AQUÍ ===== */
 const START = 100, OFFLINE = 7200;
-const CY = 150; // segundos por día completo
+const CY = 1900; // segundos por día completo (la noche dura ≈10 min)
 const NS = 6;   // cantidad de servidores públicos
 const T = [
   ['🐔', 'Gallina', 10, 0.1, '#f7f3e8'], ['🐑', 'Oveja', 120, 1, '#e4e4e4'], ['🐖', 'Puerco', 1400, 8, '#f4a6b8'],
@@ -1028,15 +1028,19 @@ const RC = [['⛏️', 'Pico', 'Permite picar rocas', 6, 0, 0], ['🪓', 'Hacha'
 const CR = [['🍠', 'Boniato', 40], ['🌽', 'Maíz', 60], ['🍌', 'Plátano', 90], ['🎋', 'Caña', 50]];
 const CC = ['#c97a3a', '#f2d13b', '#d9c63a', '#9bd04a'];
 // Comida: [emoji, nombre, hambre, sed, vida]
-const IT = [['🍠', 'Boniato', 12, 0, 0], ['🌽', 'Maíz', 16, 0, 0], ['🍌', 'Plátano maduro', 22, 0, 3], ['🎋', 'Caña (guarapo)', 8, 10, 0],
-  ['🐟', 'Pargo', 30, 0, 8], ['🥩', 'Carne de res', 38, 0, 6], ['🍲', 'Picadillo de soya', 28, 0, 4], ['🥛', 'Yogurt de soya', 12, 16, 0],
-  ['🍚', 'Congrí', 32, 0, 3], ['🥔', 'Yuca con mojo', 24, 0, 0], ['☕', 'Cafecito', 0, 4, 10]];
+const IT = [['🍠', 'Boniato', 12, 0, 0], ['🌽', 'Maíz', 16, 0, 0], ['🍌', 'Plátano maduro', 22, 0, 3, 6], ['🎋', 'Caña (guarapo)', 8, 10, 0],
+  ['🐟', 'Pargo', 30, 0, 8], ['🥩', 'Carne de res', 38, 0, 6, 12], ['🍲', 'Picadillo de soya', 28, 0, 4, 8], ['🥛', 'Yogurt de soya', 12, 16, 0],
+  ['🍚', 'Congrí', 32, 0, 3, 12], ['🥔', 'Yuca con mojo', 24, 0, 0], ['☕', 'Cafecito', 0, 4, 10, 25],
+  ['🥜', 'Maní', 10, 0, 0, 6], ['🫔', 'Tamal', 26, 0, 2, 8], ['🍦', 'Helado', 6, 14, 0, 4], ['🥪', 'Pan con lechón', 34, 0, 5, 10]];
+// Vendedores ambulantes: [nombre, emoji, índice de comida, precio base, pregón]
+const VD = [['Manisero', '🥜', 11, 30, '¡Maní, maní caliente!'], ['Tamalero', '🫔', 12, 55, '¡Tamales calientes!'],
+  ['Heladero', '🍦', 13, 40, '¡Helado frío, helado!'], ['Lechonero', '🥪', 14, 90, '¡Pan con lechón, mi socio!']];
 // Bodega del centro: [emoji, nombre, descripción, precio base, tipo (f comida, w agua, h vida, a flechas, s cartuchos, k herramienta), índice]
 const SI = [['🍠', 'Boniato', '🍗+12 · al inventario', 40, 'f', 0], ['🌽', 'Maíz', '🍗+16 · al inventario', 70, 'f', 1],
   ['🍌', 'Plátano maduro', '🍗+22 ❤️+3 · al inventario', 90, 'f', 2], ['🥩', 'Carne de res', '🍗+38 ❤️+6 · al inventario', 180, 'f', 5],
   ['🍲', 'Picadillo de soya', '🍗+28 ❤️+4 · al inventario', 120, 'f', 6], ['🥛', 'Yogurt de soya', '🍗+12 💧+16 · al inventario', 80, 'f', 7],
   ['🍚', 'Congrí', '🍗+32 ❤️+3 · al inventario', 140, 'f', 8], ['🥔', 'Yuca con mojo', '🍗+24 · al inventario', 100, 'f', 9],
-  ['🐟', 'Pargo', '🍗+30 ❤️+8 · al inventario', 130, 'f', 4], ['☕', 'Cafecito', '💧+4 ❤️+10 · al inventario', 60, 'f', 10],
+  ['🐟', 'Pargo', '🍗+30 ❤️+8 · al inventario', 130, 'f', 4], ['☕', 'Cafecito', '💧+4 ❤️+10 ⚡+25 · al inventario', 60, 'f', 10],
   ['🥤', 'Guarapo fresco', 'Bebes al instante 💧+50', 60, 'w'], ['🌿', 'Remedio de la abuela', 'Curas ❤️+60 al instante', 250, 'h'],
   ['🏹', 'Flechas ×10', 'Munición del arco', 150, 'a'], ['💥', 'Cartuchos ×6', 'Munición de escopeta', 600, 's'],
   ['⛏️', 'Pico', 'Permite picar rocas', 400, 'k', 0], ['🪓', 'Hacha', 'Talas más rápido', 600, 'k', 1],
@@ -1099,7 +1103,8 @@ const bc = i => T[i][2] * R ** S.o[i];
 const uc = i => T[i][2] * 8 * 4 ** S.u[i];
 const pc = j => PW[j][2] * PW[j][3] ** S.p[j];
 const shp = j => Math.round(SI[j][3] * (1 + S.n * .5));
-const spd = () => 9 * (1 + .12 * S.p[0]);
+const spd = () => 9 * (1 + .12 * S.p[0]) * (en < 20 ? .6 : 1);
+const vp = j => Math.round(VD[j][3] * (1 + S.n * .5));
 const tier = () => Math.floor(S.n / 5);
 const tdmg = l => +(2 * 1.6 ** l).toFixed(1);
 const quota = () => Math.min(80, Math.round((6 + S.n * 2.2) * (1 + .4 * tier())));
@@ -1112,6 +1117,8 @@ let dlg, ren, scn, cam, clk, raf, pl, amb, dl, cD, cN, camK = 1, t = 0, hT = 0, 
 let dayT = 6, wasN = false, sp = 0, spn = 0, cdA = 0, cdB = 0, cdC = 0, swing = 0, held = '', hp = 100, hg = 100, th = 100, ac = 0, tab = 0, dtxt = '';
 let jx = 0, jy = 0, keys = {}, subT = 0, cvT = 0, sd = 7, selC = 0, boss = null, inv = 0;
 let AX, mute = false, amS = null, amA = null, amT = null, NB = null, FT = null;
+let en = 100, inH = false, slp = null, tgt = null, arrM = null, mkM = null, RAY = null, PLN = null;
+const VN = [], BL = [], IX = 0, IZ = 300;
 let MF = null, SLOT = 0, shNear = false, lampOn = null, wm = null, stars = null, ffl = null, busy = false, scanC = [], scanT = 0;
 const E = [], A = [], AL = [], FX = [], TL = {}, MC = {}, ND = [], FARMS = [], CL = [], FLG = [];
 const FFN = 60, FB = new Float32Array(FFN * 3);
@@ -1129,7 +1136,7 @@ const rnd = () => Math.random() * 2 - 1;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const hexOk = c => typeof c === 'string' && /^#[0-9a-f]{6}$/i.test(c);
 const safe = o => Math.abs(o.x) > 42 && Math.abs(o.z) > 60; /* zona de granjas: sin PvP */
-const blocked = (x, z, p) => (Math.abs(x) > 42 - p && Math.abs(z) > 60 - p) || Math.hypot(x, z) < 19 + p || Math.abs(z) < 4 + p || Math.abs(x) < 4 + p ||
+const blocked = (x, z, p) => BL.some(b => Math.abs(x - b.x) < b.hw + p && Math.abs(z - b.z) < b.hd + p) || (Math.abs(x) > 42 - p && Math.abs(z) > 60 - p) || Math.hypot(x, z) < 19 + p || Math.abs(z) < 4 + p || Math.abs(x) < 4 + p ||
   Math.abs(Math.abs(x) - 90) < 4 + p || Math.hypot(x + 26, z + 30) < 5 + p || LK.some(l => Math.hypot(x - l.x, z - l.z) < l.r + 1.5 + p);
 const toast = (m, ms) => {
   const e = g('tyt'); e.textContent = m; e.style.opacity = 1;
@@ -1537,6 +1544,75 @@ const buildFarms = () => {
     FARMS.push(fm);
   }
 };
+const bld = (x, z, w, d, h, col) => {
+  const k = new THREE.Group(), f = d / 2 + .06;
+  bx(k, w, h, d, 0, h / 2, 0, col); bx(k, w + .5, .5, d + .5, 0, h + .25, 0, '#b9ad98'); bx(k, w * .4, .9, d + .5, w * .3, h + .95, 0, '#b9ad98');
+  [-1, 0, 1].forEach(i => { const X = i * w * .28; bx(k, 1.1, 1.7, .15, X, h * .6, f, '#2b2b33'); bx(k, .3, 1.7, .18, X - .75, h * .6, f, '#3f8f6a'); bx(k, .3, 1.7, .18, X + .75, h * .6, f, '#3f8f6a'); });
+  bx(k, 1.5, 2.5, .15, 0, 1.25, f, '#5a3a1e'); bx(k, w * .85, .2, 1.1, 0, h * .6 - 1.1, f + .5, '#555'); bx(k, w * .85, .6, .08, 0, h * .6 - .7, f + 1, '#444');
+  bx(k, 1.8, 1.3, .06, -w * .3, h * .3, f - .02, '#c9b38a'); bx(k, .9, 2.2, .06, w * .35, h * .45, f - .02, '#7d6f5f'); bx(k, 1.2, .6, 1.2, w / 2 + 1, .3, f, '#8a8f98');
+  bx(k, w * .8, .05, .05, 0, h * .85, f + 1.2, '#444');
+  ['#cf142b', '#ffffff', '#002a8f', '#ffd93d', '#cf142b'].forEach((c, i) => bx(k, .5, .8, .05, -w * .32 + i * w * .16, h * .85 - .45, f + 1.2, c));
+  k.position.set(x, 0, z); if (z > 0) k.rotation.y = Math.PI;
+  scn.add(k); BL.push({ x, z, hw: w / 2 + .3, hd: d / 2 + 1.2 });
+};
+const oldTown = () => [[-30, 12, 10, 8, 6, '#e8c27a'], [-32, -13, 9, 8, 7, '#8fc7c0'], [30, 13, 9, 8, 5.5, '#d98fa0'], [24, -18, 10, 8, 6.5, '#9fc0e0'], [-60, 12, 9, 8, 6, '#e0b08a'], [58, -14, 10, 8, 5.5, '#b5d6a7']].forEach(a => bld(...a));
+const plazaCuba = () => {
+  const c = new THREE.Group();
+  bx(c, 2.2, .7, 4.6, 0, .7, 0, '#2fb5c9'); bx(c, 1.9, .7, 2.4, 0, 1.35, -.2, '#2fb5c9'); bx(c, 2, .1, 2.6, 0, 1.75, -.2, '#ffffff'); bx(c, 2.25, .15, 4.7, 0, .5, 0, '#ffffff');
+  [-1, 1].forEach(a => [-1.5, 1.5].forEach(b => bx(c, .35, .7, .7, a * 1.1, .35, b, '#111')));
+  [-.7, .7].forEach(q => bx(c, .4, .3, .1, q, .85, 2.33, '#fff4b0'));
+  c.add(tag('Almendrón', .8, 3.2)); c.position.set(-9, 0, 11); c.rotation.y = Math.PI / 2; scn.add(c); BL.push({ x: -9, z: 11, hw: 2.5, hd: 1.4 });
+  const d = new THREE.Group();
+  bx(d, 2.2, .15, 2.2, 0, 1.1, 0, '#8d6e3f'); bx(d, .3, 1.1, .3, 0, .55, 0, '#5a3a1e');
+  [[-.4, -.3], [.1, .2], [.5, -.2], [-.2, .5]].forEach(a => bx(d, .3, .05, .55, a[0], 1.2, a[1], '#ffffff'));
+  [[-2, 0], [2, 0], [0, -2], [0, 2]].forEach(a => bx(d, .7, .6, .7, a[0], .3, a[1], '#7b5230'));
+  d.add(tag('Dominó', .8, 3.6)); d.position.set(-4, 0, -10.5); scn.add(d); BL.push({ x: -4, z: -10.5, hw: 2.6, hd: 2.6 });
+  [[-7, Math.PI / 2], [-1, -Math.PI / 2]].forEach(a => { const m = person('#f5f5f5'); dress(m, 1, -1); m.scale.setScalar(.8); m.position.set(a[0], 0, -10.5); m.rotation.y = a[1]; scn.add(m); });
+  bx(scn, .05, .05, 24, -12, 3.3, 0, '#333'); bx(scn, 24, .05, .05, 0, 3.3, 12, '#333');
+  for (let i = 0; i < 12; i++) { const q = ['#cf142b', '#ffffff', '#002a8f', '#ffd93d'][i % 4]; bx(scn, .05, .6, .4, -12, 3, -11 + i * 2, q); bx(scn, .4, .6, .05, -11 + i * 2, 3, 12, q); }
+};
+const vendors = () => {
+  [[[-70, 0], [70, 0]], [[0, -70], [0, 70]], [[90, -30], [90, 30]], [[18, 18], [-18, 18], [-18, -18], [18, -18]]].forEach((path, j) => {
+    const v = person(['#e67e22', '#27ae60', '#8e44ad', '#c0392b'][j]); dress(v, 1, -1);
+    bx(v, 1.8, .9, 1.2, 0, .9, 1.9, '#a0522d'); bx(v, 2.2, .12, 1.6, 0, 2.5, 1.9, '#ffffff');
+    [-.9, .9].forEach(q => { bx(v, .08, 1.6, .08, q, 1.7, 1.9, '#7b5230'); bx(v, .2, .7, .7, q * 1.05, .35, 1.9, '#222'); });
+    bx(v, .9, .5, .8, 0, 1.55, 1.9, ['#e8c27a', '#e6c34a', '#ff9ac8', '#c68642'][j]);
+    v.add(tag(VD[j][0] + ' ' + VD[j][1], .9, 4.7)); v.position.set(path[0][0], 0, path[0][1]); scn.add(v);
+    VN.push({ m: v, j, path, pi: 1 % path.length, w: 0, say: 3 + j * 2 });
+  });
+};
+const buildHouse = () => {
+  const k = new THREE.Group(); k.position.set(IX, 0, IZ); scn.add(k);
+  bx(k, 12, .3, 10.4, 0, -.15, 0, '#a8794a'); bx(k, 12, 4.4, .4, 0, 2.2, -5.2, '#e8c27a');
+  [-1, 1].forEach(q => { bx(k, .4, 3, 10.4, q * 6, 1.5, 0, '#d9b36a'); bx(k, 4.6, 1, .4, q * 3.7, .5, 5.2, '#d9b36a'); });
+  bx(k, 2.4, 2.6, .2, 0, 1.3, 5.3, '#5a3a1e');
+  bx(k, 3, .5, 5, -3, .25, -2, '#7b4a24'); bx(k, 2.8, .3, 4.8, -3, .65, -2, '#f5f5f5'); bx(k, 2.8, .2, 3, -3, .9, -1.1, '#002a8f'); bx(k, 2.8, .21, .4, -3, .91, -1.1, '#cf142b');
+  bx(k, 1.8, .25, .9, -3, .9, -4, '#ffffff'); bx(k, 3, 1.4, .3, -3, .9, -4.6, '#5a3a1e');
+  bx(k, 1, 1, 1, -5.2, .5, -3.8, '#7b4a24'); bx(k, .4, .5, .4, -5.2, 1.25, -3.8, '#ffe9a0');
+  bx(k, 5, .05, 3.2, 2, .03, 1, '#cf142b'); bx(k, 4.2, .06, 2.4, 2, .04, 1, '#f5f0e6');
+  bx(k, 1.6, .9, 1.6, 3.5, .45, -3, '#8d6e3f'); bx(k, .8, .5, .4, 3.5, 1.15, -3, '#444'); bx(k, .3, .5, .3, 4, 1.15, -2.6, '#cccccc');
+  bx(k, 1.2, .25, 1.2, 4.2, .7, 1.2, '#a0522d'); bx(k, 1.2, 1.4, .2, 4.2, 1.4, .7, '#a0522d'); bx(k, 1.4, .12, 1.6, 4.2, .1, 1.2, '#7b4a24');
+  if (!FT) FT = flagTex();
+  const fm = new THREE.Mesh(new THREE.PlaneGeometry(3, 2), new THREE.MeshBasicMaterial({ map: FT })); fm.position.set(2.5, 3, -4.98); k.add(fm);
+  k.add(tag('Tu casa', 1.2, 4.9));
+};
+const pickObj = (ry, gp) => {
+  if (inH) return null;
+  const c = [];
+  ND.forEach(n => { if (n.g.visible && n.an <= 0) { n.g.ref = { ty: 'nd', n, o: n.g.position, rr: 2.2 }; c.push(n.g); } });
+  E.forEach(e => { e.ref = { ty: 'wolf', e, o: e.position, rr: 2.6 }; c.push(e); });
+  VN.forEach(v => { v.m.ref = { ty: 'vn', o: v.m.position, rr: 3.6 }; c.push(v.m); });
+  const h = ry.intersectObjects(c, true)[0];
+  if (h) { let o = h.object; while (o && !o.ref) o = o.parent; if (o) return Object.assign({}, o.ref); }
+  const dp = doorP();
+  if (dist(gp, dp) < 3.2) return { ty: 'door', x: dp.x, z: dp.z, rr: 2.4 };
+  if (dist(gp, SHP) < 5) return { ty: 'shop', x: SHP.x, z: SHP.z, rr: 5 };
+  const cp = MF.CP.find(q => Math.hypot(q.x - gp.x, q.z - gp.z) < 2.2);
+  if (cp) return { ty: 'crop', x: cp.x, z: cp.z, rr: 1.6 };
+  const lk = LK.find(l => Math.hypot(l.x - gp.x, l.z - gp.z) < l.r + 1);
+  if (lk) return { ty: 'lake', x: lk.x, z: lk.z, rr: lk.r + 2.8 };
+  return null;
+};
 const world = () => {
   ren = new THREE.WebGLRenderer({ canvas: g('tyc'), antialias: true });
   ren.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
@@ -1575,9 +1651,7 @@ const world = () => {
   [-2.4, 0, 2.4].forEach(k => bx(scn, 1.6, .15, .7, sx + k, 1.8, sz - 3.4, '#6b4423'));
   const kp = person('#2a8f6a'); kp.position.set(sx, 0, sz - 2.3); kp.add(tag('Bodeguero')); dress(kp, 1, -1); scn.add(kp);
   const ts = tag('🏪 BODEGA', 2, 5.4); ts.position.x = sx; ts.position.z = sz; scn.add(ts);
-  scn.add(flag(sx + 3.5, 3.9, sz - 3.4, 3.2, .8));
-  /* Banderas de Cuba en la plaza */
-  [[6, 6], [-6, 6], [-6, -6], [6, -6]].forEach(a => scn.add(flag(a[0], 0, a[1], 9, 1.4)));
+  scn.add(flag(0, 2.35, 0, 6, 1.2)); plazaCuba(); oldTown(); vendors();
   /* Ambientación */
   [-80, -60, -40, 40, 60, 80].forEach(v => { lamp(v, 3.8); lamp(3.8, v); });
   [-1, 1].forEach(a => [-1, 1].forEach(b => [22, 44, 66, 88].forEach(v => lamp(a * 86.2, b * v))));
@@ -1606,10 +1680,17 @@ const world = () => {
   ffl = new THREE.Points(fgeo, new THREE.PointsMaterial({ color: 0xd9ff7a, size: 4, sizeAttenuation: false, transparent: true, opacity: 0 }));
   ffl.frustumCulled = false; scn.add(ffl);
   sd = 7;
-  grass(); flowers(); forest(); palms();
+  grass(); flowers(); forest(); palms(); buildHouse();
   for (let i = 0; i < 110; i++) node(0);
   for (let i = 0; i < 40; i++) node(1);
   pl = person(S.pc); scn.add(pl);
+  arrM = new THREE.Group();
+  const am = new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: .9, depthTest: false });
+  const ah = new THREE.Mesh(new THREE.ConeGeometry(.7, 1.1, 3), am); ah.rotation.x = Math.PI / 2; ah.position.z = .6;
+  const as = new THREE.Mesh(new THREE.BoxGeometry(.35, .1, 1), am); as.position.z = -.4;
+  arrM.add(ah, as); arrM.visible = false; arrM.renderOrder = 5; scn.add(arrM);
+  mkM = new THREE.Mesh(new THREE.RingGeometry(.5, .8, 24), new THREE.MeshBasicMaterial({ color: 0xffd84a, transparent: true, opacity: .8, side: THREE.DoubleSide, depthTest: false }));
+  mkM.rotation.x = -Math.PI / 2; mkM.visible = false; mkM.renderOrder = 5; scn.add(mkM);
   ['axe', 'pick', 'sword'].forEach(k => { TL[k] = tool(k); pl.L[1].add(TL[k]); });
 };
 
@@ -1655,6 +1736,7 @@ const cv = () => MF.CP.forEach((c, j) => {
 });
 const enter = s => {
   SLOT = s; MF = FARMS[s];
+  if (inH || slp) { inH = false; slp = null; tgt = null; g('tysl').hidden = true; g('tyzz').hidden = true; pl.rotation.set(0, 0, 0); pl.position.y = 0; }
   FARMS.forEach(f => clearFarm(f));
   setSign(MF, '@' + (nm || 'Jugador'));
   pl.body.material = mat(S.pc); dress(pl, S.hat, S.gl);
@@ -1676,8 +1758,14 @@ const upd = () => {
   g('tyi').textContent = '+' + nf(ips()) + '/s';
   g('tyb').textContent = 'Caja 🪙 ' + nf(S.b);
   g('tygs').textContent = nf(S.b); g('tyab').textContent = S.a; g('tysh').textContent = S.sh;
-  g('tyhp').style.width = Math.max(0, hp) + '%'; g('tyhg').style.width = hg + '%'; g('tyth').style.width = th + '%';
+  g('tyhp').style.width = Math.max(0, hp) + '%'; g('tyhg').style.width = hg + '%'; g('tyth').style.width = th + '%'; g('tyen').style.width = en + '%';
+  dlg.classList.toggle('pn', !g('tys').hidden || !g('tysp').hidden || !g('tyco').hidden);
   g('tyd').textContent = dtxt; g('tyn').textContent = who();
+  if (inH) {
+    const n = needT();
+    g('tyslt').textContent = slp ? `😴 Durmiendo… ⚡ ${Math.round(en)}% · faltan ${mmss(n)} para la energía completa` : (en >= 100 ? '⚡ Energía al máximo' : `🛏️ Necesitas dormir ${mmss(n)} para recuperar toda la energía (⚡ ${Math.round(en)}%)`);
+    g('tyslb').textContent = slp ? '☀️ Despertar' : '😴 Dormir';
+  }
   if (!g('tysp').hidden) SI.forEach((x, j) => {
     const have = x[4] === 'k' && S.k[x[5]], c = shp(j);
     set('xs' + j, x[1], x[2], have ? 'Tienes ✅' : '🪙 ' + nf(c), have || S.c < c);
@@ -1705,7 +1793,7 @@ const upd = () => {
       set('tr' + j, x[1] + (have ? ' ✅' : ''), `${x[2]} · ${x[3]}🪵${x[4] ? ' ' + x[4] + '🪨' : ''}${x[6] ? ' 🪙' + nf(x[6]) : ''}${x[7] ? ' ' + x[7] + '🔩' : ''}`, have ? 'Listo' : 'Craftear', !ok);
     });
     CR.forEach((x, j) => set('tc' + j, x[1] + (selC === j ? ' ✅' : ''), `Crece en ${x[2]} s`, selC === j ? 'Elegido' : 'Elegir', selC === j));
-    IT.forEach((x, j) => set('te' + j, `${x[1]} ×${S.i[j]}`, `🍗+${x[2]}${x[3] ? ' 💧+' + x[3] : ''}${x[4] ? ' ❤️+' + x[4] : ''}`, 'Comer', !S.i[j]));
+    IT.forEach((x, j) => set('te' + j, `${x[1]} ×${S.i[j]}`, `🍗+${x[2]}${x[3] ? ' 💧+' + x[3] : ''}${x[4] ? ' ❤️+' + x[4] : ''}${x[5] ? ' ⚡+' + x[5] : ''}`, 'Comer', !S.i[j]));
     OR.forEach((x, j) => set('tm' + j, `${x[1]} ×${S.m[j]}`, `Vale 🪙 ${nf(x[2])} c/u`, 'Vender', !S.m[j]));
   }
   if (tab === 3) AC.forEach((a, i) => set('tg' + i, a[2], a[3], S.ach.includes(a[0]) ? '✅' : '🔒', true));
@@ -1768,7 +1856,7 @@ const shopBuy = j => {
 };
 const eatIt = j => {
   if (!S.i[j]) return;
-  S.i[j]--; hg = Math.min(100, hg + IT[j][2]); th = Math.min(100, th + IT[j][3]); hp = Math.min(100, hp + IT[j][4]);
+  S.i[j]--; hg = Math.min(100, hg + IT[j][2]); th = Math.min(100, th + IT[j][3]); hp = Math.min(100, hp + IT[j][4]); en = Math.min(100, en + (IT[j][5] || 0));
   snd('eat'); upd(); save();
 };
 const sellOre = j => {
@@ -1787,6 +1875,20 @@ const setColor = c => {
   S.pc = c; pl.body.material = mat(c); snd('click'); upd(); save();
 };
 
+/* ---------- Casa y sueño ---------- */
+const doorP = () => ({ x: MF.hx, z: MF.hz - MF.sz * 4.5 });
+const needT = () => Math.max(0, Math.round((100 - en) * 1.2));
+const enterHouse = () => {
+  inH = true; tgt = null; pl.position.set(IX, 0, IZ + 3.4); pl.rotation.y = Math.PI; snd('click');
+  g('tysl').hidden = false; cam.position.set(IX, 15 * camK, IZ + 3.4 + 13 * camK);
+  toast('🏠 Estás en tu casa · toca 😴 para dormir y recuperar energía', 3200); upd();
+};
+const sleepOn = () => { slp = 1; tgt = null; pl.position.set(IX - 3, .9, IZ + .2); pl.rotation.set(-Math.PI / 2, 0, 0); g('tyzz').hidden = false; snd('night'); };
+const wakeUp = () => { slp = null; pl.rotation.set(0, Math.PI, 0); pl.position.set(IX - .5, 0, IZ + 1.8); g('tyzz').hidden = true; };
+const leaveHouse = () => {
+  if (slp) wakeUp();
+  inH = false; g('tysl').hidden = true; home(); cam.position.set(pl.position.x, 15 * camK, pl.position.z + 13 * camK); upd();
+};
 /* ---------- Muerte, combate y recursos ---------- */
 const hideBoss = () => { boss = null; g('tybo').hidden = true; };
 const wipe = () => {
@@ -1795,7 +1897,7 @@ const wipe = () => {
   E.forEach(e => scn.remove(e)); E.length = 0;
   A.forEach(x => scn.remove(x.m)); A.length = 0;
   T.forEach((_, i) => sync(i)); syncAl(); cv(); vis(); hideBoss();
-  hp = 100; hg = 100; th = 100; wasN = false; held = ''; home();
+  hp = 100; hg = 100; th = 100; en = 100; wasN = false; held = ''; if (inH) leaveHouse(); home();
   save(); cloud(true); upd();
 };
 const die = () => {
@@ -1874,12 +1976,20 @@ const openShop = () => {
   sp2.hidden = !sp2.hidden; snd('click'); upd();
 };
 const act = () => {
-  if (t < cdA || hold) return;
+  if (t < cdA || hold || slp) return;
+  if (inH) return toast('Usa 😴 para dormir o 🚪 para salir', 1800);
   cdA = t + .4; swing = .25;
   const d = 1 + 2 * S.p[3], ps = pl.position;
   let hit = false;
   E.slice().forEach(e => { if (dist(e.position, ps) < 3.6 + (e.boss ? 3 : 0)) { dmg(e, d); hit = true; } });
   if (hit) { held = 'sword'; snd('sword'); return; }
+  const vn = VN.find(v => dist(v.m.position, ps) < 5);
+  if (vn) {
+    swing = 0; held = ''; const j = vn.j, c = vp(j);
+    if (S.c < c) return toast('Te faltan 🪙 ' + nf(c - S.c), 1400);
+    S.c -= c; S.i[VD[j][2]]++; snd('buy'); toast('🛒 ' + VD[j][1] + ' ' + IT[VD[j][2]][1] + ' · -🪙 ' + nf(c), 1600); upd(); save(); return;
+  }
+  if (dist(ps, doorP()) < 4) { swing = 0; held = ''; enterHouse(); return; }
   if (dist(ps, SHP) < 7.5) { swing = 0; held = ''; openShop(); return; }
   const pj = MF.CP.findIndex(c => Math.hypot(c.x - ps.x, c.z - ps.z) < 3);
   if (pj >= 0) {
@@ -2072,7 +2182,7 @@ const joinMp = async (code, msg) => {
 };
 
 /* ---------- Bucle ---------- */
-const ok = (x, z) => Math.abs(x) <= WB && Math.abs(z) <= WB && FARMS.every(f => Math.abs(x - f.hx) > 3.4 || Math.abs(z - f.hz) > 2.9) &&
+const ok = (x, z) => inH ? (Math.abs(x - IX) < 5.2 && z > IZ - 4 && z < IZ + 4.6 && !(x < IX - 1.2 && z < IZ + 1)) : Math.abs(x) <= WB && Math.abs(z) <= WB && BL.every(b => Math.abs(x - b.x) > b.hw + .6 || Math.abs(z - b.z) > b.hd + .6) && FARMS.every(f => Math.abs(x - f.hx) > 3.4 || Math.abs(z - f.hz) > 2.9) &&
   !(Math.abs(x - SHP.x) < 3.6 && z < SHP.z + .9 && z > SHP.z - 4) && Math.hypot(x + 26, z + 30) > 2.8 && LK.every(l => Math.hypot(x - l.x, z - l.z) > l.r);
 const mmss = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const sm = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
@@ -2097,7 +2207,10 @@ const step = dt => {
   t += dt;
   const ps = pl.position;
   S.b += ips() * dt;
-  hg = Math.max(0, hg - dt * .3); th = Math.max(0, th - dt * .4);
+  const slf = slp ? .3 : 1;
+  hg = Math.max(0, hg - dt * .3 * slf); th = Math.max(0, th - dt * .4 * slf);
+  if (slp) { en = Math.min(100, en + dt * 100 / 120); hp = Math.min(100, hp + dt * 2); if (en >= 100) { wakeUp(); toast('☀️ ¡Descansado! Energía al máximo', 2500); } }
+  else { en = Math.max(0, en - dt * .12); if (en <= 0) hp -= dt * 1.2; }
   if (hg > 25 && th > 25) hp = Math.min(100, hp + dt * (wasN ? 1 : 5));
   else { hp -= dt * 1.5; if (hp <= 0) { die(); return; } }
   /* Día y noche */
@@ -2109,23 +2222,41 @@ const step = dt => {
   deco(dt, dk, nn, ps);
   if (nn && !wasN) { spn = 0; sp = 2; snd('night'); toast('🌙 ¡Cae la noche! Protege tus animales de los lobos 🐺', 4500); if (Math.floor((dayT - EPOCH) / CY) % 5 === 4) spawnBoss(); }
   if (!nn && wasN) dawn();
-  if (nn && spn < quota() && (sp -= dt) <= 0) { spawn(); spn++; sp = 40 / quota(); }
+  if (nn && spn < quota() && (sp -= dt) <= 0) { spawn(); spn++; sp = 300 / quota(); }
   wasN = nn;
   dtxt = nn ? `🌙 Noche ${S.n + 1} · amanece en ${mmss((.97 - ph) * CY)}` : `☀️ Día ${S.n + 1} · noche en ${mmss((.64 - ph) * CY)}`;
   /* Movimiento */
   const K = keys;
-  let mx = jx + (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0);
-  let mz = jy + (K.s || K.arrowdown ? 1 : 0) - (K.w || K.arrowup ? 1 : 0);
+  let mx = (K.d || K.arrowright ? 1 : 0) - (K.a || K.arrowleft ? 1 : 0);
+  let mz = (K.s || K.arrowdown ? 1 : 0) - (K.w || K.arrowup ? 1 : 0);
+  if (slp) { mx = mz = 0; tgt = null; }
+  else if (mx || mz) tgt = null;
+  else if (tgt) {
+    const tp = tgt.o || tgt, dx = tp.x - ps.x, dz = tp.z - ps.z, d = Math.hypot(dx, dz), ty = tgt.ty;
+    if (ty === 'nd' && (!tgt.n.g.visible || tgt.n.an > 0)) tgt = null;
+    else if (ty === 'wolf' && E.indexOf(tgt.e) < 0) tgt = null;
+    else if (d > (tgt.rr || .4)) { mx = dx / d; mz = dz / d; }
+    else if (!ty) tgt = null;
+    else if (ty === 'nd' && tgt.n.r && !S.k[0]) { act(); tgt = null; }
+    else if (ty === 'nd' || ty === 'wolf') { pl.rotation.y = Math.atan2(dx, dz); act(); }
+    else { act(); tgt = null; }
+  }
   const m = Math.hypot(mx, mz);
   if (m > 1) { mx /= m; mz /= m; }
-  const mv = m > .1, v = spd() * dt, nx = ps.x + mx * v, nz = ps.z + mz * v;
+  const mv = m > .1, v = spd() * dt, nx = ps.x + mx * v, nz = ps.z + mz * v, ox = ps.x, oz = ps.z;
   if (ok(nx, ps.z)) ps.x = nx;
   if (ok(ps.x, nz)) ps.z = nz;
+  if (tgt && mv) { if (Math.hypot(ps.x - ox, ps.z - oz) < v * .2) { tgt.st = (tgt.st || 0) + dt; if (tgt.st > .7) tgt = null; } else tgt.st = 0; }
   if (mv && swing <= 0) pl.rotation.y = Math.atan2(mx, mz);
   swing = Math.max(0, swing - dt);
   const sw = mv ? Math.sin(t * 11) * .8 : 0, L = pl.L;
   L[0].rotation.x = sw; L[1].rotation.x = swing ? -1.6 + Math.sin((.25 - swing) * 25) * 1.2 : -sw; L[2].rotation.x = -sw; L[3].rotation.x = sw;
   Object.keys(TL).forEach(k => { TL[k].visible = swing > 0 && held === k; });
+  if (arrM) {
+    arrM.visible = mv && !slp; mkM.visible = !!tgt && !slp;
+    if (mv) { const nl = Math.hypot(mx, mz) || 1; arrM.position.set(ps.x + mx / nl * 2.8, ps.y + .35, ps.z + mz / nl * 2.8); arrM.rotation.y = Math.atan2(mx, mz); }
+    if (tgt) { const tp = tgt.o || tgt; mkM.position.set(tp.x, ps.y + .12, tp.z); mkM.scale.setScalar(1 + Math.sin(t * 6) * .15); }
+  }
   /* Animales (todas las granjas) */
   FARMS.forEach(fm => fm.P.forEach(p => p.an.forEach(a => {
     const u = a.userData;
@@ -2177,6 +2308,16 @@ const step = dt => {
     a.sw = Math.max(0, a.sw - dt);
     a.L[1].rotation.x = a.sw ? -1.6 + Math.sin((.25 - a.sw) * 25) * 1.2 : 0;
   });
+  VN.forEach(v => {
+    if (v.w > 0) v.w -= dt;
+    else {
+      const q = v.path[v.pi], dx = q[0] - v.m.position.x, dz = q[1] - v.m.position.z, d = Math.hypot(dx, dz);
+      if (d < .5) { v.pi = (v.pi + 1) % v.path.length; v.w = 2 + Math.random() * 3; }
+      else { v.m.position.x += dx / d * 2.2 * dt; v.m.position.z += dz / d * 2.2 * dt; v.m.rotation.y = Math.atan2(dx, dz); }
+    }
+    v.m.L[2].rotation.x = v.w <= 0 ? Math.sin(t * 6 + v.j) * .6 : 0; v.m.L[3].rotation.x = -v.m.L[2].rotation.x;
+    if ((v.say -= dt) <= 0) { v.say = 9 + Math.random() * 6; if (dist(v.m.position, ps) < 30) bubble(v.m, VD[v.j][4]); }
+  });
   /* Flechas */
   A.slice().forEach(a => {
     a.m.position.x += a.dx * 32 * dt; a.m.position.z += a.dz * 32 * dt; a.life -= dt;
@@ -2207,10 +2348,10 @@ const step = dt => {
     if (t - p.t > 6) { scn.remove(pm); if (p.s >= 0 && FARMS[p.s] !== MF) clearFarm(FARMS[p.s]); delete mp.peers[k]; }
   });
   if (mp.ch && mp.ok && mp.slot >= 0 && (mp.pT += dt) > .2) {
-    mp.pT = 0;
-    mpSend('p', { i: myId, x: +ps.x.toFixed(1), z: +ps.z.toFixed(1), r: +pl.rotation.y.toFixed(2), n: nm || 'Jugador', s: SLOT, c: S.pc, h: S.hat, y: S.gl, tu: S.p[8], o: S.o });
+    mp.pT = 0; const bp = inH ? doorP() : ps;
+    mpSend('p', { i: myId, x: +bp.x.toFixed(1), z: +bp.z.toFixed(1), r: +pl.rotation.y.toFixed(2), n: nm || 'Jugador', s: SLOT, c: S.pc, h: S.hat, y: S.gl, tu: S.p[8], o: S.o });
   }
-  [pl].concat(Object.values(mp.peers).map(q => q.m)).forEach(bubUpd);
+  [pl].concat(VN.map(v => v.m), Object.values(mp.peers).map(q => q.m)).forEach(bubUpd);
   /* Cámara y temporizadores */
   const f = 1 - Math.exp(-6 * dt);
   cam.position.x += (ps.x - cam.position.x) * f;
@@ -2244,21 +2385,21 @@ const ui = () => {
   dlg = document.createElement('dialog');
   dlg.className = 'tyd';
   dlg.innerHTML = `<canvas id="tyc"></canvas>
-<div class="tyh"><div><small>GRANJA VORKA 🇨🇺</small><u id="tyn"></u><b id="tyc2">🪙 0</b><span id="tyi"></span><em id="tyb"></em><div class="tyd2"><span id="tyd"></span><div class="hp"><div id="tyhp"></div></div></div><div class="tyd2"><span>🍗</span><div class="hp hg"><div id="tyhg"></div></div><span>💧</span><div class="hp th"><div id="tyth"></div></div></div></div><button class="tyx" onclick="VKF.x()" aria-label="Cerrar">✕</button></div>
+<div class="tyh"><div><small>GRANJA DE VORKA 👨‍🌾 🇨🇺</small><u id="tyn"></u><b id="tyc2">🪙 0</b><span id="tyi"></span><em id="tyb"></em><div class="tyd2"><span id="tyd"></span><div class="hp"><div id="tyhp"></div></div></div><div class="tyd2"><span>🍗</span><div class="hp hg"><div id="tyhg"></div></div><span>💧</span><div class="hp th"><div id="tyth"></div></div><span>⚡</span><div class="hp en"><div id="tyen"></div></div></div></div><button class="tyx" onclick="VKF.x()" aria-label="Cerrar">✕</button></div>
 <div class="tyr2"><button class="tyx" onclick="VKF.sh()" aria-label="Tienda e inventario">🛒</button><button class="tyx" onclick="VKF.rk()" aria-label="Ranking">🏆</button><button class="tyx" onclick="VKF.pc()" aria-label="Vestuario">👕</button><button class="tyx" id="tymu" onclick="VKF.mu()" aria-label="Sonido">🔊</button><button class="tyx" onclick="VKF.ch()" aria-label="Chat">💬</button></div>
 <div class="tys" id="tyco" hidden><div class="tytb"><b class="tyst">👕 Vestuario cubano</b><button id="tywx" aria-label="Cerrar vestuario">✕</button></div><div class="tyd3" style="margin-top:6px">🎨 COLOR DE ROPA</div><div class="tysw">${PC.map(c => `<i data-c="${c}" style="background:${c}"></i>`).join('')}</div><div class="tyd3">🎩 SOMBREROS</div>${HT.map((x, j) => rw('wh' + j, x[0])).join('')}<div class="tyd3">🕶️ GAFAS · presume tu riqueza</div>${GL.map((x, j) => rw('wg' + j, x[0])).join('')}</div>
 <div class="tycl" id="tycl"></div><div class="tych" id="tych" hidden><input id="tychi" maxlength="60" placeholder="Escribe un mensaje…" autocomplete="off"><button onclick="VKF.sc()">Enviar</button></div>
 <div class="tybo" id="tybo" hidden><b>👑 LOBO ALFA</b><div class="hp"><div id="tybh"></div></div></div>
 <div class="tyt" id="tyt"></div>
-<div class="tyj" id="tyj"><i id="tyjk"></i></div>
 <div class="tya"><button class="tyz" onclick="VKF.co()" aria-label="Cobrar caja">💰<small id="tygs"></small></button><button class="tyz" onclick="VKF.bw()" aria-label="Disparar arco">🏹<small id="tyab"></small></button><button class="tyz" onclick="VKF.gn()" aria-label="Disparar escopeta">🔫<small id="tysh"></small></button><button class="tyz big" onpointerdown="VKF.at()" aria-label="Atacar o recolectar">⚔️</button></div>
+<div class="tysl" id="tysl" hidden><b id="tyslt"></b><div><button id="tyslb" onclick="VKF.zz()">😴 Dormir</button><button onclick="VKF.lv()">🚪 Salir</button></div></div><div class="tyzz" id="tyzz" hidden>💤</div>
 <div class="tys" id="tysp" hidden><div class="tytb"><b class="tyst">🏪 Bodega Cubana · comida y objetos</b><button onclick="VKF.shx()" aria-label="Cerrar tienda">✕</button></div>${SI.map((x, j) => rw('xs' + j, x[0])).join('')}</div>
 <div class="tys" id="tys" hidden><div class="tytb">${['🐾 Granja', '⚡ Mejoras', '🎒 Craft', '🏆 Logros'].map((n, i) => `<button class="${i ? '' : 'on'}" onclick="VKF.tb(${i})">${n}</button>`).join('')}<button onclick="VKF.sh()" aria-label="Cerrar tienda">✕</button></div>
 <div id="tv0">${T.map((x, i) => rw('ta' + i, x[0], 1)).join('')}</div>
 <div id="tv1" hidden>${PW.map((x, j) => rw('tp' + j, x[0])).join('')}</div>
 <div id="tv2" hidden><p class="tyinv" id="tyinv"></p>${RC.map((x, j) => rw('tr' + j, x[0])).join('')}<div class="tyd3">🌱 CULTIVOS · elige y toca ⚔️ en un huerto</div>${CR.map((x, j) => rw('tc' + j, x[0])).join('')}<div class="tyd3">🍽️ COMER</div>${IT.map((x, j) => rw('te' + j, x[0])).join('')}<div class="tyd3">⛏️ MINERALES</div>${OR.map((x, j) => rw('tm' + j, x[0])).join('')}<button class="tyrs" onclick="VKF.rs()">Reiniciar granja</button></div>
 <div id="tv3" hidden>${AC.map((a, i) => rw('tg' + i, a[1])).join('')}</div></div>
-<div class="tyk" id="tyld"><div class="tyq tyc3"><div class="big">🇨🇺</div><b>GRANJA VORKA</b><p class="tyqp" id="tyldp">Cargando tu granja…</p><div class="tyld"><i></i></div><button class="tyrs" onclick="VKF.x()">Cerrar</button></div></div>
+<div class="tyk" id="tyld"><div class="tyq tyc3"><div class="big">👨‍🌾</div><b>GRANJA DE VORKA</b><p class="tyqp" id="tyldp">Cargando tu granja…</p><div class="tyld"><i></i></div><button class="tyrs" onclick="VKF.x()">Cerrar</button></div></div>
 <div class="tyk" id="tyv" hidden></div>
 <div class="tyk" id="tyo" hidden><div class="tyq tyc3"><div class="big">💀</div><b>Tu granja cayó</b><p class="tyqp" id="tyop"></p><button class="btn p" onclick="VKF.rv()">Empezar de nuevo</button></div></div>
 <div class="tyk" id="tyrk" hidden><div class="tyq"><div class="tyqh"><div><small>RANKING</small><b>🏆 Top granjeros</b></div><button class="tyx" onclick="VKF.rkx()" aria-label="Cerrar ranking">✕</button></div><p class="tyqp">Ordenado por el total cobrado en la caja.</p><ul class="tyl" id="tyl"></ul><p class="tyqp" id="tyf" style="color:#ffd84a;font-weight:700"></p></div></div>`;
@@ -2287,18 +2428,22 @@ const ui = () => {
     snd('click'); wearBuy(r.id[1], +r.id.slice(2));
   });
   g('tychi').addEventListener('keydown', e => { if (e.key === 'Enter') sendChat(); });
-  const el = g('tyj'), kn = g('tyjk');
-  let id = null;
-  const mv = e => {
-    const r = el.getBoundingClientRect(), H = r.width / 2;
-    const dx = e.clientX - (r.left + H), dy = e.clientY - (r.top + H), d = Math.hypot(dx, dy) || 1, k = Math.min(1, d / H);
-    jx = dx / d * k; jy = dy / d * k;
-    kn.style.transform = `translate(${jx * H * .6}px,${jy * H * .6}px)`;
+  const cvs = g('tyc');
+  let pid = null, pd = null;
+  const aim = (e, tap) => {
+    if (!run || hold || slp || !pl) return;
+    if (!RAY) { RAY = new THREE.Raycaster(); RAY.v = new THREE.Vector2(); PLN = new THREE.Plane(new THREE.Vector3(0, 1, 0), 0); }
+    const r = cvs.getBoundingClientRect(), gp = new THREE.Vector3();
+    RAY.v.set((e.clientX - r.left) / r.width * 2 - 1, -(e.clientY - r.top) / r.height * 2 + 1);
+    RAY.setFromCamera(RAY.v, cam);
+    if (!RAY.ray.intersectPlane(PLN, gp)) return;
+    tgt = (tap && pickObj(RAY, gp)) || { x: gp.x, z: gp.z };
+    if (inH && !tgt.o) { tgt.x = Math.max(IX - 5, Math.min(IX + 5, tgt.x)); tgt.z = Math.max(IZ - 3.8, Math.min(IZ + 4.4, tgt.z)); }
   };
-  el.addEventListener('pointerdown', e => { id = e.pointerId; el.setPointerCapture(id); mv(e); });
-  el.addEventListener('pointermove', e => { if (e.pointerId === id) mv(e); });
-  const up = e => { if (e.pointerId !== id) return; id = null; jx = jy = 0; kn.style.transform = ''; };
-  el.addEventListener('pointerup', up); el.addEventListener('pointercancel', up);
+  cvs.addEventListener('pointerdown', e => { pid = e.pointerId; pd = { x: e.clientX, y: e.clientY, mv: false }; try { cvs.setPointerCapture(pid); } catch {} });
+  cvs.addEventListener('pointermove', e => { if (e.pointerId !== pid || !pd) return; if (!pd.mv && Math.hypot(e.clientX - pd.x, e.clientY - pd.y) > 10) pd.mv = true; if (pd.mv) aim(e, false); });
+  cvs.addEventListener('pointerup', e => { if (e.pointerId !== pid || !pd) return; if (pd.mv) tgt = null; else aim(e, true); pd = null; pid = null; });
+  cvs.addEventListener('pointercancel', () => { pd = null; pid = null; });
   addEventListener('keydown', e => {
     if (!run || hold || !e.key || (e.target && e.target.tagName === 'INPUT')) return;
     const k = e.key.toLowerCase(); keys[k] = 1;
@@ -2306,7 +2451,7 @@ const ui = () => {
   });
   addEventListener('keyup', e => { if (e.key) keys[e.key.toLowerCase()] = 0; });
   dlg.addEventListener('close', () => {
-    run = false; cancelAnimationFrame(raf); jx = jy = 0; keys = {}; g('tyrk').hidden = true; g('tysp').hidden = true; g('tyco').hidden = true; ambStop(); scanStop(); busy = false;
+    run = false; cancelAnimationFrame(raf); jx = jy = 0; keys = {}; inH = false; slp = null; tgt = null; g('tysl').hidden = true; g('tyzz').hidden = true; g('tyrk').hidden = true; g('tysp').hidden = true; g('tyco').hidden = true; ambStop(); scanStop(); busy = false;
     save(); submit(true); cloud(true); mpOff();
   });
   addEventListener('resize', resize);
@@ -2314,7 +2459,7 @@ const ui = () => {
 const welcome = () => {
   const fresh0 = !S.tot && !S.n && !S.o.some(x => x);
   const srv = Array.from({ length: NS }, (_, k) => `<button class="gb2" id="sv${k + 1}" onclick="VKF.pub(${k + 1})">🌍 Servidor ${k + 1}<small id="svs${k + 1}">Buscando…</small></button>`).join('');
-  g('tyv').innerHTML = `<div class="tyq"><small>GRANJA VORKA 🇨🇺</small><b>¡Bienvenido${nm ? ', @' + esc(nm) : ''}!</b>
+  g('tyv').innerHTML = `<div class="tyq"><small>GRANJA DE VORKA 👨‍🌾</small><b>¡Bienvenido${nm ? ', @' + esc(nm) : ''}!</b>
 <p class="tyqp">${fresh0 ? 'Cada jugador tiene su propia casa y granja en una esquina del mapa. Cuida tus animales, cultiva boniato y plátano, pesca y defiéndete de los lobos cuando cae la noche. ¡Asere, a trabajar!' : `Tu granja te espera: día ${S.n + 1} · 🪙 ${nf(S.c)}${S.best ? ' · récord: ' + S.best + ' noche' + (S.best === 1 ? '' : 's') : ''}.`}</p>
 <div class="tyd3">SERVIDORES PÚBLICOS · 4 GRANJEROS POR SALA</div>${srv}
 <div class="tyd3">OTRAS FORMAS DE JUGAR</div>
@@ -2322,7 +2467,7 @@ const welcome = () => {
 <button class="gb2" onclick="VKF.mj()">🔗 Unirse con código<small>Entra a la sala privada de un amigo</small></button>
 <button class="gb2" onclick="VKF.so()">🌱 Jugar solo<small>Tu granja sin otros jugadores</small></button>
 <button class="gb2" onclick="VKF.rk()">🏆 Ranking<small>Los mejores granjeros</small></button>
-<p class="tyqp">🏪 En el centro del mapa está la Bodega con carne de res, picadillo de soya, yogurt de soya, congrí y más. 👕 Con el botón del vestuario cambias tu color y compras sombreros y gafas. 🗼 Las torretas (en Mejoras) defienden a tus animales de los lobos. 🔫 La escopeta es la única arma que daña a otros jugadores (fuera de las granjas, que son zona segura; te llevas el 30% de sus monedas). Cada 5 noches aparece un 👑 Lobo Alfa que se derrota entre todos. Si mueres de hambre, sed o por lobos, pierdes la granja.</p>
+<p class="tyqp">👆 Toca o arrastra por el mapa para moverte; toca árboles, rocas, lobos y vendedores para actuar. 🏠 Entra a tu casa para dormir y recuperar ⚡ energía. 🏪 En el centro del mapa está la Bodega con carne de res, picadillo de soya, yogurt de soya, congrí y más. 👕 Con el botón del vestuario cambias tu color y compras sombreros y gafas. 🗼 Las torretas (en Mejoras) defienden a tus animales de los lobos. 🔫 La escopeta es la única arma que daña a otros jugadores (fuera de las granjas, que son zona segura; te llevas el 30% de sus monedas). Cada 5 noches aparece un 👑 Lobo Alfa que se derrota entre todos. Si mueres de hambre, sed o por lobos, pierdes la granja.</p>
 <button class="tyrs" onclick="VKF.x()">Salir</button></div>`;
   g('tyv').hidden = false; hold = true; scan();
 };
@@ -2336,10 +2481,10 @@ const go = async () => {
   S.b += gain;
   gm = d > 60 && gain > 0 ? `¡Tu caja acumuló 🪙 ${nf(gain)} mientras no estabas!` : '';
   A.forEach(a => scn.remove(a.m)); A.length = 0;
-  wasN = false; hp = 100; hg = 100; th = 100; held = '';
+  wasN = false; hp = 100; hg = 100; th = 100; en = 100; held = ''; inH = false; slp = null; tgt = null; pl.rotation.set(0, 0, 0);
   resize(); enter(Math.random() * 4 | 0); upd();
   clk = new THREE.Clock(); run = true; loop();
-  setTimeout(() => { if (dlg.open) { g('tyld').hidden = true; welcome(); } }, 700);
+  setTimeout(() => { if (dlg.open) { g('tyld').hidden = true; welcome(); } }, 1800);
 };
 
 const VKF = window.VKF = {
@@ -2389,6 +2534,8 @@ const VKF = window.VKF = {
     upd();
   },
   co: () => collect(), bw: shoot, gn: blast, at: act,
+  zz: () => { if (!inH) return; if (slp) wakeUp(); else if (en >= 100) toast('Ya tienes la energía completa', 1500); else sleepOn(); upd(); },
+  lv: () => { if (inH) leaveHouse(); },
   rs: () => {
     if (!confirm('¿Reiniciar tu granja? Perderás todo el progreso (conservas tus logros y tu vestuario).')) return;
     wipe();
@@ -2412,8 +2559,8 @@ dialog.tyd::backdrop{background:#000}
 .hp div{height:100%;width:100%;background:#ff4d4d;transition:width .2s}
 .hg div{background:#e8a33d}
 .th div{background:#4a9af5}
-.tyx{pointer-events:auto;flex:none;width:46px;height:46px;border-radius:50%;border:1px solid #ffffff55;background:#000b;color:#fff;font:800 18px Montserrat,sans-serif;cursor:pointer}
-.tyr2{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 70px);display:flex;flex-direction:column;gap:10px}
+.tyx{pointer-events:auto;flex:none;width:38px;height:38px;border-radius:50%;border:1px solid #ffffff55;background:#000b;color:#fff;font:800 15px Montserrat,sans-serif;cursor:pointer}
+.tyr2{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 66px);display:flex;flex-direction:column;gap:7px;pointer-events:none}
 .tybo{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 285px);width:min(86vw,420px);transform:translateX(-50%);padding:8px 12px;border-radius:14px;background:#000c;color:#fff;text-align:center;pointer-events:none}
 .tybo[hidden]{display:none}
 .tybo b{display:block;margin-bottom:6px;font-size:13px;letter-spacing:.1em}
@@ -2421,15 +2568,15 @@ dialog.tyd::backdrop{background:#000}
 .tyt{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 345px);width:min(86vw,420px);transform:translateX(-50%);padding:10px 14px;border-radius:14px;background:#000c;color:#fff;font-size:13px;line-height:1.5;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
 .tyj{position:absolute;left:22px;bottom:calc(env(safe-area-inset-bottom) + 28px);width:140px;height:140px;border-radius:50%;background:#ffffff33;border:2px solid #ffffff77}
 .tyj i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#fff;opacity:.85}
-.tya{position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom) + 24px);display:flex;flex-direction:column;align-items:flex-end;gap:10px}
-.tyz{position:relative;width:58px;height:58px;border-radius:50%;border:2px solid #ffffff88;background:#000a;font-size:24px;color:#fff;cursor:pointer;touch-action:manipulation}
-.tyz.big{width:84px;height:84px;font-size:36px;border-color:var(--ac)}
-.tyz small{position:absolute;bottom:-2px;right:-2px;min-width:20px;padding:1px 5px;border-radius:10px;background:var(--ac);font:800 11px Montserrat,sans-serif}
+.tya{position:absolute;left:0;right:0;bottom:calc(env(safe-area-inset-bottom) + 14px);display:flex;justify-content:center;align-items:flex-end;gap:12px;z-index:3;pointer-events:none}
+.tyz{position:relative;pointer-events:auto;width:44px;height:44px;border-radius:50%;border:2px solid #ffffff88;background:#000a;font-size:19px;color:#fff;cursor:pointer;touch-action:manipulation}
+.tyz.big{width:56px;height:56px;font-size:26px;border-color:var(--ac)}
+.tyz small{position:absolute;bottom:-2px;right:-2px;min-width:16px;padding:0 4px;border-radius:10px;background:var(--ac);font:800 10px Montserrat,sans-serif}
 .tys{position:absolute;left:0;right:0;bottom:0;max-height:55vh;overflow:auto;touch-action:pan-y;padding:12px 12px calc(env(safe-area-inset-bottom) + 14px);background:#111113;border:1px solid #6b2c20;border-bottom:0;border-radius:24px 24px 0 0;color:#fff}
 .tys[hidden]{display:none}
 #tyco{max-height:44vh}
 .tysw{display:flex;flex-wrap:wrap;gap:10px;margin-top:8px;touch-action:manipulation}
-.tysw i{display:block;width:34px;height:34px;border-radius:50%;border:2px solid #fff6;cursor:pointer}
+.tysw i{display:block;width:34px;height:34px;border-radius:50%;border:2px solid #fffc;cursor:pointer}
 .tysw i.on{border-color:#fff;box-shadow:0 0 0 3px var(--ac)}
 .tytb{display:flex;gap:6px;position:sticky;top:-12px;z-index:2;margin:-12px -12px 4px;padding:12px;background:#111113}
 .tytb button{flex:1;padding:10px 2px;border-radius:12px;border:1px solid var(--line);background:#0c0c0e;color:var(--mu);font:800 11px Montserrat,sans-serif;cursor:pointer}
@@ -2484,15 +2631,27 @@ dialog.tyd::backdrop{background:#000}
 .tych[hidden]{display:none}
 .tych input{flex:1;min-width:0;padding:10px 12px;border-radius:12px;border:1px solid #ffffff55;background:#000c;color:#fff;font:600 16px Montserrat,sans-serif;user-select:text;-webkit-user-select:text}
 .tych button{padding:0 14px;border-radius:12px;border:0;background:var(--ac);color:#fff;font:800 13px Montserrat,sans-serif}
-.tycl{position:absolute;left:14px;bottom:calc(env(safe-area-inset-bottom) + 185px);max-width:62vw;pointer-events:none;color:#fff;font-size:13px;line-height:1.4;text-shadow:0 1px 3px #000}
+.tycl{position:absolute;left:14px;bottom:calc(env(safe-area-inset-bottom) + 85px);max-width:62vw;pointer-events:none;color:#fff;font-size:13px;line-height:1.4;text-shadow:0 1px 3px #000}
 .tycl div{margin-top:3px;padding:4px 8px;border-radius:10px;background:#0009}
 .tycl b{color:#ffd84a}
+.tys{z-index:6}
+.tyk{z-index:8}
+.pn .tya{display:none}
+.en div{background:#f4d03f}
+.tysl{position:absolute;left:12px;right:12px;bottom:calc(env(safe-area-inset-bottom) + 84px);z-index:7;padding:12px;border-radius:16px;background:#000d;border:1px solid #ffffff44;color:#fff;text-align:center;font:700 13px Montserrat,sans-serif;line-height:1.4}
+.tysl[hidden]{display:none}
+.tysl div{display:flex;gap:8px;margin-top:10px}
+.tysl button{flex:1;padding:11px;border-radius:12px;border:1px solid var(--ac);background:var(--ac);color:#fff;font:800 13px Montserrat,sans-serif}
+.tysl button+button{background:#1a1a1e;border-color:var(--line)}
+.tyzz{position:absolute;inset:0;z-index:4;background:#000b;display:grid;place-items:center;font-size:64px;pointer-events:none;animation:tyzp 2s ease-in-out infinite}
+.tyzz[hidden]{display:none}
+@keyframes tyzp{50%{opacity:.7;transform:translateY(-10px)}}
 `;
 const ready = f => document.readyState === 'loading' ? addEventListener('DOMContentLoaded', f) : f();
 ready(() => {
   document.head.insertAdjacentHTML('beforeend', `<style>${css}</style>`);
   const j = g('juegos');
-  if (j) j.insertAdjacentHTML('beforebegin', `<div class="fgcard"><span>🇨🇺</span><div><b>Granja Vorka 3D</b><small>Mientras esperas tu recarga: ten tu propia casa y granja en un servidor de 4 jugadores, cultiva, pesca, compra en la bodega del centro, ponte sombreros y gafas, y defiéndete de noche con torretas. Empiezas con ${START} monedas.</small></div><button class="btn p" onclick="VKF.open()">Jugar</button></div>`);
+  if (j) j.insertAdjacentHTML('beforebegin', `<div class="fgcard"><span>🐔</span><div><b>Granja VORKA</b><small>Mientras esperas tu recarga: ten tu propia casa y granja en un servidor de 4 jugadores, cultiva, pesca, compra en la bodega del centro, ponte sombreros y gafas, y defiéndete de noche con torretas. Empiezas con ${START} monedas.</small></div><button class="btn p" onclick="VKF.open()">Jugar</button></div>`);
   const gmsg = g('gmsg');
   if (gmsg) new MutationObserver(() => {
     if (/pagado con tu saldo/.test(gmsg.textContent) && !gmsg.querySelector('.fgk'))
