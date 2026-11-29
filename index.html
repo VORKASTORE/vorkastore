@@ -1002,31 +1002,40 @@ ready(() => {
 })();
 </script>
 <script>
-/* VORKASTORE · Granja Vorka 3D (tycoon + supervivencia + multijugador). REEMPLAZA al bloque anterior de la granja:
-   borra el viejo y pega este antes de </body>, debajo de los otros <script>. */
+/* VORKASTORE · Granja Vorka 3D v2 (servidor público + privado, escopeta PvP, sonidos, pesca, cultivos, jefe).
+   REEMPLAZA al bloque anterior: borra el viejo y pega este antes de </body>. */
 (() => {
 /* ===== EDITA AQUÍ ===== */
 const START = 100, OFFLINE = 7200;
-const CY = 150; // segundos que dura un día completo (≈65% día, ≈35% noche)
-// [emoji, nombre, costo base, monedas por segundo, color]
+const CY = 150; // segundos por día completo
 const T = [
   ['🐔', 'Gallina', 10, 0.1, '#f7f3e8'], ['🐑', 'Oveja', 120, 1, '#e4e4e4'], ['🐖', 'Cerdo', 1400, 8, '#f4a6b8'],
   ['🐄', 'Vaca', 16000, 60, '#8b5a3c'], ['🐴', 'Caballo', 2e5, 450, '#a0522d'], ['🦙', 'Llama', 2.5e6, 3500, '#d9c9a3'],
   ['🦌', 'Ciervo dorado', 3e7, 28000, '#d4af37'], ['🦄', 'Unicornio', 4e8, 2.2e5, '#ffffff'],
-  ['🐲', 'Dragón', 5e9, 1.8e6, '#2e8b57'], ['👽', 'Alien granjero', 7e10, 1.5e7, '#7ee081']
+  ['👽', 'Alien granjero', 5e9, 1.8e6, '#7ee081'], ['🐲', 'Dragón', 7e10, 1.5e7, '#2e8b57']
 ];
-// Mejoras con monedas: [emoji, nombre, costo base, ×costo por nivel, nivel máx]  (el orden NO se cambia)
 const PW = [['⚡', 'Velocidad', 150, 3, 10], ['💰', 'Dinero ×1.5', 500, 8, 40], ['🧲', 'Auto-cobro', 5000, 1, 1],
   ['⚔️', 'Espada', 60, 4, 12], ['🛡️', 'Armadura', 80, 4, 12], ['🏹', 'Arco', 120, 4, 12],
   ['🤝', 'Aliado', 300, 3, 8], ['🎖️', 'Entrenar aliados', 1000, 4, 15]];
-// Crafteo: [emoji, nombre, descripción, madera, piedra, herramienta (0 pico, 1 hacha, -1 flechas)]
-const RC = [['⛏️', 'Pico', 'Permite picar rocas', 6, 0, 0], ['🪓', 'Hacha', 'Talas más rápido y sacas más madera', 4, 3, 1], ['🏹', 'Flechas ×10', 'Munición del arco', 2, 1, -1]];
-// Logros: [id, emoji, título, descripción]
+// [emoji, nombre, descripción, madera, piedra, tipo (0 pico, 1 hacha, 2 escopeta, -1 flechas, -2 cartuchos)]
+const RC = [['⛏️', 'Pico', 'Permite picar rocas', 6, 0, 0], ['🪓', 'Hacha', 'Talas más rápido y sacas más madera', 4, 3, 1],
+  ['🏹', 'Flechas ×10', 'Munición del arco', 2, 1, -1], ['🔫', 'Escopeta', 'Única arma que daña a jugadores', 12, 8, 2],
+  ['💥', 'Cartuchos ×6', 'Munición de escopeta', 2, 3, -2]];
+// Cultivos: [emoji, nombre, segundos en crecer]
+const CR = [['🌾', 'Trigo', 40], ['🌽', 'Maíz', 60], ['🎃', 'Calabaza', 90], ['🍓', 'Fresa', 50]];
+const CC = ['#e6c34a', '#f2d13b', '#e8821e', '#e0334a'];
+// Comida: [emoji, nombre, hambre, sed, vida]
+const IT = [['🌾', 'Trigo', 10, 0, 0], ['🌽', 'Maíz', 16, 0, 0], ['🎃', 'Calabaza', 28, 0, 5], ['🍓', 'Fresa', 8, 8, 0], ['🐟', 'Pescado', 30, 0, 8]];
 const AC = [['first', '🐔', 'Primer animal', 'Compra tu primer animal'], ['tree', '🌳', 'Leñador', 'Consigue madera de un árbol'],
   ['rock', '⛏️', 'Minero', 'Pica tu primera roca'], ['craft', '🛠️', 'Artesano', 'Crea el pico y el hacha'],
   ['wolf', '🐺', 'Defensor nocturno', 'Derrota a un lobo'], ['night', '🌅', 'Superviviente', 'Sobrevive tu primera noche'],
   ['ally', '🤝', 'Buena compañía', 'Contrata a un aliado'], ['d5', '⚠️', 'Veterano', 'Sobrevive 5 noches'],
   ['rich', '💰', 'Magnate', 'Cobra 1M de monedas en total'], ['team', '👥', 'Trabajo en equipo', 'Juega con un amigo']];
+/* ===== SONIDOS DESDE TUS ARCHIVOS =====
+   Sube tus mp3/ogg a una carpeta de tu repositorio (ej. sonidos/) y escribe la ruta.
+   Si dejas '' se usa un sonido sintetizado automático. 'amb' es la música/ambiente en bucle. */
+const FILES = { amb: '', chop: '', rock: '', buy: '', coin: '', sword: '', hit: '', shot: '', bow: '', wolf: '', hurt: '',
+  eat: '', drink: '', fish: '', plant: '', harvest: '', dawn: '', night: '', boss: '', die: '', click: '' };
 /* ======================= */
 
 const R = 1.15, KEY = 'vk_farm', SF = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc'];
@@ -1038,13 +1047,18 @@ const nf = n => {
   while (n >= 1000) { n /= 1000; i++; }
   return +n.toFixed(n < 10 ? 2 : n < 100 ? 1 : 0) + SF[i];
 };
-const fresh = () => ({ c: START, b: 0, tot: 0, w: 0, s: 0, a: 0, n: 0, rv: 0, best: 0, ach: [], k: [0, 0], o: T.map(() => 0), u: T.map(() => 0), p: PW.map(() => 0), ts: Date.now() });
+const fresh = () => ({ c: START, b: 0, tot: 0, w: 0, s: 0, a: 0, sh: 0, n: 0, rv: 0, best: 0, ach: [], k: [0, 0, 0], i: [0, 0, 0, 0, 0], cr: [null, null, null, null, null, null], o: T.map(() => 0), u: T.map(() => 0), p: PW.map(() => 0), ts: Date.now() });
 const norm = s => {
   if (!s || !s.o || !s.u || s.o.length !== T.length || s.u.length !== T.length || !isFinite(s.c)) return null;
-  ['b', 'tot', 'w', 's', 'a', 'n', 'rv', 'best'].forEach(k => { s[k] = +s[k] || 0; });
+  ['b', 'tot', 'w', 's', 'a', 'sh', 'n', 'rv', 'best'].forEach(k => { s[k] = +s[k] || 0; });
   s.ts = isFinite(s.ts) ? s.ts : Date.now();
   if (!Array.isArray(s.ach)) s.ach = [];
-  if (!Array.isArray(s.k) || s.k.length !== 2) s.k = [0, 0];
+  if (!Array.isArray(s.k)) s.k = [];
+  while (s.k.length < 3) s.k.push(0);
+  if (!Array.isArray(s.i)) s.i = [];
+  while (s.i.length < 5) s.i.push(0);
+  if (!Array.isArray(s.cr)) s.cr = [];
+  while (s.cr.length < 6) s.cr.push(null);
   if (!Array.isArray(s.p)) s.p = [];
   while (s.p.length < PW.length) s.p.push(0);
   return s;
@@ -1057,23 +1071,26 @@ const uc = i => T[i][2] * 8 * 4 ** S.u[i];
 const pc = j => PW[j][2] * PW[j][3] ** S.p[j];
 const spd = () => 9 * (1 + .12 * S.p[0]);
 const tier = () => Math.floor(S.n / 5);
-const quota = () => Math.min(60, Math.round((3 + S.n * 1.6) * (1 + .4 * tier())));
+const quota = () => Math.min(80, Math.round((6 + S.n * 2.2) * (1 + .4 * tier())));
 const DESC = [l => `+${l * 12}% de velocidad`, l => `Ganancias ×${+(1.5 ** l).toFixed(2)}`, l => l ? 'Cobra sola cada 5 s' : 'Cobra la caja sola',
   l => `Daño de espada: ${1 + 2 * l}`, l => `Recibes el ${Math.round(.9 ** l * 100)}% del daño`, l => l ? `Daño del arco: ${1.5 + 1.5 * l}` : 'Desbloquea el arco',
   l => l ? `${l} aliado${l > 1 ? 's' : ''} defienden de noche` : 'Guardias que pelean contra los lobos', l => `Daño de aliados: ${3 + 3 * l}`];
 
 let dlg, ren, scn, cam, clk, raf, pl, amb, dl, cD, cN, camK = 1, t = 0, hT = 0, sT = 0, tm, run = false, ld = false, hold = true, nm = '', gm = '';
-let dayT = 6, wasN = false, sp = 0, spn = 0, cdA = 0, cdB = 0, swing = 0, held = '', hp = 100, ac = 0, tab = 0, dtxt = '';
-let jx = 0, jy = 0, keys = {}, subT = 0, cvT = 0, sd = 7;
-const P = [], ND = [], E = [], A = [], AL = [], FX = [], TL = {}, MC = {};
+let dayT = 6, wasN = false, sp = 0, spn = 0, cdA = 0, cdB = 0, cdC = 0, swing = 0, held = '', hp = 100, hg = 100, th = 100, ac = 0, tab = 0, dtxt = '';
+let jx = 0, jy = 0, keys = {}, subT = 0, cvT = 0, sd = 7, selC = 0, boss = null, inv = 0;
+let AX, mute = false, amS = null, amA = null, amT = null, NB = null;
+const P = [], ND = [], E = [], A = [], AL = [], FX = [], TL = {}, MC = {}, CP = [];
+const LK = [{ x: -20, z: 26, r: 5 }, { x: 20, z: 14, r: 5 }];
+[-9, -13].forEach(x => [2, 6, 10].forEach(z => CP.push({ x, z })));
 const myId = Math.random().toString(36).slice(2, 8);
-const mp = { role: '', code: '', ch: null, ok: false, w: null, wt: 0, dirty: false, peers: {}, pT: 0, sT: 0 };
-const G = () => mp.role === 'guest';
-const src = () => G() && mp.w ? mp.w : S;
-const unlocked = i => { const s = src(); return i === 0 || s.o[i - 1] > 0 || s.o[i] > 0; };
+const mp = { code: '', ch: null, ok: false, peers: {}, pT: 0 };
+const who = () => (nm ? '@' + nm : '') + (mp.ch ? ' · ' + (mp.code === 'publico' ? '🌍 Público' : '🔒 ' + mp.code) + ' · ' + (Object.keys(mp.peers).length + 1) + '👥' : '');
+const unlocked = i => i === 0 || S.o[i - 1] > 0 || S.o[i] > 0;
 const sr = () => (sd = sd * 16807 % 2147483647) / 2147483647;
 const mat = c => MC[c] || (MC[c] = new THREE.MeshLambertMaterial({ color: c }));
-const mk = (w, h, d, c) => new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c));
+const mk = (w, h, d, c) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.castShadow = m.receiveShadow = true; return m; };
+const bx = (k, w, h, d, x, y, z, c) => { const m = mk(w, h, d, c); m.position.set(x, y, z); k.add(m); return m; };
 const rnd = () => Math.random() * 2 - 1;
 const dist = (a, b) => Math.hypot(a.x - b.x, a.z - b.z);
 const toast = (m, ms) => {
@@ -1083,6 +1100,63 @@ const toast = (m, ms) => {
 const ach = id => {
   if (S.ach.includes(id)) return;
   S.ach.push(id); toast('🏆 Logro: ' + AC.find(a => a[0] === id)[2], 3500); save();
+};
+
+/* ---------- Sonido ---------- */
+const ax = () => {
+  if (!AX) { try { AX = new (window.AudioContext || window.webkitAudioContext)(); } catch {} }
+  if (AX && AX.state === 'suspended') AX.resume();
+  return AX;
+};
+const tone = (f, ty, d, v, e) => {
+  const c = ax(); if (!c) return;
+  const o = c.createOscillator(), gn = c.createGain(), n = c.currentTime;
+  o.type = ty; o.frequency.setValueAtTime(f, n); if (e) o.frequency.exponentialRampToValueAtTime(e, n + d);
+  gn.gain.setValueAtTime(v, n); gn.gain.exponentialRampToValueAtTime(.001, n + d);
+  o.connect(gn); gn.connect(c.destination); o.start(); o.stop(n + d);
+};
+const nz = (d, v, fc) => {
+  const c = ax(); if (!c) return null;
+  if (!NB) { NB = c.createBuffer(1, c.sampleRate, c.sampleRate); const a = NB.getChannelData(0); for (let i = 0; i < a.length; i++) a[i] = Math.random() * 2 - 1; }
+  const s = c.createBufferSource(), fl = c.createBiquadFilter(), gn = c.createGain(), n = c.currentTime;
+  s.buffer = NB; s.loop = d > 1; fl.type = 'lowpass'; fl.frequency.value = fc;
+  gn.gain.setValueAtTime(v, n); if (d <= 1) gn.gain.exponentialRampToValueAtTime(.001, n + d);
+  s.connect(fl); fl.connect(gn); gn.connect(c.destination); s.start(); if (d <= 1) s.stop(n + d);
+  return s;
+};
+const later = (f, ms) => setTimeout(f, ms);
+const SYN = {
+  chop: () => { nz(.1, .5, 1200); tone(140, 'square', .1, .15, 70); }, rock: () => { nz(.12, .6, 3000); tone(300, 'triangle', .08, .2, 150); },
+  buy: () => tone(880, 'square', .12, .08, 1320), coin: () => { tone(1200, 'sine', .1, .15); later(() => tone(1600, 'sine', .2, .15), 90); },
+  sword: () => nz(.15, .35, 5000), hit: () => tone(200, 'sawtooth', .1, .15, 80), shot: () => { nz(.35, 1, 1800); tone(90, 'sawtooth', .3, .5, 30); },
+  bow: () => tone(500, 'triangle', .12, .2, 150), wolf: () => tone(240, 'sawtooth', .5, .1, 120), hurt: () => tone(180, 'square', .2, .2, 70),
+  eat: () => { nz(.08, .5, 2500); later(() => nz(.08, .5, 2500), 120); }, drink: () => { tone(500, 'sine', .1, .15, 900); later(() => tone(600, 'sine', .1, .15, 1000), 120); },
+  fish: () => { nz(.35, .5, 1800); tone(300, 'sine', .2, .1, 700); }, plant: () => nz(.15, .3, 700),
+  harvest: () => { tone(520, 'triangle', .1, .2); later(() => tone(780, 'triangle', .15, .2), 90); },
+  dawn: () => [523, 659, 784].forEach((f, i) => later(() => tone(f, 'sine', .5, .15), i * 180)), night: () => tone(220, 'sine', 1, .15, 110),
+  boss: () => { tone(80, 'sawtooth', 1.2, .3, 40); nz(.8, .5, 400); }, die: () => tone(300, 'sawtooth', .8, .25, 40), click: () => tone(700, 'square', .04, .06)
+};
+const snd = n => {
+  if (mute) return;
+  const f = FILES[n];
+  if (f) { try { const a = new Audio(f); a.volume = .7; a.play().catch(() => {}); } catch {} return; }
+  if (SYN[n]) { try { SYN[n](); } catch {} }
+};
+const ambStop = () => {
+  clearInterval(amT);
+  if (amS) { try { amS.stop(); } catch {} amS = null; }
+  if (amA) { amA.pause(); amA = null; }
+};
+const ambStart = () => {
+  ambStop(); if (mute) return;
+  if (FILES.amb) { amA = new Audio(FILES.amb); amA.loop = true; amA.volume = .35; amA.play().catch(() => {}); return; }
+  if (!ax()) return;
+  amS = nz(99, .05, 420);
+  amT = setInterval(() => {
+    if (mute || !run) return;
+    if (wasN) { if (Math.random() < .5) tone(320, 'sine', 1.4, .05, 190); }
+    else { tone(2400 + Math.random() * 900, 'sine', .09, .03); later(() => tone(2900, 'sine', .08, .03), 140); }
+  }, 3800);
 };
 
 /* ---------- Cuenta: nombre, nube y ranking ---------- */
@@ -1102,7 +1176,6 @@ const loadCloud = async () => {
   try { const r = await sb.from('farm_saves').select('data').eq('user_id', u.id).maybeSingle(); c = norm(r.data && r.data.data); } catch {}
   if (!((!S.uid || S.uid === u.id) && (!c || newer(S, c)))) S = c || fresh();
   S.uid = u.id; nm = nameOf(u);
-  g('tyn').textContent = '@' + nm;
 };
 const submit = async force => {
   if (typeof sb === 'undefined' || !sb || !(S.tot > 0)) return;
@@ -1134,54 +1207,99 @@ const rank = async () => {
 /* ---------- Modelos ---------- */
 const person = c => {
   const p = new THREE.Group(), L = [];
-  const torso = mk(1, 1.2, .6, c || '#2e7bf6'); torso.position.y = 1.8;
-  const head = mk(.8, .8, .8, '#ffd23f'); head.position.y = 2.85;
-  const e1 = mk(.14, .14, .05, '#111'); e1.position.set(-.2, 2.95, .41);
-  const e2 = e1.clone(); e2.position.x = .2;
-  p.add(torso, head, e1, e2);
+  bx(p, 1, 1.2, .6, 0, 1.8, 0, c || '#2e7bf6');
+  bx(p, .8, .8, .8, 0, 2.85, 0, '#ffd23f');
+  bx(p, .14, .14, .05, -.2, 2.95, .41, '#111'); bx(p, .14, .14, .05, .2, 2.95, .41, '#111');
   [[-.75, 2.35, '#ffd23f'], [.75, 2.35, '#ffd23f'], [-.25, 1.2, '#3fa34d'], [.25, 1.2, '#3fa34d']].forEach(a => {
-    const piv = new THREE.Group(), l = mk(.42, 1.15, .42, a[2]);
-    piv.position.set(a[0], a[1], 0); l.position.y = -.5; piv.add(l); p.add(piv); L.push(piv);
+    const piv = new THREE.Group(); bx(piv, .42, 1.15, .42, 0, -.5, 0, a[2]);
+    piv.position.set(a[0], a[1], 0); p.add(piv); L.push(piv);
   });
   p.L = L;
   return p;
 };
 const tool = kind => {
-  const k = new THREE.Group(), h = mk(.12, 1.1, .12, kind === 'sword' ? '#cfd8dc' : '#7b5230');
-  h.position.y = .1; k.add(h);
-  if (kind === 'axe') { const x = mk(.55, .4, .14, '#b0b8c0'); x.position.set(.25, .55, 0); k.add(x); }
-  else if (kind === 'pick') { const x = mk(1, .16, .14, '#b0b8c0'); x.position.y = .6; k.add(x); }
-  else { const x = mk(.5, .1, .14, '#d4af37'); x.position.y = -.4; k.add(x); }
+  const k = new THREE.Group();
+  bx(k, .12, 1.1, .12, 0, .1, 0, kind === 'sword' ? '#cfd8dc' : '#7b5230');
+  if (kind === 'axe') bx(k, .55, .4, .14, .25, .55, 0, '#b0b8c0');
+  else if (kind === 'pick') bx(k, 1, .16, .14, 0, .6, 0, '#b0b8c0');
+  else bx(k, .5, .1, .14, 0, -.4, 0, '#d4af37');
   k.position.set(0, -1, .3); k.rotation.x = Math.PI / 2; k.visible = false;
   return k;
 };
+const eyes = (k, y, z, dx) => { [-1, 1].forEach(s => bx(k, .1, .1, .05, s * dx, y, z, '#111')); };
 const critter = i => {
   const k = new THREE.Group(), c = T[i][4];
-  const foot = mk(.8, .3, 1.2, '#3a3a3a'); foot.position.y = .15;
-  const b = mk(1, .8, 1.5, c); b.position.y = .7;
-  const h = mk(.7, .65, .7, c); h.position.set(0, 1.05, .95);
-  const e = mk(.12, .12, .05, '#111'); e.position.set(-.18, 1.15, 1.32);
-  const e2 = e.clone(); e2.position.x = .18;
-  k.add(foot, b, h, e, e2);
+  const quad = (w, h, l, lh, col, lc) => { bx(k, w, h, l, 0, lh + h / 2, 0, col); [-1, 1].forEach(a => [-1, 1].forEach(b => bx(k, .24, lh, .24, a * w * .33, lh / 2, b * l * .33, lc || col))); };
+  const horse = (col, mane) => {
+    quad(.9, .9, 1.8, .9, col);
+    bx(k, .45, 1.1, .5, 0, 2.2, 1, col).rotation.x = -.35;
+    bx(k, .5, .5, .9, 0, 2.65, 1.45, col); bx(k, .3, .25, .1, 0, 2.5, 1.95, '#222');
+    bx(k, .15, .3, .1, -.15, 3.05, 1.2, col); bx(k, .15, .3, .1, .15, 3.05, 1.2, col);
+    bx(k, .14, 1, .35, 0, 2.3, .75, mane).rotation.x = -.35; bx(k, .18, .9, .18, 0, 1.4, -1, mane);
+    eyes(k, 2.8, 1.91, .2);
+  };
+  if (i === 0) {
+    bx(k, .7, .6, .9, 0, .65, 0, '#fff'); bx(k, .45, .45, .45, 0, 1.1, .5, '#fff'); bx(k, .14, .12, .22, 0, 1.05, .85, '#f5a623');
+    bx(k, .1, .2, .25, 0, 1.4, .5, '#e53935'); bx(k, .14, .14, .1, 0, .9, .74, '#e53935'); bx(k, .35, .5, .2, 0, 1, -.5, '#eee');
+    [-1, 1].forEach(s => bx(k, .08, .35, .08, s * .2, .17, 0, '#f5a623')); eyes(k, 1.2, .73, .15);
+  } else if (i === 1) {
+    quad(1.1, .95, 1.3, .45, '#f4f4f4', '#333'); bx(k, .55, .55, .6, 0, 1.35, .85, '#333'); bx(k, .65, .3, .5, 0, 1.72, .7, '#f4f4f4');
+    bx(k, .12, .3, .2, -.38, 1.4, .8, '#333'); bx(k, .12, .3, .2, .38, 1.4, .8, '#333'); eyes(k, 1.45, 1.16, .17);
+  } else if (i === 2) {
+    quad(1, .8, 1.4, .35, c); bx(k, .75, .7, .65, 0, .95, .9, c); bx(k, .4, .3, .15, 0, .88, 1.27, '#e78aa0');
+    bx(k, .2, .2, .1, -.28, 1.38, .8, '#e78aa0'); bx(k, .2, .2, .1, .28, 1.38, .8, '#e78aa0'); bx(k, .1, .1, .25, 0, 1, -.8, '#e78aa0'); eyes(k, 1.1, 1.24, .2);
+  } else if (i === 3) {
+    quad(1.1, .9, 1.7, .5, '#f5f5f5', '#ddd'); bx(k, .5, .05, .6, .2, 1.43, .3, '#222'); bx(k, .4, .05, .5, -.3, 1.43, -.4, '#222');
+    bx(k, .7, .65, .7, 0, 1.25, 1.1, '#f5f5f5'); bx(k, .5, .3, .15, 0, 1.12, 1.5, '#f0a8b0');
+    bx(k, .1, .25, .1, -.32, 1.7, 1, '#e8dcc0'); bx(k, .1, .25, .1, .32, 1.7, 1, '#e8dcc0'); bx(k, .4, .2, .4, 0, .5, -.3, '#f0a8b0'); eyes(k, 1.35, 1.46, .2);
+  } else if (i === 4) horse(c, '#3a2314');
+  else if (i === 5) {
+    quad(.8, .9, 1.2, .9, c); bx(k, .35, 1.4, .35, 0, 2.5, .7, c); bx(k, .45, .45, .65, 0, 3.3, .9, c);
+    bx(k, .12, .3, .12, -.15, 3.65, .8, c); bx(k, .12, .3, .12, .15, 3.65, .8, c); eyes(k, 3.4, 1.22, .15);
+  } else if (i === 6) {
+    quad(.7, .8, 1.4, .85, c); bx(k, .3, .9, .3, 0, 2, .75, c).rotation.x = -.3; bx(k, .4, .4, .7, 0, 2.55, 1.05, c);
+    [-1, 1].forEach(s => { bx(k, .07, .8, .07, s * .2, 3.1, .9, '#8b5a2b'); bx(k, .4, .07, .07, s * .35, 3.15, .9, '#8b5a2b'); });
+    eyes(k, 2.65, 1.41, .15);
+  } else if (i === 7) {
+    horse('#fff', '#ff6ec7'); bx(k, .1, .55, .1, 0, 3.3, 1.5, '#ffd700'); bx(k, .14, .5, .3, 0, 2.95, .7, '#6ec6ff'); bx(k, .18, .6, .18, 0, 1.2, -1.1, '#b57bff');
+  } else if (i === 8) {
+    bx(k, .7, .9, .5, 0, 1.1, 0, c); bx(k, 1, .85, .85, 0, 2.2, .05, c); [-1, 1].forEach(s => {
+      bx(k, .34, .22, .06, s * .27, 2.25, .5, '#000'); bx(k, .22, .65, .22, s * .2, .33, 0, c); bx(k, .2, .8, .2, s * .55, 1.1, 0, c); bx(k, .05, .4, .05, s * .3, 2.85, 0, c); bx(k, .14, .14, .14, s * .3, 3.1, 0, '#ffe66b');
+    });
+  } else {
+    quad(1.1, .9, 2, .6, c); bx(k, .5, 1, .5, 0, 2, 1, c).rotation.x = -.4; bx(k, .7, .55, 1, 0, 2.55, 1.5, c); bx(k, .45, .3, .3, 0, 2.4, 2.05, '#256f45');
+    [-1, 1].forEach(s => { bx(k, .12, .4, .12, s * .25, 3.05, 1.2, '#f1c40f'); bx(k, 1.6, .08, 1.1, s * 1.2, 2.1, -.1, '#b32d2d').rotation.z = s * .5; });
+    bx(k, .5, .4, 1, 0, 1.2, -1.5, c); bx(k, .3, .3, .8, 0, 1.1, -2.2, c); [-.6, 0, .6, -1.2].forEach(z => bx(k, .15, .3, .2, 0, 2.25, z, '#f1c40f')); eyes(k, 2.7, 2, .2);
+  }
   return k;
 };
-const wolf = () => {
-  const k = new THREE.Group();
-  const lg = mk(.8, .5, 1.4, '#2a2a30'); lg.position.y = .25;
-  const b = mk(1, .9, 1.7, '#4b4b52'); b.position.y = .85;
-  const h = mk(.75, .7, .75, '#3a3a40'); h.position.set(0, 1.1, 1.1);
-  const e1 = mk(.14, .14, .05, '#ff2a2a'); e1.position.set(-.2, 1.2, 1.5);
-  const e2 = e1.clone(); e2.position.x = .2;
-  k.add(lg, b, h, e1, e2); k.scale.setScalar(1.15);
+const wolf = big => {
+  const k = new THREE.Group(), cb = big ? '#5a1010' : '#4b4b52', cd = big ? '#3a0a0a' : '#2a2a30';
+  bx(k, 1, .8, 1.6, 0, .95, 0, cb); bx(k, 1.05, .9, .7, 0, 1, .5, cd);
+  [-1, 1].forEach(a => [-1, 1].forEach(b => bx(k, .25, .6, .25, a * .3, .3, b * .55, cd)));
+  bx(k, .7, .6, .7, 0, 1.3, 1.1, cb); bx(k, .4, .3, .45, 0, 1.15, 1.6, cd); bx(k, .14, .12, .1, 0, 1.28, 1.85, '#000');
+  bx(k, .2, .3, .1, -.25, 1.75, 1, cd); bx(k, .2, .3, .1, .25, 1.75, 1, cd);
+  bx(k, .25, .25, .8, 0, 1.1, -1.1, cb).rotation.x = .5;
+  bx(k, .14, .14, .05, -.2, 1.42, 1.46, '#ff2a2a'); bx(k, .14, .14, .05, .2, 1.42, 1.46, '#ff2a2a');
+  bx(k, .08, .14, .05, -.12, 1.0, 1.8, '#fff'); bx(k, .08, .14, .05, .12, 1.0, 1.8, '#fff');
+  if (big) [-.5, 0, .5].forEach(z => bx(k, .15, .4, .2, 0, 1.55, z, '#222'));
+  k.scale.setScalar(1.15);
   return k;
 };
 const node = r => {
   const grp = new THREE.Group();
-  if (r) { const m = mk(1.7, 1.1, 1.5, '#8a8f98'); m.position.y = .55; m.rotation.y = sr() * 3; grp.add(m); }
-  else { const tr = mk(.6, 2, .6, '#7b5230'), lv = mk(2.3, 2.1, 2.3, '#2f8f46'); tr.position.y = 1; lv.position.y = 3; grp.add(tr, lv); }
-  grp.position.set((sr() < .5 ? -1 : 1) * (8 + sr() * 18), 0, -2 + sr() * 35);
+  let x, z, n = 0;
+  do { x = (sr() < .5 ? -1 : 1) * (8 + sr() * 18); z = -2 + sr() * 35; n++; }
+  while (n < 30 && (LK.some(l => Math.hypot(x - l.x, z - l.z) < l.r + 2.5) || (x < -6 && x > -16 && z > -1 && z < 13)));
+  let pv = null;
+  if (r) { const m = bx(grp, 1.7, 1.1, 1.5, 0, .55, 0, '#8a8f98'); m.rotation.y = sr() * 3; bx(grp, .9, .6, .8, .8, .3, .6, '#9aa0a8'); }
+  else {
+    bx(grp, .6, 2, .6, 0, 1, 0, '#7b5230'); pv = new THREE.Group(); pv.position.y = 2; grp.add(pv);
+    bx(pv, 2.3, 1.7, 2.3, 0, 1, 0, '#2f8f46'); bx(pv, 1.5, 1.3, 1.5, 0, 2.3, 0, '#3aa356');
+  }
+  grp.position.set(x, 0, z);
   scn.add(grp);
-  ND.push({ g: grp, r, hp: r ? 5 : 4, mhp: r ? 5 : 4, rt: 0, an: 0 });
+  ND.push({ g: grp, pv, ph: sr() * 6, r, hp: r ? 5 : 4, mhp: r ? 5 : 4, rt: 0, an: 0 });
 };
 const tag = s => {
   const c = document.createElement('canvas'); c.width = 256; c.height = 64;
@@ -1192,28 +1310,53 @@ const tag = s => {
   sp2.scale.set(3.2, .8, 1); sp2.position.y = 4.2;
   return sp2;
 };
+const grass = () => {
+  const n = 800, im = new THREE.InstancedMesh(new THREE.BoxGeometry(.12, .6, .12), mat('#3f9b3f'), n), o = new THREE.Object3D();
+  let c = 0;
+  for (let k = 0; c < n && k < 5000; k++) {
+    const x = rnd() * 33, z = -58 + Math.random() * 96;
+    if (z < -4 && Math.abs(x) < 16) continue;
+    if (LK.some(l => Math.hypot(x - l.x, z - l.z) < l.r + 1.2)) continue;
+    if (x < -6 && x > -15.5 && z > 0 && z < 12) continue;
+    o.position.set(x, .3, z); o.rotation.set(rnd() * .25, Math.random() * 3, rnd() * .25); o.scale.setScalar(.7 + Math.random() * .9);
+    o.updateMatrix(); im.setMatrixAt(c++, o.matrix);
+  }
+  im.count = c; scn.add(im);
+};
 const world = () => {
   ren = new THREE.WebGLRenderer({ canvas: g('tyc'), antialias: true });
   ren.setPixelRatio(Math.min(devicePixelRatio || 1, 2));
+  ren.shadowMap.enabled = true; ren.shadowMap.type = THREE.PCFSoftShadowMap;
   cD = new THREE.Color(0x8fd3f4); cN = new THREE.Color(0x0a0f2c);
   scn = new THREE.Scene(); scn.background = cD.clone(); scn.fog = new THREE.Fog(0x8fd3f4, 45, 115);
   cam = new THREE.PerspectiveCamera(50, 1, .1, 200);
   amb = new THREE.AmbientLight(0xffffff, .8); dl = new THREE.DirectionalLight(0xffffff, .55); dl.position.set(10, 25, 8);
-  scn.add(amb, dl);
+  dl.castShadow = true; dl.shadow.mapSize.set(1024, 1024);
+  const sc = dl.shadow.camera; sc.left = sc.bottom = -32; sc.right = sc.top = 32; sc.near = 1; sc.far = 90;
+  scn.add(amb, dl, dl.target);
   const gr = mk(70, .1, 140, '#5cb85c'); gr.position.set(0, -.05, -28);
   const al = mk(12, .02, 130, '#dccaa0'); al.position.set(0, .01, -30);
-  const cb = mk(3.2, 2.4, 3, '#c0392b'); cb.position.set(0, 1.2, -1);
-  const rf = mk(3.6, .4, 3.4, '#f1c40f'); rf.position.set(0, 2.6, -1);
-  scn.add(gr, al, cb, rf);
+  scn.add(gr, al);
+  bx(scn, 3.2, 2.4, 3, 0, 1.2, -1, '#c0392b'); bx(scn, 3.6, .4, 3.4, 0, 2.6, -1, '#f1c40f');
+  LK.forEach(l => {
+    const s = new THREE.Mesh(new THREE.CylinderGeometry(l.r + .9, l.r + .9, .06, 28), mat('#e6d7a3')); s.position.set(l.x, .03, l.z);
+    const w = new THREE.Mesh(new THREE.CylinderGeometry(l.r, l.r, .1, 28), mat('#3d8fe0')); w.position.set(l.x, .06, l.z);
+    s.receiveShadow = w.receiveShadow = true; scn.add(s, w);
+  });
+  CP.forEach(c => {
+    bx(scn, 3, .15, 3, c.x, .08, c.z, '#6b4423');
+    const m = new THREE.Group();
+    [[-.8, -.8], [.8, -.8], [-.8, .8], [.8, .8]].forEach(a => bx(m, .3, 1, .3, a[0], .5, a[1], '#6fbf4a'));
+    m.position.set(c.x, .15, c.z); m.visible = false; scn.add(m); c.m = m;
+  });
   T.forEach((_, i) => {
     const cx = i % 2 ? 10 : -10, cz = -9 - (i >> 1) * 11, grp = new THREE.Group();
-    const fl = mk(8, .12, 8, '#8d6e3f'); fl.position.set(cx, .06, cz); grp.add(fl);
-    [[8.4, .25, 0, 4], [8.4, .25, 0, -4], [.25, 8.4, 4, 0], [.25, 8.4, -4, 0]].forEach(f => {
-      const w = mk(f[0], .9, f[1], '#e8d8b0'); w.position.set(cx + f[2], .45, cz + f[3]); grp.add(w);
-    });
+    bx(grp, 8, .12, 8, cx, .06, cz, '#8d6e3f');
+    [[8.4, .25, 0, 4], [8.4, .25, 0, -4], [.25, 8.4, 4, 0], [.25, 8.4, -4, 0]].forEach(f => bx(grp, f[0], .9, f[1], cx + f[2], .45, cz + f[3], '#e8d8b0'));
     scn.add(grp); P.push({ grp, cx, cz, an: [] });
   });
   sd = 7;
+  grass();
   for (let i = 0; i < 26; i++) node(0);
   for (let i = 0; i < 12; i++) node(1);
   pl = person(); pl.position.set(0, 0, 6); scn.add(pl);
@@ -1222,7 +1365,7 @@ const world = () => {
 
 /* ---------- Lógica ---------- */
 const sync = i => {
-  const p = P[i], s = src(), n = Math.min(s.o[i], 12);
+  const p = P[i], n = Math.min(S.o[i], 12);
   while (p.an.length > n) p.grp.remove(p.an.pop());
   while (p.an.length < n) {
     const a = critter(i);
@@ -1230,11 +1373,11 @@ const sync = i => {
     a.position.set(p.cx + rnd() * 3, 0, p.cz + rnd() * 3);
     p.grp.add(a); p.an.push(a);
   }
-  const sc = (.55 + i * .07) * (1 + .07 * Math.min(s.u[i], 8));
+  const sc = (.55 + i * .07) * (1 + .07 * Math.min(S.u[i], 8));
   p.an.forEach(a => a.scale.setScalar(sc));
 };
 const syncAl = () => {
-  const n = G() ? 0 : S.p[6];
+  const n = S.p[6];
   while (AL.length > n) scn.remove(AL.pop());
   while (AL.length < n) {
     const a = person('#d94f4f'), k = AL.length, w = tool('sword');
@@ -1243,6 +1386,13 @@ const syncAl = () => {
     scn.add(a); AL.push(a);
   }
 };
+const cv = () => CP.forEach((c, j) => {
+  const d = S.cr[j]; c.m.visible = !!d;
+  if (!d) return;
+  const pr = Math.min(1, (Date.now() - d[1]) / 1000 / CR[d[0]][2]);
+  c.m.scale.y = .25 + pr * .75;
+  c.m.children.forEach(b => { b.material = mat(pr >= 1 ? CC[d[0]] : '#6fbf4a'); });
+});
 const rw = (id, ico, two) => `<div class="tyw" id="${id}"><span>${ico}</span><div><b></b><small></small></div><div class="tyg"><button></button>${two ? '<button class="u"></button>' : ''}</div></div>`;
 const set = (id, a, b, c, cd, d, dd) => {
   const x = g(id).children, bt = x[2].children;
@@ -1254,8 +1404,9 @@ const upd = () => {
   g('tyc2').textContent = '🪙 ' + nf(S.c);
   g('tyi').textContent = '+' + nf(ips()) + '/s';
   g('tyb').textContent = 'Caja 🪙 ' + nf(S.b);
-  g('tygs').textContent = nf(S.b); g('tyab').textContent = S.a;
-  g('tyhp').style.width = Math.max(0, hp) + '%'; g('tyd').textContent = dtxt;
+  g('tygs').textContent = nf(S.b); g('tyab').textContent = S.a; g('tysh').textContent = S.sh;
+  g('tyhp').style.width = Math.max(0, hp) + '%'; g('tyhg').style.width = hg + '%'; g('tyth').style.width = th + '%';
+  g('tyd').textContent = dtxt; g('tyn').textContent = who();
   if (g('tys').hidden) return;
   if (tab === 0) T.forEach((x, i) => {
     const e = g('ta' + i); e.hidden = !unlocked(i);
@@ -1268,30 +1419,32 @@ const upd = () => {
     set('tp' + j, x[1] + (x[4] > 1 ? ' · Nv.' + S.p[j] : ''), DESC[j](S.p[j]), top ? 'MÁX' : '🪙 ' + nf(c), top || S.c < c);
   });
   if (tab === 2) {
-    g('tyinv').textContent = `🪵 ${nf(S.w)}   🪨 ${nf(S.s)}   🏹 ${S.a}`;
+    g('tyinv').textContent = `🪵 ${nf(S.w)}  🪨 ${nf(S.s)}  🏹 ${S.a}  💥 ${S.sh}`;
     RC.forEach((x, j) => {
       const have = x[5] >= 0 && S.k[x[5]], ok = !have && S.w >= x[3] && S.s >= x[4];
       set('tr' + j, x[1] + (have ? ' ✅' : ''), `${x[2]} · ${x[3]}🪵${x[4] ? ' ' + x[4] + '🪨' : ''}`, have ? 'Listo' : 'Craftear', !ok);
     });
+    CR.forEach((x, j) => set('tc' + j, x[1] + (selC === j ? ' ✅' : ''), `Crece en ${x[2]} s`, selC === j ? 'Elegido' : 'Elegir', selC === j));
+    IT.forEach((x, j) => set('te' + j, `${x[1]} ×${S.i[j]}`, `🍗+${x[2]}${x[3] ? ' 💧+' + x[3] : ''}${x[4] ? ' ❤️+' + x[4] : ''}`, 'Comer', !S.i[j]));
   }
   if (tab === 3) AC.forEach((a, i) => set('tg' + i, a[2], a[3], S.ach.includes(a[0]) ? '✅' : '🔒', true));
 };
 const buy = i => {
   const c = bc(i);
   if (S.c < c) return toast('Te faltan 🪙 ' + nf(c - S.c), 1200);
-  S.c -= c; S.o[i]++; sync(i); ach('first');
+  S.c -= c; S.o[i]++; sync(i); ach('first'); snd('buy');
   if (S.o[i] === 1 && T[i + 1]) toast('🔓 Nuevo animal: ' + T[i + 1][1]);
   upd(); save();
 };
 const upg = i => {
   const c = uc(i);
   if (!S.o[i] || S.c < c) return;
-  S.c -= c; S.u[i]++; sync(i); upd(); save();
+  S.c -= c; S.u[i]++; sync(i); snd('buy'); upd(); save();
 };
 const pbuy = j => {
   const c = pc(j);
   if (S.p[j] >= PW[j][4] || S.c < c) return;
-  S.c -= c; S.p[j]++;
+  S.c -= c; S.p[j]++; snd('buy');
   toast(PW[j][0] + ' ' + PW[j][1] + (PW[j][4] > 1 ? ' · nivel ' + S.p[j] : ' activado'));
   if (j === 6) { syncAl(); ach('ally'); }
   upd(); save();
@@ -1299,50 +1452,59 @@ const pbuy = j => {
 const craft = j => {
   const x = RC[j];
   if (S.w < x[3] || S.s < x[4]) return;
-  S.w -= x[3]; S.s -= x[4];
-  if (x[5] >= 0) S.k[x[5]] = 1; else S.a += 10;
+  S.w -= x[3]; S.s -= x[4]; snd('rock');
+  if (x[5] >= 0) S.k[x[5]] = 1; else if (x[5] === -1) S.a += 10; else S.sh += 6;
   toast('🛠️ ' + x[1] + ' creado');
   if (S.k[0] && S.k[1]) ach('craft');
   upd(); save();
 };
+const eatIt = j => {
+  if (!S.i[j]) return;
+  S.i[j]--; hg = Math.min(100, hg + IT[j][2]); th = Math.min(100, th + IT[j][3]); hp = Math.min(100, hp + IT[j][4]);
+  snd('eat'); upd(); save();
+};
 const collect = quiet => {
-  if (G()) return toast('Eres invitado: la caja es del anfitrión', 2000);
   if (S.b < 1) { if (!quiet) toast('La caja aún está vacía', 1200); return; }
   const v = S.b; S.c += v; S.tot += v; S.b = 0;
-  if (!quiet) toast('+🪙 ' + nf(v) + ' cobrados', 1500);
+  if (!quiet) { toast('+🪙 ' + nf(v) + ' cobrados', 1500); snd('coin'); }
   if (S.tot >= 1e6) ach('rich');
   upd(); save(); submit();
 };
 
 /* ---------- Muerte, combate y recursos ---------- */
+const hideBoss = () => { boss = null; g('tybo').hidden = true; };
 const wipe = () => {
   const keep = S.ach, best = Math.max(S.best, S.n), rv = S.rv + 1, uid = S.uid;
   S = fresh(); S.ach = keep; S.best = best; S.rv = rv; S.uid = uid;
   E.forEach(e => scn.remove(e)); E.length = 0;
   A.forEach(x => scn.remove(x.m)); A.length = 0;
-  T.forEach((_, i) => sync(i)); syncAl();
-  hp = 100; dayT = 6; wasN = false; held = ''; pl.position.set(0, 0, 6);
+  T.forEach((_, i) => sync(i)); syncAl(); cv(); hideBoss();
+  hp = 100; hg = 100; th = 100; dayT = 6; wasN = false; held = ''; pl.position.set(0, 0, 6);
   save(); cloud(true); upd();
 };
 const die = () => {
-  const n = S.n; submit(true);
+  const n = S.n; submit(true); snd('die');
   wipe(); hold = true;
   g('tyop').textContent = `Sobreviviste ${n} noche${n === 1 ? '' : 's'}. Pierdes tu granja y empiezas desde cero. Tus logros se conservan.`;
   g('tyo').hidden = false;
 };
-const hurt = d => { hp -= d * .9 ** S.p[4]; if (hp <= 0) die(); };
-const dmg = (e, d) => {
-  e.hp -= d; e.fl = .15;
+const hurt = d => { hp -= d * .9 ** S.p[4]; snd('hurt'); if (hp <= 0) die(); };
+const mpSend = (ev, d) => { if (mp.ch && mp.ok) mp.ch.send({ type: 'broadcast', event: ev, payload: d }); };
+const dmg = (e, d, remote) => {
+  e.hp -= d; e.fl = .15; snd('hit');
+  if (e.boss) { if (!remote) mpSend('bd', { d }); g('tybh').style.width = Math.max(0, e.hp / e.mhp * 100) + '%'; }
   if (e.hp > 0) return;
   scn.remove(e);
   const i = E.indexOf(e); if (i >= 0) E.splice(i, 1);
-  S.c += 3 + S.n * 2; ach('wolf');
+  if (e.boss) { const b = 300 + ips() * 90; S.c += b; hideBoss(); toast('👑 ¡Lobo Alfa derrotado! +🪙 ' + nf(b), 4500); snd('dawn'); }
+  else S.c += 3 + S.n * 2;
+  ach('wolf'); upd();
 };
 const eat = a => {
   const i = a.tier, p = P[i], k = p.an.indexOf(a);
   if (k < 0) return;
   p.grp.remove(a); p.an.splice(k, 1);
-  S.o[i] = Math.max(0, S.o[i] - 1); sync(i);
+  S.o[i] = Math.max(0, S.o[i] - 1); sync(i); snd('wolf');
   toast('🐺 ¡Un lobo se comió: ' + T[i][1] + '!', 2000); upd();
 };
 const nearA = e => {
@@ -1356,10 +1518,18 @@ const spawn = () => {
   e.hp = 4 * 1.25 ** Math.min(S.n, 25) * 1.5 ** tier(); e.cd = 0; e.rt = 0; e.fl = 0; e.base = 1.15 + .12 * tier();
   e.scale.setScalar(e.base); scn.add(e); E.push(e);
 };
+const spawnBoss = () => {
+  const e = wolf(1);
+  e.position.set(Math.random() < .5 ? -30 : 30, 0, 10);
+  e.hp = e.mhp = 30 * 1.3 ** Math.min(S.n, 30) * (1 + tier() * .5) * (1 + Object.keys(mp.peers).length * .5);
+  e.boss = 1; e.cd = 0; e.rt = 0; e.fl = 0; e.base = 3.2; e.scale.setScalar(3.2); scn.add(e); E.push(e); boss = e;
+  g('tybh').style.width = '100%'; g('tybo').hidden = false; snd('boss');
+  toast('👑 ¡Aparece el LOBO ALFA! Derrótenlo entre todos', 5000);
+};
 const dawn = () => {
-  E.forEach(e => scn.remove(e)); E.length = 0;
+  E.forEach(e => scn.remove(e)); E.length = 0; hideBoss();
   S.n++; ach('night'); if (S.n >= 5) ach('d5');
-  const b = 50 + ips() * 45; S.c += b;
+  const b = 50 + ips() * 45; S.c += b; snd('dawn');
   toast('☀️ ¡Amaneció! +🪙 ' + nf(b) + (S.n % 5 === 0 ? ' · ⚠️ ¡La dificultad aumenta!' : ''), 4500); upd(); save();
 };
 const burst = (x, y, z, c, n) => {
@@ -1368,22 +1538,44 @@ const burst = (x, y, z, c, n) => {
     FX.push({ m, vx: rnd() * 4, vy: 3 + Math.random() * 3, vz: rnd() * 4, life: .8 });
   }
 };
-const mpSend = (ev, d) => { if (mp.ch && mp.ok) mp.ch.send({ type: 'broadcast', event: ev, payload: d }); };
+const shotFx = (x, z, dx, dz) => {
+  burst(x + dx, 1.8, z + dz, '#ffe9a0', 4);
+  for (let i = 0; i < 7; i++) {
+    const m = mk(.14, .14, .14, '#ffd36b'); m.position.set(x + dx, 1.8, z + dz); scn.add(m);
+    FX.push({ m, vx: dx * 30 + rnd() * 3, vy: rnd() * .6, vz: dz * 30 + rnd() * 3, life: .3 });
+  }
+};
 const act = () => {
   if (t < cdA || hold) return;
   cdA = t + .4; swing = .25;
   const d = 1 + 2 * S.p[3], ps = pl.position;
-  if (G()) { held = 'sword'; mpSend('h', { x: ps.x, z: ps.z, r: 3.6, d }); return; }
   let hit = false;
-  E.slice().forEach(e => { if (dist(e.position, ps) < 3.6) { dmg(e, d); hit = true; } });
-  if (hit) { held = 'sword'; return; }
+  E.slice().forEach(e => { if (dist(e.position, ps) < 3.6 + (e.boss ? 3 : 0)) { dmg(e, d); hit = true; } });
+  if (hit) { held = 'sword'; snd('sword'); return; }
+  const pj = CP.findIndex(c => Math.hypot(c.x - ps.x, c.z - ps.z) < 3);
+  if (pj >= 0) {
+    swing = .2; held = ''; const c = S.cr[pj];
+    if (!c) { S.cr[pj] = [selC, Date.now()]; snd('plant'); toast('🌱 Plantaste ' + CR[selC][1], 1500); cv(); save(); return; }
+    const pr = (Date.now() - c[1]) / 1000 / CR[c[0]][2];
+    if (pr >= 1) { const q = 2 + (Math.random() * 2 | 0); S.i[c[0]] += q; S.cr[pj] = null; snd('harvest'); toast('+' + q + ' ' + IT[c[0]][0] + ' ' + IT[c[0]][1], 1500); cv(); upd(); save(); return; }
+    toast('Creciendo… ' + Math.floor(pr * 100) + '%', 1200); return;
+  }
   let nd = null, bd = 3.2;
   ND.forEach(n => { if (n.g.visible && n.an <= 0) { const k = dist(n.g.position, ps); if (k < bd) { bd = k; nd = n; } } });
-  if (!nd) { swing = 0; return; }
+  if (!nd) {
+    const lk = LK.find(l => Math.hypot(l.x - ps.x, l.z - ps.z) < l.r + 3.2);
+    if (!lk) { swing = 0; return; }
+    held = ''; const a = Math.atan2(ps.x - lk.x, ps.z - lk.z); pl.rotation.y = a + Math.PI;
+    burst(lk.x + Math.sin(a) * lk.r * .9, .3, lk.z + Math.cos(a) * lk.r * .9, '#7fbcff', 6);
+    th = Math.min(100, th + 7); snd('drink');
+    if (Math.random() < .35) { S.i[4]++; snd('fish'); toast('🐟 ¡Pescaste un pez!', 1500); save(); }
+    else toast('💧 Bebes agua…', 900);
+    upd(); return;
+  }
   if (nd.r && !S.k[0]) { swing = 0; return toast('Necesitas un pico ⛏️: créalo en 🛒 Craft', 2600); }
   held = nd.r ? 'pick' : S.k[1] ? 'axe' : '';
   pl.rotation.y = Math.atan2(nd.g.position.x - ps.x, nd.g.position.z - ps.z);
-  nd.hp -= nd.r ? 1 : S.k[1] ? 2 : 1;
+  nd.hp -= nd.r ? 1 : S.k[1] ? 2 : 1; snd(nd.r ? 'rock' : 'chop');
   nd.g.scale.setScalar(.9); setTimeout(() => { if (nd.an <= 0) nd.g.scale.setScalar(1); }, 90);
   burst(nd.g.position.x, 1.4, nd.g.position.z, nd.r ? '#9aa0a8' : '#8a5a2b', 3);
   if (nd.hp > 0) return;
@@ -1397,70 +1589,97 @@ const shoot = () => {
   if (t < cdB || hold) return;
   if (!S.p[5]) return toast('Compra el Arco 🏹 en 🛒 Mejoras', 2400);
   if (S.a < 1) return toast('Sin flechas: crea más en 🛒 Craft', 2400);
-  cdB = t + .5; S.a--; swing = .15; held = '';
+  cdB = t + .5; S.a--; swing = .15; held = ''; snd('bow');
   let tg = null, bd = 28;
   E.forEach(e => { const d = dist(e.position, pl.position); if (d < bd) { bd = d; tg = e; } });
   let dx = Math.sin(pl.rotation.y), dz = Math.cos(pl.rotation.y);
   if (tg) { dx = (tg.position.x - pl.position.x) / (bd || 1); dz = (tg.position.z - pl.position.z) / (bd || 1); pl.rotation.y = Math.atan2(dx, dz); }
-  if (G()) { if (tg) mpSend('h', { x: tg.position.x, z: tg.position.z, r: 1.8, d: 1.5 + 1.5 * S.p[5] }); upd(); return; }
   const m = mk(.12, .12, .9, '#f5e6a8'); m.position.set(pl.position.x, 1.8, pl.position.z); m.rotation.y = Math.atan2(dx, dz);
   scn.add(m); A.push({ m, dx, dz, life: 1.2 }); upd();
 };
-const hit = d => {
-  if (!d || !isFinite(d.x + d.z + d.r + d.d)) return;
-  E.slice().forEach(e => { if (Math.hypot(e.position.x - d.x, e.position.z - d.z) < Math.min(d.r, 4)) dmg(e, d.d); });
+const blast = () => {
+  if (t < cdC || hold) return;
+  if (!S.k[2]) return toast('Crea la Escopeta 🔫 en 🛒 Craft', 2400);
+  if (S.sh < 1) return toast('Sin cartuchos: crea más en 🛒 Craft', 2400);
+  cdC = t + .9; S.sh--; swing = .2; held = '';
+  const ps = pl.position; let dx = Math.sin(pl.rotation.y), dz = Math.cos(pl.rotation.y), bd = 16, tg = null;
+  Object.values(mp.peers).forEach(p => { const d = Math.hypot(p.x - ps.x, p.z - ps.z); if (d < bd) { bd = d; tg = { x: p.x, z: p.z }; } });
+  E.forEach(e => { const d = dist(e.position, ps); if (d < bd) { bd = d; tg = { x: e.position.x, z: e.position.z }; } });
+  if (tg) { const l = Math.hypot(tg.x - ps.x, tg.z - ps.z) || 1; dx = (tg.x - ps.x) / l; dz = (tg.z - ps.z) / l; pl.rotation.y = Math.atan2(dx, dz); }
+  shotFx(ps.x, ps.z, dx, dz); snd('shot');
+  E.slice().forEach(e => {
+    const px = e.position.x - ps.x, pz = e.position.z - ps.z, r = Math.hypot(px, pz);
+    if (r < 16 && r > .1 && (px * dx + pz * dz) / r > .88) dmg(e, 8 + 3 * S.p[3]);
+  });
+  mpSend('g', { i: myId, n: nm || 'Jugador', x: ps.x, z: ps.z, dx, dz });
+  upd(); save();
+};
+const onShot = d => {
+  if (!d || d.i === myId || !scn || hold || !isFinite(d.x + d.z + d.dx + d.dz)) return;
+  shotFx(d.x, d.z, d.dx, d.dz); snd('shot');
+  if (t < inv) return;
+  const px = pl.position.x - d.x, pz = pl.position.z - d.z, r = Math.hypot(px, pz);
+  if (r < .1 || r > 16 || (px * d.dx + pz * d.dz) / r < .93) return;
+  hp -= 35 * .9 ** S.p[4]; snd('hurt');
+  if (hp <= 0) {
+    const a = Math.floor(S.c * .3); S.c -= a; mpSend('k', { to: d.i, a, n: nm || 'Jugador' });
+    hp = 100; inv = t + 4; pl.position.set(0, 0, 6); snd('die');
+    toast('💀 ' + (d.n || 'Alguien') + ' te eliminó · pierdes 🪙 ' + nf(a), 3500); upd(); save();
+  }
 };
 
 /* ---------- Multijugador (Supabase Realtime) ---------- */
+const COLS = ['#a855f7', '#f97316', '#14b8a6', '#ec4899', '#eab308', '#6366f1'];
 const peer = d => {
-  if (!d || d.i === myId || !scn) return;
+  if (!d || d.i === myId || !scn || !isFinite(d.x + d.z + d.r)) return;
   let p = mp.peers[d.i];
   if (!p) {
-    const m = person('#a855f7'); m.add(tag(d.n || 'Amigo')); m.position.set(d.x, 0, d.z); scn.add(m);
-    p = mp.peers[d.i] = { m }; ach('team'); toast('👥 ' + (d.n || 'Un amigo') + ' se unió', 2500);
+    const m = person(COLS[d.i.charCodeAt(0) % COLS.length]); m.add(tag(d.n || 'Jugador')); m.position.set(d.x, 0, d.z); scn.add(m);
+    p = mp.peers[d.i] = { m }; ach('team'); toast('👥 ' + (d.n || 'Un jugador') + ' está en el servidor', 2500);
   }
   p.x = d.x; p.z = d.z; p.r = d.r; p.t = t;
 };
 const mpOff = () => {
   if (mp.ch) { try { sb.removeChannel(mp.ch); } catch {} }
-  Object.values(mp.peers).forEach(p => scn.remove(p.m));
-  const wasG = G();
-  Object.assign(mp, { role: '', code: '', ch: null, ok: false, w: null, dirty: false, peers: {} });
-  if (wasG) { E.forEach(e => scn.remove(e)); E.length = 0; T.forEach((_, i) => sync(i)); syncAl(); }
-  g('tyn').textContent = nm ? '@' + nm : '';
+  Object.values(mp.peers).forEach(p => scn && scn.remove(p.m));
+  Object.assign(mp, { code: '', ch: null, ok: false, peers: {} });
 };
-const mpOn = (role, code) => {
-  if (typeof sb === 'undefined' || !sb) return toast('El multijugador necesita tu cuenta', 3000);
-  mpOff();
-  mp.role = role; mp.code = code;
+const mpOn = code => {
+  if (typeof sb === 'undefined' || !sb) { toast('El multijugador necesita tu cuenta', 3000); return false; }
+  mpOff(); mp.code = code;
   mp.ch = sb.channel('vkf-' + code, { config: { broadcast: { self: false } } })
     .on('broadcast', { event: 'p' }, m => peer(m.payload))
-    .on('broadcast', { event: 'w' }, m => { if (G()) { mp.w = m.payload; mp.wt = t; dayT = mp.w.d; mp.dirty = true; } })
-    .on('broadcast', { event: 'h' }, m => { if (mp.role === 'host') hit(m.payload); })
+    .on('broadcast', { event: 'g' }, m => onShot(m.payload))
+    .on('broadcast', { event: 'k' }, m => {
+      const d = m.payload;
+      if (d && d.to === myId && isFinite(d.a)) { S.c += d.a; toast('🔫 Eliminaste a ' + d.n + ' · +🪙 ' + nf(d.a), 3500); snd('coin'); upd(); save(); }
+    })
+    .on('broadcast', { event: 'bd' }, m => { const d = m.payload; if (d && boss && isFinite(d.d)) dmg(boss, Math.min(d.d, boss.mhp * .1), 1); })
     .subscribe(s => { if (s === 'SUBSCRIBED') mp.ok = true; });
-  g('tyn').textContent = role === 'host' ? `@${nm} · 🤝 ${code}` : `🔗 Sesión ${code}`;
-  if (role === 'guest') { AL.forEach(a => scn.remove(a)); AL.length = 0; ach('team'); }
+  return true;
 };
 
 /* ---------- Bucle ---------- */
-const ok = (x, z) => Math.abs(x) <= 27 && z <= 34 && z >= -60 && (z > -4 || Math.abs(x) <= 5.8) && !(Math.abs(x) < 2.3 && Math.abs(z + 1) < 2.2);
+const ok = (x, z) => Math.abs(x) <= 27 && z <= 34 && z >= -60 && (z > -4 || Math.abs(x) <= 5.8) && !(Math.abs(x) < 2.3 && Math.abs(z + 1) < 2.2) && LK.every(l => Math.hypot(x - l.x, z - l.z) > l.r);
 const mmss = s => { s = Math.max(0, Math.round(s)); return Math.floor(s / 60) + ':' + String(s % 60).padStart(2, '0'); };
 const sm = x => x < 0 ? 0 : x > 1 ? 1 : x * x * (3 - 2 * x);
 const step = dt => {
   if (hold) return;
   t += dt;
-  const gs = G(), ps = pl.position;
-  if (!gs) { S.b += ips() * dt; hp = Math.min(100, hp + dt * (wasN ? 1 : 5)); }
+  const ps = pl.position;
+  S.b += ips() * dt;
+  hg = Math.max(0, hg - dt * .3); th = Math.max(0, th - dt * .4);
+  if (hg > 25 && th > 25) hp = Math.min(100, hp + dt * (wasN ? 1 : 5));
+  else { hp -= dt * 1.5; if (hp <= 0) { die(); return; } }
   /* Día y noche */
   dayT += dt;
   const ph = (dayT % CY) / CY, dk = sm((ph - .6) / .08) * (1 - sm((ph - .94) / .06)), nn = dk > .5;
   scn.background.copy(cD).lerp(cN, dk); scn.fog.color.copy(scn.background);
   amb.intensity = .8 - .5 * dk; dl.intensity = .55 - .4 * dk;
-  if (!gs) {
-    if (nn && !wasN) { spn = 0; sp = 2; toast('🌙 ¡Cae la noche! Protege tus animales de los lobos 🐺', 4500); }
-    if (!nn && wasN) dawn();
-    if (nn && spn < quota() && (sp -= dt) <= 0) { spawn(); spn++; sp = 38 / quota(); }
-  }
+  dl.position.set(ps.x + 12, 28, ps.z + 10); dl.target.position.set(ps.x, 0, ps.z);
+  if (nn && !wasN) { spn = 0; sp = 2; snd('night'); toast('🌙 ¡Cae la noche! Protege tus animales de los lobos 🐺', 4500); if ((S.n + 1) % 5 === 0) spawnBoss(); }
+  if (!nn && wasN) dawn();
+  if (nn && spn < quota() && (sp -= dt) <= 0) { spawn(); spn++; sp = 40 / quota(); }
   wasN = nn;
   dtxt = nn ? `🌙 Noche ${S.n + 1} · amanece en ${mmss((.97 - ph) * CY)}` : `☀️ Día ${S.n + 1} · noche en ${mmss((.64 - ph) * CY)}`;
   /* Movimiento */
@@ -1487,54 +1706,40 @@ const step = dt => {
     a.position.y = Math.abs(Math.sin(t * 7 + u.ph)) * .12;
     a.rotation.y = Math.atan2(dx, dz);
   }));
-  if (!gs) {
-    /* Lobos */
-    E.forEach(e => {
-      let tg = null, tp;
-      if (dist(ps, e.position) < 10) tp = ps;
-      else {
-        if ((e.rt -= dt) <= 0 || !e.ta || !e.ta.parent) { e.rt = .7; e.ta = nearA(e); }
-        tg = e.ta; tp = tg ? tg.position : ps;
-      }
-      const dx = tp.x - e.position.x, dz = tp.z - e.position.z, d = Math.hypot(dx, dz) || 1;
-      if (d > 1.5) { const s2 = 3.6 + Math.min(S.n * .12, 3) + tier() * .4; e.position.x += dx / d * s2 * dt; e.position.z += dz / d * s2 * dt; e.rotation.y = Math.atan2(dx, dz); }
-      else if ((e.cd -= dt) <= 0) { e.cd = 1.2; if (tg) eat(tg); else hurt((8 + S.n * .8) * (1 + .25 * tier())); }
-      if (e.fl > 0) { e.fl -= dt; e.scale.setScalar(e.base * (1 + e.fl * 2)); }
-    });
-    /* Aliados */
-    AL.forEach(a => {
-      let tg = null, bd = 45;
-      E.forEach(e => { const d = dist(e.position, a.position); if (d < bd) { bd = d; tg = e; } });
-      const tp = tg ? tg.position : a.hm, dx = tp.x - a.position.x, dz = tp.z - a.position.z, d = Math.hypot(dx, dz);
-      if (d > (tg ? 2 : .3)) {
-        const s3 = tg ? 7 : 4; a.position.x += dx / d * s3 * dt; a.position.z += dz / d * s3 * dt; a.rotation.y = Math.atan2(dx, dz);
-        a.L[2].rotation.x = Math.sin(t * 10) * .7; a.L[3].rotation.x = -a.L[2].rotation.x;
-      } else if (tg && (a.cd -= dt) <= 0) { a.cd = .8; a.sw = .25; dmg(tg, 3 + 3 * S.p[7]); }
-      a.sw = Math.max(0, a.sw - dt);
-      a.L[1].rotation.x = a.sw ? -1.6 + Math.sin((.25 - a.sw) * 25) * 1.2 : 0;
-    });
-    /* Flechas */
-    A.slice().forEach(a => {
-      a.m.position.x += a.dx * 32 * dt; a.m.position.z += a.dz * 32 * dt; a.life -= dt;
-      const h = E.find(e => dist(e.position, a.m.position) < 1.3);
-      if (h) { dmg(h, 1.5 + 1.5 * S.p[5]); a.life = 0; }
-      if (a.life <= 0) { scn.remove(a.m); A.splice(A.indexOf(a), 1); }
-    });
-    if (S.p[2] && (ac += dt) > 5) { ac = 0; collect(true); }
-  } else if (mp.w) {
-    /* Invitado: se dibuja el mundo del anfitrión */
-    if (mp.dirty) { mp.dirty = false; T.forEach((_, i) => sync(i)); }
-    const e = mp.w.e;
-    while (E.length < e.length) { const w = wolf(); w.position.set(e[E.length][0], 0, e[E.length][1]); scn.add(w); E.push(w); }
-    while (E.length > e.length) scn.remove(E.pop());
-    E.forEach((w, i) => {
-      const dx = e[i][0] - w.position.x, dz = e[i][1] - w.position.z, f = Math.min(1, dt * 8);
-      if (Math.hypot(dx, dz) > .05) w.rotation.y = Math.atan2(dx, dz);
-      w.position.x += dx * f; w.position.z += dz * f;
-    });
-    if (t - mp.wt > 6) { toast('El anfitrión se desconectó', 3500); mpOff(); }
-  }
-  /* Partículas, árboles y rocas */
+  /* Lobos */
+  E.forEach(e => {
+    let tg = null, tp;
+    if (dist(ps, e.position) < 10) tp = ps;
+    else {
+      if ((e.rt -= dt) <= 0 || !e.ta || !e.ta.parent) { e.rt = .7; e.ta = nearA(e); }
+      tg = e.ta; tp = tg ? tg.position : ps;
+    }
+    const dx = tp.x - e.position.x, dz = tp.z - e.position.z, d = Math.hypot(dx, dz) || 1, rg = e.boss ? 4 : 1.5;
+    if (d > rg) { const s2 = (3.6 + Math.min(S.n * .12, 3) + tier() * .4) * (e.boss ? .75 : 1); e.position.x += dx / d * s2 * dt; e.position.z += dz / d * s2 * dt; e.rotation.y = Math.atan2(dx, dz); }
+    else if ((e.cd -= dt) <= 0) { e.cd = 1.2; if (tg) eat(tg); else hurt((8 + S.n * .8) * (1 + .25 * tier()) * (e.boss ? 2.5 : 1)); }
+    if (e.fl > 0) { e.fl -= dt; e.scale.setScalar(e.base * (1 + e.fl * 2)); }
+  });
+  /* Aliados */
+  AL.forEach(a => {
+    let tg = null, bd = 45;
+    E.forEach(e => { const d = dist(e.position, a.position); if (d < bd) { bd = d; tg = e; } });
+    const tp = tg ? tg.position : a.hm, dx = tp.x - a.position.x, dz = tp.z - a.position.z, d = Math.hypot(dx, dz);
+    if (d > (tg ? 2 : .3)) {
+      const s3 = tg ? 7 : 4; a.position.x += dx / d * s3 * dt; a.position.z += dz / d * s3 * dt; a.rotation.y = Math.atan2(dx, dz);
+      a.L[2].rotation.x = Math.sin(t * 10) * .7; a.L[3].rotation.x = -a.L[2].rotation.x;
+    } else if (tg && (a.cd -= dt) <= 0) { a.cd = .8; a.sw = .25; dmg(tg, 3 + 3 * S.p[7]); }
+    a.sw = Math.max(0, a.sw - dt);
+    a.L[1].rotation.x = a.sw ? -1.6 + Math.sin((.25 - a.sw) * 25) * 1.2 : 0;
+  });
+  /* Flechas */
+  A.slice().forEach(a => {
+    a.m.position.x += a.dx * 32 * dt; a.m.position.z += a.dz * 32 * dt; a.life -= dt;
+    const h = E.find(e => dist(e.position, a.m.position) < (e.boss ? 3 : 1.3));
+    if (h) { dmg(h, 1.5 + 1.5 * S.p[5]); a.life = 0; }
+    if (a.life <= 0) { scn.remove(a.m); A.splice(A.indexOf(a), 1); }
+  });
+  if (S.p[2] && (ac += dt) > 5) { ac = 0; collect(true); }
+  /* Partículas, árboles (se mueven con el viento) y rocas */
   FX.slice().forEach(f => {
     f.vy -= 16 * dt; f.m.position.x += f.vx * dt; f.m.position.y += f.vy * dt; f.m.position.z += f.vz * dt; f.m.rotation.x += 6 * dt;
     if ((f.life -= dt) <= 0 || f.m.position.y < 0) { scn.remove(f.m); FX.splice(FX.indexOf(f), 1); }
@@ -1545,26 +1750,25 @@ const step = dt => {
       const k = 1 - Math.max(0, n.an) / .45;
       if (n.r) n.g.scale.setScalar(Math.max(.02, 1 - k)); else n.g.rotation.z = k * 1.5;
       if (n.an <= 0) { n.g.visible = false; n.g.rotation.z = 0; n.g.scale.setScalar(1); }
-    } else if (!n.g.visible && t > n.rt) { n.g.visible = true; n.hp = n.mhp; }
+    } else if (!n.g.visible) { if (t > n.rt) { n.g.visible = true; n.hp = n.mhp; } }
+    else if (n.pv) { n.pv.rotation.z = Math.sin(t * 1.6 + n.ph) * .06; n.pv.rotation.x = Math.cos(t * 1.2 + n.ph) * .04; }
   });
-  /* Amigos y red */
+  /* Jugadores y red */
   Object.keys(mp.peers).forEach(k => {
-    const p = mp.peers[k], pm = p.m, f = Math.min(1, dt * 8);
+    const p = mp.peers[k], pm = p.m, f = Math.min(1, dt * 8), mvp = Math.hypot(p.x - pm.position.x, p.z - pm.position.z) > .05;
     pm.position.x += (p.x - pm.position.x) * f; pm.position.z += (p.z - pm.position.z) * f; pm.rotation.y = p.r;
+    pm.L[2].rotation.x = mvp ? Math.sin(t * 11) * .8 : 0; pm.L[3].rotation.x = -pm.L[2].rotation.x;
     if (t - p.t > 6) { scn.remove(pm); delete mp.peers[k]; }
   });
-  if (mp.ch && mp.ok) {
-    if ((mp.pT += dt) > .2) { mp.pT = 0; mpSend('p', { i: myId, x: +ps.x.toFixed(1), z: +ps.z.toFixed(1), r: +pl.rotation.y.toFixed(2), n: nm || 'Jugador' }); }
-    if (mp.role === 'host' && (mp.sT += dt) > .3) { mp.sT = 0; mpSend('w', { d: dayT, n: S.n, o: S.o, u: S.u, e: E.map(e => [+e.position.x.toFixed(1), +e.position.z.toFixed(1)]) }); }
-  }
+  if (mp.ch && mp.ok && (mp.pT += dt) > .2) { mp.pT = 0; mpSend('p', { i: myId, x: +ps.x.toFixed(1), z: +ps.z.toFixed(1), r: +pl.rotation.y.toFixed(2), n: nm || 'Jugador' }); }
   /* Cámara y temporizadores */
   const f = 1 - Math.exp(-6 * dt);
   cam.position.x += (ps.x - cam.position.x) * f;
   cam.position.y += (15 * camK - cam.position.y) * f;
   cam.position.z += (ps.z + 13 * camK - cam.position.z) * f;
   cam.lookAt(ps.x, 0, ps.z - 2);
-  if ((hT += dt) > .25) { hT = 0; P.forEach((p, i) => { p.grp.visible = unlocked(i); }); upd(); }
-  if ((sT += dt) > 5) { sT = 0; if (!gs) { save(); cloud(); } }
+  if ((hT += dt) > .25) { hT = 0; P.forEach((p, i) => { p.grp.visible = unlocked(i); }); cv(); upd(); }
+  if ((sT += dt) > 5) { sT = 0; save(); cloud(); }
 };
 const loop = () => {
   if (!run) return;
@@ -1584,15 +1788,16 @@ const ui = () => {
   dlg = document.createElement('dialog');
   dlg.className = 'tyd';
   dlg.innerHTML = `<canvas id="tyc"></canvas>
-<div class="tyh"><div><small>GRANJA VORKA</small><u id="tyn"></u><b id="tyc2">🪙 0</b><span id="tyi"></span><em id="tyb"></em><div class="tyd2"><span id="tyd"></span><div class="hp"><div id="tyhp"></div></div></div></div><button class="tyx" onclick="VKF.x()" aria-label="Cerrar">✕</button></div>
-<div class="tyr2"><button class="tyx" onclick="VKF.sh()" aria-label="Tienda e inventario">🛒</button><button class="tyx" onclick="VKF.rk()" aria-label="Ranking">🏆</button></div>
+<div class="tyh"><div><small>GRANJA VORKA</small><u id="tyn"></u><b id="tyc2">🪙 0</b><span id="tyi"></span><em id="tyb"></em><div class="tyd2"><span id="tyd"></span><div class="hp"><div id="tyhp"></div></div></div><div class="tyd2"><span>🍗</span><div class="hp hg"><div id="tyhg"></div></div><span>💧</span><div class="hp th"><div id="tyth"></div></div></div></div><button class="tyx" onclick="VKF.x()" aria-label="Cerrar">✕</button></div>
+<div class="tyr2"><button class="tyx" onclick="VKF.sh()" aria-label="Tienda e inventario">🛒</button><button class="tyx" onclick="VKF.rk()" aria-label="Ranking">🏆</button><button class="tyx" id="tymu" onclick="VKF.mu()" aria-label="Sonido">🔊</button></div>
+<div class="tybo" id="tybo" hidden><b>👑 LOBO ALFA</b><div class="hp"><div id="tybh"></div></div></div>
 <div class="tyt" id="tyt"></div>
 <div class="tyj" id="tyj"><i id="tyjk"></i></div>
-<div class="tya"><button class="tyz" onclick="VKF.co()" aria-label="Cobrar caja">💰<small id="tygs"></small></button><button class="tyz" onclick="VKF.bw()" aria-label="Disparar arco">🏹<small id="tyab"></small></button><button class="tyz big" onpointerdown="VKF.at()" aria-label="Atacar o recolectar">⚔️</button></div>
+<div class="tya"><button class="tyz" onclick="VKF.co()" aria-label="Cobrar caja">💰<small id="tygs"></small></button><button class="tyz" onclick="VKF.bw()" aria-label="Disparar arco">🏹<small id="tyab"></small></button><button class="tyz" onclick="VKF.gn()" aria-label="Disparar escopeta">🔫<small id="tysh"></small></button><button class="tyz big" onpointerdown="VKF.at()" aria-label="Atacar o recolectar">⚔️</button></div>
 <div class="tys" id="tys" hidden><div class="tytb">${['🐾 Granja', '⚡ Mejoras', '🎒 Craft', '🏆 Logros'].map((n, i) => `<button class="${i ? '' : 'on'}" onclick="VKF.tb(${i})">${n}</button>`).join('')}<button onclick="VKF.sh()" aria-label="Cerrar tienda">✕</button></div>
 <div id="tv0">${T.map((x, i) => rw('ta' + i, x[0], 1)).join('')}</div>
 <div id="tv1" hidden>${PW.map((x, j) => rw('tp' + j, x[0])).join('')}</div>
-<div id="tv2" hidden><p class="tyinv" id="tyinv"></p>${RC.map((x, j) => rw('tr' + j, x[0])).join('')}<button class="tyrs" onclick="VKF.rs()">Reiniciar granja</button></div>
+<div id="tv2" hidden><p class="tyinv" id="tyinv"></p>${RC.map((x, j) => rw('tr' + j, x[0])).join('')}<div class="tyd3">🌱 CULTIVOS · elige y toca ⚔️ en un huerto</div>${CR.map((x, j) => rw('tc' + j, x[0])).join('')}<div class="tyd3">🍽️ COMER</div>${IT.map((x, j) => rw('te' + j, x[0])).join('')}<button class="tyrs" onclick="VKF.rs()">Reiniciar granja</button></div>
 <div id="tv3" hidden>${AC.map((a, i) => rw('tg' + i, a[1])).join('')}</div></div>
 <div class="tyk" id="tyld"><div class="tyq tyc3"><div class="big">🐔</div><b>GRANJA VORKA</b><p class="tyqp" id="tyldp">Cargando tu granja…</p><div class="tyld"><i></i></div><button class="tyrs" onclick="VKF.x()">Cerrar</button></div></div>
 <div class="tyk" id="tyv" hidden></div>
@@ -1603,7 +1808,9 @@ const ui = () => {
     const b = e.target.closest('button'), r = b && b.closest('.tyw');
     if (!r || b.disabled) return;
     const k = r.id[1], n = +r.id.slice(2);
+    snd('click');
     if (k === 'a') { if (b.classList.contains('u')) upg(n); else buy(n); } else if (k === 'p') pbuy(n); else if (k === 'r') craft(n);
+    else if (k === 'c') { selC = n; upd(); } else if (k === 'e') eatIt(n);
   });
   const el = g('tyj'), kn = g('tyjk');
   let id = null;
@@ -1620,26 +1827,26 @@ const ui = () => {
   addEventListener('keydown', e => {
     if (!run || hold || !e.key) return;
     const k = e.key.toLowerCase(); keys[k] = 1;
-    if (k === ' ') act(); else if (k === 'f') shoot();
+    if (k === ' ') act(); else if (k === 'f') shoot(); else if (k === 'e') blast();
   });
   addEventListener('keyup', e => { if (e.key) keys[e.key.toLowerCase()] = 0; });
   dlg.addEventListener('close', () => {
-    run = false; cancelAnimationFrame(raf); jx = jy = 0; keys = {}; g('tyrk').hidden = true;
-    if (!G()) { save(); submit(true); cloud(true); }
-    mpOff();
+    run = false; cancelAnimationFrame(raf); jx = jy = 0; keys = {}; g('tyrk').hidden = true; ambStop();
+    save(); submit(true); cloud(true); mpOff();
   });
   addEventListener('resize', resize);
 };
 const welcome = () => {
   const fresh0 = !S.tot && !S.n && !S.o.some(x => x);
   g('tyv').innerHTML = `<div class="tyq"><small>GRANJA VORKA</small><b>¡Bienvenido${nm ? ', @' + esc(nm) : ''}!</b>
-<p class="tyqp">${fresh0 ? 'Cuida tus animales, junta recursos, crea herramientas y defiéndete de los lobos cuando cae la noche.' : `Tu granja te espera: día ${S.n + 1} · 🪙 ${nf(S.c)}${S.best ? ' · récord: ' + S.best + ' noche' + (S.best === 1 ? '' : 's') : ''}.`}</p>
-<button class="btn p" onclick="VKF.go()">▶ ${fresh0 ? 'Empezar' : 'Continuar mi granja'}</button>
-<div class="tyd3">MULTIJUGADOR</div>
-<button class="gb2" onclick="VKF.mh()">🤝 Crear sesión<small>Genera un código para tu amigo</small></button>
-<button class="gb2" onclick="VKF.mj()">🔗 Unirse<small>Entra a la granja de un amigo y ayúdalo</small></button>
+<p class="tyqp">${fresh0 ? 'Cuida tus animales, cultiva, pesca, crea herramientas y defiéndete de los lobos cuando cae la noche.' : `Tu granja te espera: día ${S.n + 1} · 🪙 ${nf(S.c)}${S.best ? ' · récord: ' + S.best + ' noche' + (S.best === 1 ? '' : 's') : ''}.`}</p>
+<button class="btn p" onclick="VKF.pub()">🌍 ${fresh0 ? 'Entrar' : 'Continuar'} al servidor público</button>
+<div class="tyd3">OTRAS FORMAS DE JUGAR</div>
+<button class="gb2" onclick="VKF.mh()">🔒 Crear sala privada<small>Genera un código para tus amigos</small></button>
+<button class="gb2" onclick="VKF.mj()">🔗 Unirse con código<small>Entra a la sala privada de un amigo</small></button>
+<button class="gb2" onclick="VKF.go()">🌱 Jugar solo<small>Sin otros jugadores</small></button>
 <button class="gb2" onclick="VKF.rk()">🏆 Ranking<small>Los mejores granjeros</small></button>
-<p class="tyqp">Si tu personaje muere, pierdes la granja y empiezas de cero. Cada 5 días la dificultad sube. El invitado ayuda en la granja del anfitrión y su partida personal queda intacta.</p>
+<p class="tyqp">🔫 La escopeta es la única arma que daña a otros jugadores (te llevas el 30% de sus monedas). Cada 5 noches aparece un 👑 Lobo Alfa que se derrota entre todos. Si mueres de hambre, sed o por lobos, pierdes la granja.</p>
 <button class="tyrs" onclick="VKF.x()">Salir</button></div>`;
   g('tyv').hidden = false; hold = true;
 };
@@ -1652,9 +1859,9 @@ const go = async () => {
   S.b += gain;
   gm = d > 60 && gain > 0 ? `¡Tu caja acumuló 🪙 ${nf(gain)} mientras no estabas!` : '';
   E.forEach(e => scn.remove(e)); E.length = 0;
-  A.forEach(a => scn.remove(a.m)); A.length = 0;
-  dayT = 6; wasN = false; hp = 100; held = ''; pl.position.set(0, 0, 6);
-  T.forEach((_, i) => sync(i)); syncAl(); resize(); upd();
+  A.forEach(a => scn.remove(a.m)); A.length = 0; hideBoss();
+  dayT = 6; wasN = false; hp = 100; hg = 100; th = 100; held = ''; pl.position.set(0, 0, 6);
+  T.forEach((_, i) => sync(i)); syncAl(); cv(); resize(); upd();
   cam.position.set(0, 15 * camK, 6 + 13 * camK);
   clk = new THREE.Clock(); run = true; loop();
   setTimeout(() => { if (dlg.open) { g('tyld').hidden = true; welcome(); } }, 700);
@@ -1663,6 +1870,7 @@ const go = async () => {
 const VKF = window.VKF = {
   open: () => {
     if (run || ld) return;
+    ax();
     document.querySelectorAll('dialog[open]').forEach(d => d.close());
     if (!dlg) ui(); else { g('tyld').hidden = false; g('tyv').hidden = true; g('tyo').hidden = true; g('tyldp').textContent = 'Cargando tu granja…'; }
     hold = true; dlg.showModal();
@@ -1676,34 +1884,31 @@ const VKF = window.VKF = {
   },
   x: () => dlg && dlg.close(),
   go: () => {
-    g('tyv').hidden = true; hold = false;
+    g('tyv').hidden = true; hold = false; ax(); ambStart();
     toast(gm || 'Camina hasta un 🌳 o 🪨 y toca ⚔️. Compra en 🛒. ¡De noche vienen lobos!', 5000); gm = '';
   },
+  pub: () => { const o = mpOn('publico'); VKF.go(); toast(o ? '🌍 Conectado al servidor público' : 'Sin cuenta: jugando solo', 3500); },
   rv: () => { g('tyo').hidden = true; hold = false; toast('Empiezas de nuevo con 🪙 ' + START, 3000); },
   mh: () => {
     const c = Array.from({ length: 5 }, () => 'ABCDEFGHJKMNPQRSTUVWXYZ23456789'[Math.random() * 31 | 0]).join('');
-    mpOn('host', c);
-    if (mp.role) { VKF.go(); toast('🤝 Sesión creada. Código: ' + c + ' · díselo a tu amigo', 9000); }
+    if (mpOn(c)) { VKF.go(); toast('🔒 Sala creada. Código: ' + c + ' · díselo a tus amigos', 9000); }
   },
   mj: () => {
-    const c = (prompt('Código de la sesión de tu amigo:') || '').trim().toUpperCase();
+    const c = (prompt('Código de la sala privada:') || '').trim().toUpperCase();
     if (c.length < 3) return;
-    mpOn('guest', c);
-    if (mp.role) { VKF.go(); toast('🔗 Conectando con el anfitrión…', 5000); }
+    if (mpOn(c)) { VKF.go(); toast('🔗 Entraste a la sala ' + c, 4000); }
   },
   rk: rank,
   rkx: () => { g('tyrk').hidden = true; },
-  sh: () => {
-    if (G()) return toast('Eres invitado: la tienda es del anfitrión', 2500);
-    g('tys').hidden = !g('tys').hidden; upd();
-  },
+  mu: () => { mute = !mute; g('tymu').textContent = mute ? '🔇' : '🔊'; if (mute) ambStop(); else ambStart(); },
+  sh: () => { g('tys').hidden = !g('tys').hidden; upd(); },
   tb: i => {
     tab = i;
     [0, 1, 2, 3].forEach(k => { g('tv' + k).hidden = k !== i; });
     dlg.querySelectorAll('.tytb button').forEach((b, k) => b.classList.toggle('on', k === i));
     upd();
   },
-  co: () => collect(), bw: shoot, at: act,
+  co: () => collect(), bw: shoot, gn: blast, at: act,
   rs: () => {
     if (!confirm('¿Reiniciar tu granja? Perderás todo el progreso (conservas tus logros).')) return;
     wipe();
@@ -1721,17 +1926,23 @@ dialog.tyd::backdrop{background:#000}
 .tyh b{font-size:26px;line-height:1.15}
 .tyh span{margin-left:10px;color:#cfcfd6;font-size:13px}
 .tyh em{display:block;font-style:normal;color:#ffd84a;font-size:13px;font-weight:700}
-.tyd2{display:flex;align-items:center;gap:10px;margin-top:6px}
+.tyd2{display:flex;align-items:center;gap:8px;margin-top:6px}
 .tyd2 span{margin:0;color:#fff;font-size:12px;font-weight:700;white-space:nowrap}
 .hp{flex:1;height:8px;min-width:40px;border-radius:6px;background:#ffffff33;overflow:hidden}
 .hp div{height:100%;width:100%;background:#ff4d4d;transition:width .2s}
+.hg div{background:#e8a33d}
+.th div{background:#4a9af5}
 .tyx{pointer-events:auto;flex:none;width:46px;height:46px;border-radius:50%;border:1px solid #ffffff55;background:#000b;color:#fff;font:800 18px Montserrat,sans-serif;cursor:pointer}
 .tyr2{position:absolute;right:14px;top:calc(env(safe-area-inset-top) + 70px);display:flex;flex-direction:column;gap:10px}
-.tyt{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 170px);width:min(86vw,420px);transform:translateX(-50%);padding:10px 14px;border-radius:14px;background:#000c;color:#fff;font-size:13px;line-height:1.5;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
+.tybo{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 225px);width:min(86vw,420px);transform:translateX(-50%);padding:8px 12px;border-radius:14px;background:#000c;color:#fff;text-align:center;pointer-events:none}
+.tybo[hidden]{display:none}
+.tybo b{display:block;margin-bottom:6px;font-size:13px;letter-spacing:.1em}
+.tybo .hp{height:12px}
+.tyt{position:absolute;left:50%;top:calc(env(safe-area-inset-top) + 285px);width:min(86vw,420px);transform:translateX(-50%);padding:10px 14px;border-radius:14px;background:#000c;color:#fff;font-size:13px;line-height:1.5;text-align:center;opacity:0;transition:opacity .3s;pointer-events:none}
 .tyj{position:absolute;left:22px;bottom:calc(env(safe-area-inset-bottom) + 28px);width:140px;height:140px;border-radius:50%;background:#ffffff33;border:2px solid #ffffff77}
 .tyj i{position:absolute;left:50%;top:50%;width:56px;height:56px;margin:-28px 0 0 -28px;border-radius:50%;background:#fff;opacity:.85}
-.tya{position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom) + 24px);display:flex;flex-direction:column;align-items:flex-end;gap:12px}
-.tyz{position:relative;width:62px;height:62px;border-radius:50%;border:2px solid #ffffff88;background:#000a;font-size:26px;color:#fff;cursor:pointer;touch-action:manipulation}
+.tya{position:absolute;right:16px;bottom:calc(env(safe-area-inset-bottom) + 24px);display:flex;flex-direction:column;align-items:flex-end;gap:10px}
+.tyz{position:relative;width:58px;height:58px;border-radius:50%;border:2px solid #ffffff88;background:#000a;font-size:24px;color:#fff;cursor:pointer;touch-action:manipulation}
 .tyz.big{width:84px;height:84px;font-size:36px;border-color:var(--ac)}
 .tyz small{position:absolute;bottom:-2px;right:-2px;min-width:20px;padding:1px 5px;border-radius:10px;background:var(--ac);font:800 11px Montserrat,sans-serif}
 .tys{position:absolute;left:0;right:0;bottom:0;max-height:55vh;overflow:auto;touch-action:pan-y;padding:12px 12px calc(env(safe-area-inset-bottom) + 14px);background:#111113;border:1px solid #6b2c20;border-bottom:0;border-radius:24px 24px 0 0;color:#fff}
@@ -1788,7 +1999,7 @@ const ready = f => document.readyState === 'loading' ? addEventListener('DOMCont
 ready(() => {
   document.head.insertAdjacentHTML('beforeend', `<style>${css}</style>`);
   const j = g('juegos');
-  if (j) j.insertAdjacentHTML('beforebegin', `<div class="fgcard"><span>🐔</span><div><b>Granja Vorka 3D</b><small>Mientras esperas tu recarga: cuida tu granja, defiéndela de noche, crea herramientas y juega con amigos. Empiezas con ${START} monedas.</small></div><button class="btn p" onclick="VKF.open()">Jugar</button></div>`);
+  if (j) j.insertAdjacentHTML('beforebegin', `<div class="fgcard"><span>🐔</span><div><b>Granja Vorka 3D</b><small>Mientras esperas tu recarga: cuida tu granja, cultiva, pesca, defiéndela de noche y juega con todos en el servidor público. Empiezas con ${START} monedas.</small></div><button class="btn p" onclick="VKF.open()">Jugar</button></div>`);
   const gmsg = g('gmsg');
   if (gmsg) new MutationObserver(() => {
     if (/pagado con tu saldo/.test(gmsg.textContent) && !gmsg.querySelector('.fgk'))
