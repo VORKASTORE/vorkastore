@@ -1865,25 +1865,46 @@ const R = [
   ["const n = S.n; submit(true);", "sfx('die'); const n = S.n; submit(true);"],
   ["const spawn = () => {", "const spawn = () => { sfx('wolf', .6);"],
   ["const dawn = () => {", "const dawn = () => { sfx('dawn');"],
-  ["run = false; cancelAnimationFrame(raf); jx = jy = 0;", "stopSnd(); run = false; cancelAnimationFrame(raf); jx = jy = 0;"]
+  ["run = false; cancelAnimationFrame(raf); jx = jy = 0;", "stopSnd(); run = false; cancelAnimationFrame(raf); jx = jy = 0;"],
+  ["addEventListener('pagehide', save);", "window.__vkSave = save;"]
 ];
 
-const el = document.getElementById('farm-src');
-if (!el) {
+/* Frena el guardado viejo al cerrar la pagina; el cargador registra uno solo con la copia nueva */
+const _ae = window.addEventListener;
+window.addEventListener = function (type, fn, opt) {
+  if (type === 'pagehide' && fn && fn.name === 'save') return;
+  return _ae.call(this, type, fn, opt);
+};
+_ae.call(window, 'pagehide', () => { try { if (window.__vkSave) window.__vkSave(); } catch (e) {} });
+_ae.call(window, 'DOMContentLoaded', () => setTimeout(() => {
+  window.addEventListener = _ae;
+  document.querySelectorAll('.fgcard').forEach((c, k) => { if (k) c.remove(); });
+}, 1200));
+
+/* Toma el texto de la granja: la etiqueta farm-src (si existe) o el script de la granja ya cargado */
+let farm = '';
+const tagEl = document.getElementById('farm-src');
+if (tagEl) farm = tagEl.textContent;
+else {
+  const me = document.currentScript;
+  const old = [...document.scripts].find(x => x !== me && !x.src && x.textContent.includes("KEY = 'vk_farm'"));
+  if (old) farm = old.textContent;
+}
+if (!farm) {
   const b = document.createElement('div');
   b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#c0392b;color:#fff;padding:12px;font:700 13px sans-serif';
-  b.textContent = 'Parche de la granja: falta 1 cambio. En la linea donde empieza la granja (antes del comentario VORKASTORE · Granja Vorka 3D) cambia <script> por <script type="text/plain" id="farm-src">';
+  b.textContent = 'Parche de la granja: no encuentro el script de la granja. Debe estar ARRIBA de este cargador.';
   document.body.append(b);
   return;
 }
-let s = el.textContent, miss = 0;
+let miss = 0;
 R.forEach(([a, b]) => {
-  if (s.includes(a)) s = s.replace(a, () => b);
+  if (farm.includes(a)) farm = farm.replace(a, () => b);
   else { miss++; console.warn('Parche NO aplicado:', a.slice(0, 60)); }
 });
-if (miss) console.warn('Granja: ' + miss + ' parche(s) no se aplicaron. Revisa la consola.');
+if (miss) console.warn('Granja: ' + miss + ' parche(s) no se aplicaron.');
 const n = document.createElement('script');
-n.textContent = s;
+n.textContent = farm;
 document.body.append(n);
 })();
 </script>
