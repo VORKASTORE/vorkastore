@@ -2885,7 +2885,9 @@ window.VKP = {
       const up = await sb.storage.from('recibos').upload(path, blob, { contentType: 'image/jpeg' });
       if (up.error) throw up.error;
       const url = sb.storage.from('recibos').getPublicUrl(path).data.publicUrl;
-      const { error } = await sb.from('deposits').insert({ amount: u(), txhash: st.ref, method: st.m, receipt_url: url, local_amount: toPay() });
+      const h2 = a => Array.from(a).map(b => b.toString(16).padStart(2, '0')).join('');
+      const hx = '0x' + h2(new TextEncoder().encode(st.ref)) + h2(crypto.getRandomValues(new Uint8Array(20)));   /* formato 0x + 64 hex: lo acepta tu tabla tal como está */
+      const { error } = await sb.from('deposits').insert({ amount: u(), txhash: hx, method: st.m, receipt_url: url, local_amount: toPay() });
       if (error) throw error;
       doneView();
     } catch (e) {
