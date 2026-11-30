@@ -3230,5 +3230,182 @@ a.sup img{display:block;width:42px;height:42px;border-radius:12px;object-fit:cov
 });
 })();
 </script>
+  <script>
+/* GRANJA VORKA · MEJORAS: casa y secuaces gato (solo @heyyalexo), pozos, Capitolio, colores de piel por partes,
+   animaciones, bocina con música por cercanía. PEGAR al FINAL, justo antes de </body>, debajo del último <script>. */
+(() => {
+/* ===== TUS CANCIONES: sube los mp3 a la carpeta musica/ (junto a index.html) y cambia los nombres ===== */
+const SONGS = [
+  ['Canción 1', 'musica/cancion1.mp3'],
+  ['Canción 2', 'musica/cancion2.mp3'],
+  ['Canción 3', 'musica/cancion3.mp3']
+];
+const SPEAKER_PRICE = 2500;   // precio base de la bocina en la bodega
+/* ======================================================================================================= */
+
+const BLOCK = String.raw`
+let spPart = 0, SPK = null;
+const WELLS = [];
+const SONGS = __SONGS__;
+document.head.insertAdjacentHTML('beforeend', '<style>.spr{display:flex;flex-wrap:wrap;gap:8px;margin-top:8px}.spb{padding:9px 12px;border-radius:99px;border:1px solid var(--line);background:#0c0c0e;color:#fff;font:800 12px Montserrat,sans-serif;cursor:pointer}.spb.on{border-color:var(--ac);background:#ff5a1f22}</style>');
+/* Colores por partes del cuerpo */
+const skin = (m, k) => {
+  if (m.cat || !k) return;
+  m.head.material = mat(k[0]);
+  [0, 1].forEach(i => { m.L[i].children[0].material = mat(k[1]); });
+  [2, 3].forEach(i => { m.L[i].children[0].material = mat(k[2]); });
+};
+/* Pozos */
+const wellAt = (par, x, z) => {
+  const k = new THREE.Group(); k.position.set(x, 0, z);
+  const r = new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.4, 1, 14), mat('#a8a39a')); r.position.y = .5; r.castShadow = r.receiveShadow = true;
+  const w = new THREE.Mesh(new THREE.CylinderGeometry(1, 1, .1, 14), mat('#2f7fd0')); w.position.y = .92;
+  k.add(r, w); bx(k, .18, 2.2, .18, -1.1, 1.6, 0, '#7b5230'); bx(k, .18, 2.2, .18, 1.1, 1.6, 0, '#7b5230'); bx(k, 2.8, .16, .2, 0, 2.7, 0, '#7b5230');
+  const ro = new THREE.Mesh(new THREE.ConeGeometry(2, .9, 4), mat('#b03a2e')); ro.rotation.y = Math.PI / 4; ro.scale.set(1, 1, .6); ro.position.y = 3.2; ro.castShadow = true; k.add(ro);
+  bx(k, .05, 1, .05, 0, 2.15, 0, '#d9c9a3'); bx(k, .4, .35, .4, 0, 1.55, 0, '#8d6e3f');
+  k.add(tag('Pozo 💧', .6, 4.2)); par.add(k); WELLS.push({ x, z }); BL.push({ x, z, hw: 1.7, hd: 1.7 });
+};
+/* Extras de cada granja: pozo y casa con cabeza de gato (solo se ve si el dueño es el admin) */
+const farmExtras = (fm, W, grp, fz, H) => {
+  const q = W(21, 7); wellAt(grp, q.x, q.z);
+  const ct = new THREE.Group(); ct.visible = false;
+  [-1, 1].forEach(s => {
+    const ear = new THREE.Mesh(new THREE.ConeGeometry(1, 2.2, 4), mat('#8d8d99')); ear.position.set(H.x + s * 1.3, 6.5, H.z); ear.rotation.y = Math.PI / 4; ear.castShadow = true;
+    const inn = new THREE.Mesh(new THREE.ConeGeometry(.55, 1.5, 4), mat('#f2a58e')); inn.position.set(H.x + s * 1.3, 6.3, H.z + fz * .5); inn.rotation.y = Math.PI / 4;
+    ct.add(ear, inn);
+    bx(ct, 1.2, .55, .12, H.x + s * 1.7, 2.95, H.z + fz * 2.66, '#f7e84a'); bx(ct, .14, .5, .13, H.x + s * 1.7, 2.95, H.z + fz * 2.72, '#111');
+    [0, 1, 2].forEach(k => bx(ct, 1.6, .05, .05, H.x + s * 3.8, 1.4 + k * .35, H.z + fz * 2.4, '#eeeeee'));
+  });
+  bx(ct, .6, .4, .14, H.x, 2.7, H.z + fz * 2.68, '#e87a8e');
+  grp.add(ct); fm.cat = ct;
+};
+/* Pozos por el mapa y Capitolio de La Habana */
+const cubaExtras = () => {
+  [[-38, -7], [38, 7], [-7, -38], [7, 38], [68, -5], [-76, -6], [-70, -22], [72, 22]].forEach(a => wellAt(scn, a[0], a[1]));
+  const k = new THREE.Group(), X = -44, Z = -44;
+  bx(k, 18, .6, 10, 0, .3, 0, '#e9e4d6'); bx(k, 16, .6, 8.6, 0, .9, 0, '#e2dccb'); bx(k, 12, 4.4, 6.2, 0, 3.4, -.4, '#f1ece0'); bx(k, 14, .5, 7.2, 0, 5.8, -.4, '#d9d2c0');
+  for (let i = 0; i < 8; i++) bx(k, .55, 4.2, .55, -5.2 + i * 1.5, 3.3, 3.4, '#fffaf0');
+  const dr = new THREE.Mesh(new THREE.CylinderGeometry(3, 3.4, 2.4, 16), mat('#efe9db')); dr.position.set(0, 7.3, -.4); dr.castShadow = true; k.add(dr);
+  const dm = new THREE.Mesh(new THREE.SphereGeometry(3.1, 16, 8, 0, Math.PI * 2, 0, Math.PI / 2), mat('#bfd0e0')); dm.position.set(0, 8.5, -.4); dm.castShadow = true; k.add(dm);
+  bx(k, .3, 2, .3, 0, 12, -.4, '#d4af37'); k.add(tag('Capitolio', 1.4, 15));
+  k.position.set(X, 0, Z); scn.add(k); BL.push({ x: X, z: Z, hw: 9.5, hd: 5.5 }); scn.add(flag(X + 8, 0, Z + 5.5, 7, 1));
+};
+/* Bocina: música con tus archivos, el volumen baja con la distancia */
+const spkVol = (x, z) => Math.pow(Math.max(0, 1 - Math.hypot(pl.position.x - x, pl.position.z - z) / 45), 2);
+const spkMesh = () => {
+  const k = new THREE.Group(); bx(k, 1.4, 2, 1.1, 0, 1, 0, '#222');
+  [1.4, .6].forEach(y => { const c = new THREE.Mesh(new THREE.CylinderGeometry(.4, .4, .12, 16), mat('#555')); c.rotation.x = Math.PI / 2; c.position.set(0, y, .58); k.add(c); });
+  bx(k, .2, .2, .1, .5, 1.85, .56, '#ff5a1f'); return k;
+};
+const spkOff = () => { if (SPK) { if (SPK.au) SPK.au.pause(); scn.remove(SPK.m); SPK = null; } };
+const spkPut = i => {
+  const ps = pl.position;
+  if (!SPK) { const m = spkMesh(), a = pl.rotation.y; SPK = { x: ps.x + Math.sin(a) * 2.5, z: ps.z + Math.cos(a) * 2.5, m, i: -1, au: null }; m.position.set(SPK.x, 0, SPK.z); m.rotation.y = a + Math.PI; scn.add(m); }
+  if (SPK.au) SPK.au.pause();
+  SPK.i = i; const au = new Audio(SONGS[i][1]); au.loop = true; au.volume = mute ? 0 : spkVol(SPK.x, SPK.z);
+  au.play().catch(() => toast('No se encontró la canción: ' + SONGS[i][1], 3000)); SPK.au = au;
+};
+const rmSpk = p => { if (p.sk) { p.sk.au.pause(); scn.remove(p.sk.m); p.sk = null; } };
+const remoteSpk = (p, d) => {
+  const i = d[2], x = +d[0], z = +d[1];
+  if (!SONGS[i] || !isFinite(x + z)) return rmSpk(p);
+  if (p.sk && p.sk.i !== i) rmSpk(p);
+  if (!p.sk) { const m = spkMesh(), au = new Audio(SONGS[i][1]); au.loop = true; au.volume = 0; au.play().catch(() => {}); scn.add(m); p.sk = { x, z, i, m, au }; }
+  p.sk.x = x; p.sk.z = z; p.sk.m.position.set(x, 0, z);
+};
+const spkRender = () => {
+  const p = g('tybc');
+  p.innerHTML = '<div class="tytb"><b class="tyst">📻 Bocina · ' + (SPK ? 'sonando' : 'apagada') + '</b><button data-a="x">✕</button></div>' +
+    SONGS.map((s, i) => '<div class="tyw"><span>🎵</span><div><b>' + s[0] + '</b><small>' + (SPK && SPK.i === i ? 'Sonando ahora' : 'Se oye por cercanía') + '</small></div><div class="tyg"><button data-a="' + i + '">' + (SPK && SPK.i === i ? '▶ Sonando' : '▶ Poner') + '</button></div></div>').join('') +
+    (SPK ? '<button class="gb2" data-a="off">⏹ Apagar y recoger la bocina</button>' : '');
+};
+const spkPanel = () => {
+  if (!S.bo) return toast('Compra la 📻 Bocina en la bodega del centro', 2600);
+  let p = g('tybc');
+  if (!p) {
+    p = document.createElement('div'); p.id = 'tybc'; p.className = 'tys'; p.hidden = true; dlg.append(p);
+    p.addEventListener('click', e => {
+      const b = e.target.closest('button'); if (!b) return; snd('click');
+      const a = b.dataset.a;
+      if (a === 'x') { p.hidden = true; return; }
+      if (a === 'off') spkOff(); else spkPut(+a);
+      spkRender();
+    });
+  }
+  p.hidden = !p.hidden;
+  if (!p.hidden) { g('tys').hidden = true; g('tysp').hidden = true; g('tyco').hidden = true; spkRender(); }
+};
+`;
+
+const NEWB = BLOCK.replace('__SONGS__', JSON.stringify(SONGS));
+const ANIM = "if (!slp && !inH) pl.position.y = mv ? Math.abs(Math.sin(t * 11)) * .12 : 0; if (!pl.cat) pl.head.rotation.y = mv ? 0 : Math.sin(t * .7) * .3; L[0].rotation.z = mv ? 0 : .06 + Math.sin(t * 1.8) * .03; L[1].rotation.z = mv ? 0 : -.06 - Math.sin(t * 1.8) * .03; if (SPK && SPK.au) { SPK.au.volume = mute ? 0 : spkVol(SPK.x, SPK.z); SPK.m.scale.y = 1 + Math.sin(t * 9) * .03; }";
+
+const R = [
+  ["/* Bandera de Cuba */", NEWB + "\n/* Bandera de Cuba */"],
+  /* colores de piel */
+  ["pc: DPC, wo: [],", "pc: DPC, sk: ['#ffd23f', '#ffd23f', '#3fa34d'], bo: 0, wo: [],"],
+  ["if (!Array.isArray(s.wo)) s.wo = [];", "if (!Array.isArray(s.wo)) s.wo = []; if (!Array.isArray(s.sk) || s.sk.length !== 3 || !s.sk.every(c => /^#[0-9a-f]{6}$/i.test(c))) s.sk = ['#ffd23f', '#ffd23f', '#3fa34d']; s.bo = s.bo ? 1 : 0;"],
+  ["pcol = S.pc, wo = S.wo, hat = S.hat, gl = S.gl;", "pcol = S.pc, sk = S.sk, wo = S.wo, hat = S.hat, gl = S.gl;"],
+  ["S.pc = pcol; S.wo = wo; S.hat = hat; S.gl = gl;", "S.pc = pcol; S.sk = sk; S.wo = wo; S.hat = hat; S.gl = gl;"],
+  ["'#212121', '#f5f5f5'];", "'#212121', '#f5f5f5', '#f1c27d', '#c68642', '#8d5524', '#5c3a21'];"],
+  ["paint(pl, S.pc); dress(pl, S.hat, S.gl);", "paint(pl, S.pc); skin(pl, S.sk); dress(pl, S.hat, S.gl);"],
+  ["S.pc = c; paint(pl, c); snd('click'); upd(); save();", "if (spPart) { S.sk[spPart - 1] = c; skin(pl, S.sk); } else { S.pc = c; paint(pl, c); } snd('click'); upd(); save();"],
+  ["g('tyco').querySelectorAll('i').forEach(i => i.classList.toggle('on', i.dataset.c === S.pc));", "g('tyco').querySelectorAll('i').forEach(i => i.classList.toggle('on', i.dataset.c === (spPart ? S.sk[spPart - 1] : S.pc))); g('tyco').querySelectorAll('.spb').forEach(b => b.classList.toggle('on', +b.dataset.p === spPart));"],
+  ['<div class="tyd3" style="margin-top:6px">🎨 COLOR DE ROPA</div>', '<div class="tyd3" style="margin-top:6px">🎨 COLOR · elige la parte</div><div class="spr"><button class="spb on" data-p="0">👕 Ropa</button><button class="spb" data-p="1">🙂 Cabeza</button><button class="spb" data-p="2">💪 Brazos</button><button class="spb" data-p="3">🦵 Piernas</button></div>'],
+  ["if (b.id === 'tywx') { g('tyco').hidden = true; return; }", "if (b.id === 'tywx') { g('tyco').hidden = true; return; } if (b.dataset.p) { spPart = +b.dataset.p; upd(); return; }"],
+  ["dress(p.m, Number.isInteger(d.h)", "if (Array.isArray(d.k) && d.k.length === 3 && d.k.every(hexOk)) skin(p.m, d.k); if (Array.isArray(d.sp)) remoteSpk(p, d.sp); else rmSpk(p); dress(p.m, Number.isInteger(d.h)"],
+  ["c: S.pc, h: S.hat, y: S.gl,", "c: S.pc, k: S.sk, sp: SPK ? [+SPK.x.toFixed(1), +SPK.z.toFixed(1), SPK.i] : 0, h: S.hat, y: S.gl,"],
+  /* casa gato, secuaces gato, pozos y Capitolio */
+  ["FARMS.push(fm);", "farmExtras(fm, W, grp, fz, H); FARMS.push(fm);"],
+  ["fm.o = T.map(() => 0); fm.tn = 0; setSign(fm, 'Libre');", "fm.o = T.map(() => 0); fm.tn = 0; setSign(fm, 'Libre'); if (fm.cat) fm.cat.visible = false;"],
+  ["setSign(MF, '@' + (nm || 'Jugador'), isAdm() ? ADC : '#fff');", "setSign(MF, '@' + (nm || 'Jugador'), isAdm() ? ADC : '#fff'); MF.cat.visible = isAdm();"],
+  ["setSign(FARMS[s], '@' + pn, isAdN(pn) ? ADC : '#fff');", "setSign(FARMS[s], '@' + pn, isAdN(pn) ? ADC : '#fff'); FARMS[s].cat.visible = isAdN(pn);"],
+  ["const n = S.p[6], fz = -MF.sz;", "const n = Math.max(S.p[6], isAdm() ? 4 : 0), fz = -MF.sz;"],
+  ["const a = person('#d94f4f'), k = AL.length, w = tool('sword');", "const a = person('#d94f4f'), k = AL.length, w = tool('sword'); if (isAdm()) catSkin(a);"],
+  ["a.L[1].rotation.x = a.sw ? -1.6 + Math.sin((.25 - a.sw) * 25) * 1.2 : 0;", "a.L[1].rotation.x = a.sw ? -1.6 + Math.sin((.25 - a.sw) * 25) * 1.2 : 0; if (a.tail) a.tail.rotation.y = Math.sin(t * 3) * .3;"],
+  ["scn.add(flag(0, 2.35, 0, 6, 1.2)); plazaCuba(); oldTown(); vendors();", "scn.add(flag(0, 2.35, 0, 6, 1.2)); plazaCuba(); oldTown(); vendors(); cubaExtras();"],
+  ["let nd = null, bd = 3.2;", "const wl = WELLS.find(w => Math.hypot(w.x - ps.x, w.z - ps.z) < 4.6); if (wl) { swing = .2; held = ''; th = Math.min(100, th + 22); burst(wl.x, 1.5, wl.z, '#7fbcff', 5); snd('drink'); toast('🪣 Agua fresca del pozo 💧', 900); upd(); return; } let nd = null, bd = 3.2;"],
+  ["const lk = LK.find(l => Math.hypot(l.x - gp.x, l.z - gp.z) < l.r + 1);", "const wl = WELLS.find(w => Math.hypot(w.x - gp.x, w.z - gp.z) < 2.2); if (wl) return { ty: 'well', x: wl.x, z: wl.z, rr: 3.6 }; const lk = LK.find(l => Math.hypot(l.x - gp.x, l.z - gp.z) < l.r + 1);"],
+  /* animaciones */
+  ["if (pl.tail) pl.tail.rotation.y = Math.sin(t * 3) * .3;", "if (pl.tail) pl.tail.rotation.y = Math.sin(t * 3) * .3; " + ANIM],
+  /* bocina */
+  ["['🔫', 'Escopeta', 'Única arma que daña a jugadores', 80000, 'k', 2]];", "['🔫', 'Escopeta', 'Única arma que daña a jugadores', 80000, 'k', 2], ['📻', 'Bocina', 'Pon tu música · se oye por cercanía', " + SPEAKER_PRICE + ", 'o']];"],
+  ["const have = x[4] === 'k' && S.k[x[5]], c = shp(j);", "const have = (x[4] === 'k' && S.k[x[5]]) || (x[4] === 'o' && S.bo), c = shp(j);"],
+  ["if (x[4] === 'k' && S.k[x[5]]) return;", "if ((x[4] === 'k' && S.k[x[5]]) || (x[4] === 'o' && S.bo)) return;"],
+  ["else if (x[4] === 'k') S.k[x[5]] = 1;", "else if (x[4] === 'o') S.bo = 1; else if (x[4] === 'k') S.k[x[5]] = 1;"],
+  ['<button class="tyx" onclick="VKF.ch()" aria-label="Chat">💬</button></div>', '<button class="tyx" onclick="VKF.ch()" aria-label="Chat">💬</button><button class="tyx" onclick="VKF.bo()" aria-label="Bocina">📻</button></div>'],
+  ["co: () => collect(), bw: shoot, gn: blast, at: act,", "co: () => collect(), bw: shoot, gn: blast, at: act, bo: spkPanel,"],
+  ["pm.L[2].rotation.x = mvp ? Math.sin(t * 11) * .8 : 0;", "if (p.sk) p.sk.au.volume = mute ? 0 : spkVol(p.sk.x, p.sk.z); pm.L[2].rotation.x = mvp ? Math.sin(t * 11) * .8 : 0;"],
+  ["if (t - p.t > 6) { scn.remove(pm);", "if (t - p.t > 6) { rmSpk(p); scn.remove(pm);"],
+  ["Object.values(mp.peers).forEach(p => scn && scn.remove(p.m));", "Object.values(mp.peers).forEach(p => { rmSpk(p); scn && scn.remove(p.m); });"],
+  ["ambStop(); scanStop(); busy = false;", "ambStop(); scanStop(); busy = false; spkOff();"]
+];
+
+/* Frena el guardado viejo al cerrar la página; este cargador registra uno solo con la copia nueva */
+const _ae = window.addEventListener;
+window.addEventListener = function (type, fn, opt) { if (type === 'pagehide' && fn && fn.name === 'save') return; return _ae.call(this, type, fn, opt); };
+R.push(["addEventListener('pagehide', save);", "window.__vkSave = save;"]);
+_ae.call(window, 'pagehide', () => { try { if (window.__vkSave) window.__vkSave(); } catch (e) {} });
+_ae.call(window, 'DOMContentLoaded', () => setTimeout(() => {
+  window.addEventListener = _ae;
+  document.querySelectorAll('.fgcard').forEach((c, k) => { if (k) c.remove(); });
+}, 1200));
+
+const me = document.currentScript;
+const old = [...document.scripts].find(x => x !== me && !x.src && x.textContent.includes("KEY = 'vk_farm'"));
+const banner = t => {
+  const b = document.createElement('div');
+  b.style.cssText = 'position:fixed;top:0;left:0;right:0;z-index:99999;background:#c0392b;color:#fff;padding:10px;font:700 12px sans-serif';
+  b.textContent = t; document.body.append(b); setTimeout(() => b.remove(), 12000);
+};
+if (!old) return banner('Mejoras de la granja: no encuentro el script de la granja. Pega este bloque DEBAJO de la granja.');
+let farm = old.textContent, miss = [];
+R.forEach(([a, b]) => { if (farm.includes(a)) farm = farm.replace(a, () => b); else miss.push(a.slice(0, 40)); });
+if (miss.length) { console.warn('Mejoras: parches NO aplicados:', miss); banner('Mejoras de la granja: ' + miss.length + ' parche(s) no se aplicaron (revisa la consola).'); }
+const n = document.createElement('script');
+n.textContent = farm;
+document.body.append(n);
+})();
+</script>
 </body>
 </html>
