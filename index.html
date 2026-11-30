@@ -3023,7 +3023,7 @@ const ordCard = o => {
   const gm = (typeof GAMES !== 'undefined' && (GAMES.find(x => x[0] === o.game_slug) || [])[1]) || o.game_slug;
   const rows = Object.entries(o).filter(([k, v]) => !SKIP.includes(k) && v != null && v !== '')
     .map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><b>${esc(/package/.test(k) && PK[String(v)] ? PK[String(v)] : v)}</b></div>`).join('');
-  const open = OP.includes(o.status);
+  const open = !OD.concat(OX).includes(o.status);
   const btn = open ? `<div class="ab"><button class="ok" data-k="ord" data-id="${o.id}" data-s="completed">✅ Hecho</button><button class="no" data-k="ord" data-id="${o.id}" data-s="refunded">❌ Rechazar</button></div>` : '';
   return `<div class="adr"><div style="display:flex;justify-content:space-between;gap:10px"><b>#${o.id} · ${esc(gm)}</b><b>${fm(o.amount)} USDT</b></div>
 <small>${dt(o.created_at)} · ${OS[o.status] || esc(o.status)}${o.user_id ? ' · cliente ' + esc(String(o.user_id).slice(0, 8)) : ''}</small>
@@ -3044,7 +3044,7 @@ async function load() {
   let q = sb.from(TAB === 'dep' ? 'deposits' : 'orders').select('*').order('id', { ascending: false }).limit(50);
   if (F !== 'all') {
     if (TAB === 'dep') q = q.eq('status', { pending: 'pending', done: 'approved', rejected: 'rejected' }[F]);
-    else q = q.in('status', { pending: OP, done: OD, rejected: OX }[F]);
+    else q = F === 'pending' ? q.not('status', 'in', '(' + OD.concat(OX).join(',') + ')') : q.in('status', { done: OD, rejected: OX }[F]);
   }
   const { data, error } = await q;
   g('adl').innerHTML = error ? `<p class="msg">Error: ${esc(error.message)}</p>`
@@ -3076,7 +3076,7 @@ async function badge() {
   try {
     const [a, b] = await Promise.all([
       sb.from('deposits').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
-      sb.from('orders').select('id', { count: 'exact', head: true }).in('status', OP)
+      sb.from('orders').select('id', { count: 'exact', head: true }).not('status', 'in', '(' + OD.concat(OX).join(',') + ')')
     ]);
     const n = (a.count || 0) + (b.count || 0);
     g('adb').textContent = '🛠️ Admin' + (n ? ' · ' + n : '');
