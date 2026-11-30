@@ -3095,5 +3095,44 @@ if (typeof sb !== 'undefined' && sb) sb.auth.onAuthStateChange(() => setTimeout(
 setInterval(() => { if (!g('adb').hidden) badge(); }, 45000);
 })();
 </script>
+  <script>
+/* VORKASTORE · USDT automático: al pegar el hash, la página verifica el pago en la red
+   y acredita el saldo sola. PEGAR justo antes de </body>, DEBAJO del último <script>.
+   Antes: ejecuta usdt-auto.sql y crea la función verify-deposit en Supabase. */
+(() => {
+const g = id => document.getElementById(id);
+const wait = ms => new Promise(r => setTimeout(r, ms));
+
+VK.s = async () => {
+  const m = g('vmsg'), b = g('vgo'), tx = g('vtx').value.trim().toLowerCase();
+  if (!/^0x[0-9a-f]{64}$/.test(tx)) { m.textContent = 'El hash empieza por 0x y tiene 66 caracteres. Cópialo completo.'; return; }
+  const sp = document.querySelector('.vbig span');
+  const claimed = parseFloat(sp && sp.textContent) || 1;
+  b.disabled = true; m.textContent = 'Registrando…';
+
+  const ins = await sb.from('deposits').insert({ amount: claimed, txhash: tx });
+  if (ins.error && !/duplicate|unique/i.test(ins.error.message)) {
+    b.disabled = false; m.textContent = 'No se pudo enviar: ' + ins.error.message; return;
+  }
+
+  for (let i = 0; i < 18; i++) {
+    m.textContent = i ? m.textContent : 'Verificando en la red…';
+    const { data, error } = await sb.functions.invoke('verify-deposit', { body: { txhash: tx } });
+    if (error) { b.disabled = false; m.textContent = 'No se pudo verificar ahora. Intenta de nuevo en un minuto.'; return; }
+    if (data && data.ok) {
+      await VK.w();
+      const n = document.querySelector('#vi .vmsg');
+      if (n) n.textContent = '✅ Pago confirmado: se acreditaron ' + data.amount + ' USDT a tu saldo.';
+      return;
+    }
+    if (!data || !data.pending) { b.disabled = false; m.textContent = (data && data.msg) || 'No se pudo verificar.'; return; }
+    m.textContent = data.msg;
+    await wait(10000);
+  }
+  b.disabled = false;
+  m.textContent = 'Todavía no se confirma. Toca "Ya pagué" otra vez en un minuto. Tu hash ya quedó guardado.';
+};
+})();
+</script>
 </body>
 </html>
