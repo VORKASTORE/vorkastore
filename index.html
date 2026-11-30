@@ -2957,18 +2957,22 @@ new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => {
 }))).observe(document.body, { childList: true, subtree: true });
 })();
 </script>
- <script>
-/* VORKASTORE · Panel de administrador: ver recibos y aprobar / rechazar depósitos.
-   PEGAR justo antes de </body>, DEBAJO del último <script>.
-   Antes, ejecuta panel-admin.sql en Supabase. Solo se muestra al correo admin. */
+<script>
+/* VORKASTORE · Panel de administrador v2: Depósitos + Pedidos (aprobar / rechazar).
+   REEMPLAZA al panel anterior: borra el <script> del panel admin viejo y pega este
+   justo antes de </body>, DEBAJO del último <script>.
+   Antes, ejecuta panel-admin-v2.sql en Supabase. Solo se muestra al correo admin. */
 (() => {
 const g = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const fm = x => Number(x).toLocaleString('en-US');
 const dt = x => x ? new Date(x).toLocaleString('es', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : '';
-const ST = { pending: '⏳ Pendiente', approved: '✅ Aprobado', rejected: '❌ Rechazado' };
 const MT = { movil: '📲 Saldo móvil', tarjeta: '💳 Tarjeta' };
-let F = 'pending';
+const OP = ['paid', 'pending', 'processing'], OD = ['completed', 'delivered'], OX = ['refunded', 'cancelled'];
+const OS = { paid: '⏳ Por entregar', pending: '⏳ Pendiente', processing: '⏳ Procesando', completed: '✅ Hecho', delivered: '✅ Entregado', refunded: '❌ Rechazado (devuelto)', cancelled: '❌ Cancelado' };
+const DS = { pending: '⏳ Pendiente', approved: '✅ Aprobado', rejected: '❌ Rechazado' };
+const SKIP = ['id', 'user_id', 'created_at', 'updated_at', 'amount', 'status', 'game_slug'];
+let TAB = 'dep', F = 'pending', PK = {};
 
 document.head.insertAdjacentHTML('beforeend', `<style>
 .adb{position:fixed;left:16px;bottom:88px;z-index:20;padding:12px 16px;border-radius:16px;border:1px solid #6b2c20;background:#1a100d;color:#fff;font:800 13px Montserrat,sans-serif;cursor:pointer}
@@ -2977,14 +2981,21 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 dialog.adp{width:min(520px,95vw);max-height:90vh;padding:18px;border-radius:24px;border:1px solid #6b2c20;background:#111113;color:#fff}
 .adh{display:flex;align-items:center;gap:10px}
 .adh h2{flex:1;font-size:22px;margin:0}
-.adf{display:flex;gap:8px;margin:12px 0}
-.adf button{flex:1;padding:10px 4px;border-radius:99px;border:1px solid var(--line);background:#0c0c0e;color:var(--mu);font:800 12px Montserrat,sans-serif;cursor:pointer}
+.adx{display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1px solid #ffffff55;background:#000b;color:#fff;cursor:pointer}
+.adt{display:flex;gap:8px;margin:12px 0 0}
+.adt button{flex:1;padding:12px 4px;border-radius:14px;border:1px solid var(--line);background:#0c0c0e;color:var(--mu);font:800 13px Montserrat,sans-serif;cursor:pointer}
+.adt button.on{border-color:var(--ac);color:#fff;background:#ff5a1f22}
+.adf{display:flex;gap:6px;margin:10px 0}
+.adf button{flex:1;padding:9px 2px;border-radius:99px;border:1px solid var(--line);background:#0c0c0e;color:var(--mu);font:800 11px Montserrat,sans-serif;cursor:pointer}
 .adf button.on{border-color:var(--ac);color:#fff;background:#ff5a1f22}
 .adr{margin-top:12px;padding:14px;border:1px solid var(--line);border-radius:18px;background:#0c0c0e}
 .adr b{font-size:15px}
 .adr small{display:block;color:var(--mu);font-size:12px;margin-top:2px}
 .adr img{display:block;width:100%;max-height:300px;object-fit:contain;margin:10px 0;border-radius:12px;background:#000}
-.adr .ab{display:flex;gap:8px;margin-top:10px}
+.adr .kv{display:flex;justify-content:space-between;gap:10px;padding:7px 0;border-bottom:1px solid var(--line);font-size:13px}
+.adr .kv span{color:var(--mu)}
+.adr .kv b{font-size:13px;text-align:right;word-break:break-all}
+.adr .ab{display:flex;gap:8px;margin-top:12px}
 .adr .ab button{flex:1;padding:12px;border-radius:12px;border:0;font:800 13px Montserrat,sans-serif;cursor:pointer;color:#fff}
 .adr .ab .ok{background:#2f9e5a}.adr .ab .no{background:#b8321f}
 .adr .ab button:disabled{opacity:.5}
@@ -2996,53 +3007,93 @@ dlg.className = 'adp';
 document.body.append(dlg);
 document.body.insertAdjacentHTML('beforeend', '<button class="adb" id="adb" hidden>🛠️ Admin</button>');
 
-const card = d => {
+const depCard = d => {
   const man = d.method === 'movil' || d.method === 'tarjeta';
   const unit = d.method === 'movil' ? 'de saldo' : 'CUP';
+  const sinAcreditar = d.status === 'approved' && d.credited === false;
+  let btn = '';
+  if (d.status === 'pending') btn = `<div class="ab"><button class="ok" data-k="dep" data-id="${d.id}" data-s="approved">✅ Aprobar</button><button class="no" data-k="dep" data-id="${d.id}" data-s="rejected">❌ Rechazar</button></div>`;
+  else if (sinAcreditar) btn = `<div class="ab"><button class="ok" data-k="dep" data-id="${d.id}" data-s="approved">💰 Acreditar saldo</button></div>`;
   return `<div class="adr"><div style="display:flex;justify-content:space-between;gap:10px"><b>#${d.id} · ${MT[d.method] || '₮ USDT BEP20'}</b><b>${fm(d.amount)} USDT</b></div>
-<small>${dt(d.created_at)} · ${ST[d.status] || esc(d.status)}${man && d.local_amount ? ' · Debe haber enviado ' + fm(d.local_amount) + ' ' + unit : ''}</small>
-${d.receipt_url ? `<a href="${esc(d.receipt_url)}" target="_blank" rel="noopener"><img src="${esc(d.receipt_url)}" alt="Recibo" loading="lazy"></a>` : (!man && d.txhash ? `<p style="margin:10px 0"><a href="https://bscscan.com/tx/${esc(d.txhash)}" target="_blank" rel="noopener">Ver transacción en BscScan →</a></p>` : '')}
-${d.status === 'pending' ? `<div class="ab"><button class="ok" data-id="${d.id}" data-s="approved">✅ Aprobar</button><button class="no" data-id="${d.id}" data-s="rejected">❌ Rechazar</button></div>` : ''}</div>`;
+<small>${dt(d.created_at)} · ${sinAcreditar ? '⚠️ Aprobado sin acreditar' : DS[d.status] || esc(d.status)}${man && d.local_amount ? ' · Debe haber enviado ' + fm(d.local_amount) + ' ' + unit : ''}</small>
+${d.receipt_url ? `<a href="${esc(d.receipt_url)}" target="_blank" rel="noopener"><img src="${esc(d.receipt_url)}" alt="Recibo" loading="lazy"></a>` : (!man && d.txhash ? `<p style="margin:10px 0"><a href="https://bscscan.com/tx/${esc(d.txhash)}" target="_blank" rel="noopener">Ver transacción en BscScan →</a></p>` : '')}${btn}</div>`;
+};
+
+const ordCard = o => {
+  const gm = (typeof GAMES !== 'undefined' && (GAMES.find(x => x[0] === o.game_slug) || [])[1]) || o.game_slug;
+  const rows = Object.entries(o).filter(([k, v]) => !SKIP.includes(k) && v != null && v !== '')
+    .map(([k, v]) => `<div class="kv"><span>${esc(k)}</span><b>${esc(/package/.test(k) && PK[String(v)] ? PK[String(v)] : v)}</b></div>`).join('');
+  const open = OP.includes(o.status);
+  const btn = open ? `<div class="ab"><button class="ok" data-k="ord" data-id="${o.id}" data-s="completed">✅ Hecho</button><button class="no" data-k="ord" data-id="${o.id}" data-s="refunded">❌ Rechazar</button></div>` : '';
+  return `<div class="adr"><div style="display:flex;justify-content:space-between;gap:10px"><b>#${o.id} · ${esc(gm)}</b><b>${fm(o.amount)} USDT</b></div>
+<small>${dt(o.created_at)} · ${OS[o.status] || esc(o.status)}${o.user_id ? ' · cliente ' + esc(String(o.user_id).slice(0, 8)) : ''}</small>
+<div style="margin-top:8px">${rows}</div>${btn}</div>`;
 };
 
 async function load() {
-  dlg.innerHTML = `<div class="adh"><h2>🛠️ Depósitos</h2><button class="tyx" style="display:grid;place-items:center;width:40px;height:40px;border-radius:50%;border:1px solid #ffffff55;background:#000b;color:#fff;cursor:pointer" data-x="1" aria-label="Cerrar">✕</button></div>
-<div class="adf">${[['pending', 'Pendientes'], ['approved', 'Aprobados'], ['rejected', 'Rechazados'], ['all', 'Todos']].map(f => `<button data-f="${f[0]}" class="${F === f[0] ? 'on' : ''}">${f[1]}</button>`).join('')}</div>
+  const tb = [['pending', 'Pendientes'], ['done', 'Hechos'], ['rejected', 'Rechazados'], ['all', 'Todos']];
+  dlg.innerHTML = `<div class="adh"><h2>🛠️ Administrador</h2><button class="adx" data-x="1" aria-label="Cerrar">✕</button></div>
+<div class="adt"><button data-t="dep" class="${TAB === 'dep' ? 'on' : ''}">💰 Depósitos</button><button data-t="ord" class="${TAB === 'ord' ? 'on' : ''}">🎮 Pedidos</button></div>
+<div class="adf">${tb.map(f => `<button data-f="${f[0]}" class="${F === f[0] ? 'on' : ''}">${f[1]}</button>`).join('')}</div>
 <div id="adl"><p class="msg">Cargando…</p></div>`;
   if (!dlg.open) dlg.showModal();
-  let q = sb.from('deposits').select('*').order('id', { ascending: false }).limit(50);
-  if (F !== 'all') q = q.eq('status', F);
+  if (TAB === 'ord' && !Object.keys(PK).length) {
+    const { data } = await sb.from('packages').select('id,name');
+    (data || []).forEach(p => { PK[String(p.id)] = p.name; });
+  }
+  let q = sb.from(TAB === 'dep' ? 'deposits' : 'orders').select('*').order('id', { ascending: false }).limit(50);
+  if (F !== 'all') {
+    if (TAB === 'dep') q = q.eq('status', { pending: 'pending', done: 'approved', rejected: 'rejected' }[F]);
+    else q = q.in('status', { pending: OP, done: OD, rejected: OX }[F]);
+  }
   const { data, error } = await q;
   g('adl').innerHTML = error ? `<p class="msg">Error: ${esc(error.message)}</p>`
-    : (data || []).map(card).join('') || '<p class="msg">No hay depósitos aquí.</p>';
+    : (data || []).map(TAB === 'dep' ? depCard : ordCard).join('') || '<p class="msg">No hay nada aquí.</p>';
+  badge();
 }
 
 dlg.addEventListener('click', async e => {
   const b = e.target.closest('button');
   if (!b) return;
   if (b.dataset.x) return dlg.close();
+  if (b.dataset.t) { TAB = b.dataset.t; F = 'pending'; return load(); }
   if (b.dataset.f) { F = b.dataset.f; return load(); }
   if (!b.dataset.id) return;
-  const ok = b.dataset.s === 'approved';
-  if (!confirm((ok ? 'APROBAR' : 'RECHAZAR') + ' el depósito #' + b.dataset.id + '?')) return;
+  const s = b.dataset.s, dep = b.dataset.k === 'dep';
+  const txt = dep
+    ? (s === 'approved' ? 'APROBAR y acreditar el saldo del depósito #' : 'RECHAZAR el depósito #')
+    : (s === 'completed' ? 'Marcar como HECHO el pedido #' : 'RECHAZAR el pedido #');
+  if (!confirm(txt + b.dataset.id + (s === 'refunded' ? ' y devolver el saldo al cliente' : '') + '?')) return;
   b.parentNode.querySelectorAll('button').forEach(x => { x.disabled = true; });
-  const { error } = await sb.rpc('admin_set_deposit', { p_id: +b.dataset.id, p_status: b.dataset.s });
+  const { error } = await sb.rpc(dep ? 'admin_set_deposit' : 'admin_set_order', { p_id: +b.dataset.id, p_status: s });
   if (error) alert(error.message);
   load();
 });
 
 g('adb').addEventListener('click', load);
 
+async function badge() {
+  try {
+    const [a, b] = await Promise.all([
+      sb.from('deposits').select('id', { count: 'exact', head: true }).eq('status', 'pending'),
+      sb.from('orders').select('id', { count: 'exact', head: true }).in('status', OP)
+    ]);
+    const n = (a.count || 0) + (b.count || 0);
+    g('adb').textContent = '🛠️ Admin' + (n ? ' · ' + n : '');
+  } catch {}
+}
 async function check() {
   if (typeof sb === 'undefined' || !sb) return;
   const { data: { session } } = await sb.auth.getSession();
   if (!session) { g('adb').hidden = true; return; }
   const { data } = await sb.rpc('is_admin');
   g('adb').hidden = data !== true;
+  if (data === true) badge();
 }
 check();
 if (typeof sb !== 'undefined' && sb) sb.auth.onAuthStateChange(() => setTimeout(check, 0));
+setInterval(() => { if (!g('adb').hidden) badge(); }, 45000);
 })();
-</script> 
+</script>
 </body>
 </html>
