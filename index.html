@@ -3407,69 +3407,68 @@ n.textContent = farm;
 document.body.append(n);
 })();
 </script>
-  <script>
-/* VORKASTORE · Mesas Paso 1 (solo dentro de la Granja) */
+<script>
+/* VORKASTORE · Mesas - Solo dentro de la Granja 3D */
 (() => {
-  console.log('[VORKA Mesas] Script cargado - esperando entrar a la Granja...');
-
-  const TABLE = { name: 'Dominó', x: -4, z: -10.5 };
   let seated = false;
   let camBackup = null;
+  let btn = null;
   let hud = null;
-  let testBtn = null;
-  let active = false;
 
-  function isInsideFarm() {
-    // Detectar si estamos dentro de la Granja 3D
-    // Buscamos elementos o variables que solo existen en el juego
-    if (window.SC || window.scn) return true;
-    if (document.querySelector('canvas') && document.querySelector('.fgcard, [class*="farm"], #farm')) return true;
-    // Si hay un canvas grande y estamos en modo juego
-    const canvas = document.querySelector('canvas');
-    if (canvas && canvas.width > 400 && !document.querySelector('.hero, .wlc')) return true;
-    return false;
-  }
+  const TABLE = { x: -4, z: -10.5 };
 
   function getCam() {
-    const list = [window.TC, window.cam, window.camera, window.Camera, window.playerCam];
-    for (const c of list) {
-      if (c && c.position && typeof c.lookAt === 'function') return c;
-    }
-    // Buscar en objetos anidados
-    if (window.VKF && window.VKF.cam) return window.VKF.cam;
-    if (window.game && window.game.camera) return window.game.camera;
-    return null;
+    return window.TC || window.cam || window.camera || null;
   }
 
-  function createHUD() {
-    if (hud) return;
-    hud = document.createElement('div');
-    hud.id = 'vk-mesa-hud';
-    hud.style.cssText = `
-      position:fixed; left:50%; bottom:120px; transform:translateX(-50%);
-      background:rgba(0,0,0,.9); color:#fff; padding:16px 24px;
-      border-radius:18px; font:700 15px Montserrat,sans-serif;
-      z-index:999999; text-align:center; display:none;
-      border:2px solid #ff5a1f; max-width:90vw;
+  function createButton() {
+    if (btn) return;
+    btn = document.createElement('button');
+    btn.id = 'vk-sit-btn';
+    btn.textContent = 'Sentarse en Dominó';
+    btn.style.cssText = `
+      position: fixed;
+      bottom: 140px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 999999;
+      padding: 14px 28px;
+      border-radius: 16px;
+      border: none;
+      background: #ff5a1f;
+      color: white;
+      font: 700 16px Montserrat, sans-serif;
+      cursor: pointer;
+      box-shadow: 0 6px 24px rgba(0,0,0,0.45);
     `;
-    document.body.appendChild(hud);
+    btn.onclick = toggleSit;
+    document.body.appendChild(btn);
   }
 
-  function show(html) {
-    createHUD();
-    hud.innerHTML = html;
-    hud.style.display = 'block';
+  function removeButton() {
+    if (btn) {
+      btn.remove();
+      btn = null;
+    }
+    if (hud) {
+      hud.remove();
+      hud = null;
+    }
   }
 
-  function hide() {
-    if (hud) hud.style.display = 'none';
+  function toggleSit() {
+    if (seated) {
+      standUp();
+    } else {
+      sit();
+    }
   }
 
   function sit() {
     const cam = getCam();
     if (!cam) {
-      show('No encontré la cámara dentro de la Granja.<br>Dime qué sale en la consola (F12)');
-      console.warn('[VORKA] Cámara no encontrada. Variables disponibles:', Object.keys(window).filter(k => k.toLowerCase().includes('cam') || k === 'TC' || k === 'SC' || k === 'scn').join(', '));
+      alert('No se encontró la cámara 3D.\nAbre la consola (F12) y busca errores.');
+      console.warn('[VORKA] Cámara no encontrada');
       return;
     }
 
@@ -3478,19 +3477,15 @@ document.body.append(n);
       quat: cam.quaternion.clone()
     };
 
-    cam.position.set(TABLE.x, 2.9, TABLE.z + 2.5);
+    cam.position.set(TABLE.x, 2.9, TABLE.z + 2.4);
     cam.lookAt(TABLE.x, 1.6, TABLE.z);
 
     seated = true;
-    show(`
-      <div style="font-size:17px;margin-bottom:8px">🪑 Sentado en Dominó</div>
-      <button onclick="window.__vkStand()" style="padding:11px 22px;border:0;border-radius:12px;background:#ff5a1f;color:#fff;font-weight:700;cursor:pointer">
-        Levantarse
-      </button>
-    `);
+    if (btn) btn.textContent = 'Levantarse';
+    console.log('[VORKA] Sentado en Dominó');
   }
 
-  window.__vkStand = function () {
+  function standUp() {
     const cam = getCam();
     if (cam && camBackup) {
       cam.position.copy(camBackup.pos);
@@ -3498,50 +3493,30 @@ document.body.append(n);
     }
     seated = false;
     camBackup = null;
-    hide();
-  };
-
-  function createTestButton() {
-    if (testBtn) return;
-    testBtn = document.createElement('button');
-    testBtn.textContent = 'PROBAR SENTARSE';
-    testBtn.style.cssText = `
-      position:fixed; top:90px; right:12px; z-index:999999;
-      padding:10px 14px; border-radius:12px; border:0;
-      background:#ff5a1f; color:#fff; font-weight:700;
-      font-size:13px; cursor:pointer;
-    `;
-    testBtn.onclick = () => seated ? window.__vkStand() : sit();
-    document.body.appendChild(testBtn);
+    if (btn) btn.textContent = 'Sentarse en Dominó';
+    console.log('[VORKA] Levantado');
   }
 
-  function removeTestButton() {
-    if (testBtn) {
-      testBtn.remove();
-      testBtn = null;
+  // Solo activar cuando exista la escena 3D de la Granja
+  function checkFarm() {
+    const hasScene = !!(window.SC || window.scn);
+    const hasCanvas = !!document.querySelector('canvas');
+    const storeVisible = !!document.querySelector('.hero, .wlc, #wl, .ax');
+
+    if (hasScene && hasCanvas && !storeVisible) {
+      // Estamos dentro de la Granja
+      createButton();
+    } else {
+      // Estamos en la tienda o fuera
+      removeButton();
+      if (seated) standUp();
     }
   }
 
-  // Revisar cada segundo si estamos dentro de la Granja
-  setInterval(() => {
-    const inside = isInsideFarm();
+  // Revisar cada segundo
+  setInterval(checkFarm, 1000);
 
-    if (inside && !active) {
-      active = true;
-      createHUD();
-      createTestButton();
-      console.log('%c[VORKA Mesas] Estás dentro de la Granja - botón activado', 'color:#4caf50;font-weight:bold');
-    }
-
-    if (!inside && active) {
-      active = false;
-      removeTestButton();
-      hide();
-      if (seated) window.__vkStand();
-      console.log('[VORKA Mesas] Saliste de la Granja');
-    }
-  }, 800);
-
+  console.log('[VORKA Mesas] Esperando a que entres a la Granja 3D...');
 })();
 </script>
 </body>
