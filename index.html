@@ -3408,27 +3408,34 @@ document.body.append(n);
 })();
 </script>
 <script>
+/* Diagnóstico que se activa al entrar a la Granja */
 (() => {
-  const box = document.createElement('div');
-  box.style.cssText = `
-    position: fixed;
-    top: 60px;
-    left: 10px;
-    right: 10px;
-    background: rgba(0,0,0,0.92);
-    color: #0f0;
-    font: 13px monospace;
-    padding: 12px;
-    border-radius: 12px;
-    z-index: 999999;
-    max-height: 40vh;
-    overflow: auto;
-    border: 1px solid #0f0;
-  `;
-  document.body.appendChild(box);
+  function showInfo() {
+    // Crear el cuadro de información
+    let box = document.getElementById('vk-debug');
+    if (!box) {
+      box = document.createElement('div');
+      box.id = 'vk-debug';
+      box.style.cssText = `
+        position: fixed;
+        top: 50px;
+        left: 8px;
+        right: 8px;
+        background: rgba(0,0,0,0.93);
+        color: #0f0;
+        font: 13px monospace;
+        padding: 12px;
+        border-radius: 12px;
+        z-index: 9999999;
+        border: 2px solid #0f0;
+        max-height: 45vh;
+        overflow: auto;
+      `;
+      document.body.appendChild(box);
+    }
 
-  function update() {
     const info = [
+      '--- DENTRO DE LA GRANJA ---',
       'SC: ' + !!window.SC,
       'scn: ' + !!window.scn,
       'TC: ' + !!window.TC,
@@ -3436,15 +3443,36 @@ document.body.append(n);
       'camera: ' + !!window.camera,
       'PL: ' + !!window.PL,
       'player: ' + !!window.player,
-      'VKF: ' + !!window.VKF,
       'Canvas: ' + !!document.querySelector('canvas'),
-      'Store visible: ' + !!document.querySelector('.hero, .wlc, #wl')
+      'VKF: ' + !!window.VKF
     ];
     box.innerHTML = info.join('<br>');
   }
 
-  setInterval(update, 800);
-  update();
+  // Esperar a que exista VKF y engancharse a open()
+  function hook() {
+    if (!window.VKF || !window.VKF.open) {
+      setTimeout(hook, 500);
+      return;
+    }
+
+    const originalOpen = window.VKF.open;
+    window.VKF.open = function() {
+      // Llamar a la función original
+      const result = originalOpen.apply(this, arguments);
+
+      // Esperar un poco a que cargue el 3D y mostrar info
+      setTimeout(showInfo, 1500);
+      setTimeout(showInfo, 3000);
+      setTimeout(showInfo, 5000);
+
+      return result;
+    };
+
+    console.log('[VORKA] Enganchado a VKF.open');
+  }
+
+  hook();
 })();
 </script>
 </body>
