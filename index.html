@@ -3407,184 +3407,165 @@ n.textContent = farm;
 document.body.append(n);
 })();
 </script>
-<script>
-/* =====================================================
-   VORKASTORE · Sistema de Mesas - Paso 1
-   Sentarse + Primera Persona (Dominó)
-   PEGAR justo antes de </body>
-===================================================== */
+  <script>
+/* VORKASTORE · Mesas Paso 1 (versión fuerte) */
 (() => {
-  const TABLE = { id: 'domino', name: 'Dominó', x: -4, z: -10.5, seats: 4 };
+  console.log('%c[VORKA Mesas] Script cargado', 'color:#ff5a1f;font-weight:bold;font-size:14px');
+
+  const TABLE = { name: 'Dominó', x: -4, z: -10.5 };
 
   let seated = false;
   let camBackup = null;
   let hud = null;
-  let lastCheck = 0;
-
-  function getCamera() {
-    return window.TC || window.cam || window.camera || null;
-  }
-
-  function getPlayerPos() {
-    if (window.PL && window.PL.position) return window.PL.position;
-    if (window.player && window.player.position) return window.player.position;
-    if (window.me && window.me.position) return window.me.position;
-    if (window.pos) return window.pos;
-    return null;
-  }
 
   function createHUD() {
     if (hud) return;
     hud = document.createElement('div');
     hud.id = 'vk-mesa-hud';
     hud.style.cssText = `
-      position: fixed;
-      left: 50%;
-      bottom: 100px;
-      transform: translateX(-50%);
-      background: rgba(0,0,0,0.82);
-      color: white;
-      padding: 14px 22px;
-      border-radius: 18px;
-      font: 700 15px Montserrat, system-ui, sans-serif;
-      z-index: 99999;
-      text-align: center;
-      display: none;
-      border: 1px solid rgba(255,255,255,0.2);
-      max-width: 90vw;
-      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+      position:fixed; left:50%; bottom:110px; transform:translateX(-50%);
+      background:rgba(0,0,0,.88); color:#fff; padding:16px 24px;
+      border-radius:18px; font:700 15px Montserrat,sans-serif;
+      z-index:999999; text-align:center; display:none;
+      border:2px solid #ff5a1f; max-width:90vw;
     `;
     document.body.appendChild(hud);
   }
 
-  function showHUD(html) {
+  function show(html) {
     createHUD();
     hud.innerHTML = html;
     hud.style.display = 'block';
   }
 
-  function hideHUD() {
+  function hide() {
     if (hud) hud.style.display = 'none';
   }
 
+  // Buscar cámara de muchas formas
+  function getCam() {
+    const candidates = [
+      window.TC, window.cam, window.camera, window.Camera,
+      window.playerCam, window.mainCamera
+    ];
+    for (const c of candidates) {
+      if (c && c.position && c.lookAt) return c;
+    }
+    // Buscar dentro de objetos comunes
+    if (window.game && window.game.camera) return window.game.camera;
+    if (window.VKF && window.VKF.cam) return window.VKF.cam;
+    return null;
+  }
+
+  // Buscar posición del jugador de muchas formas
+  function getPos() {
+    const tries = [
+      () => window.PL && window.PL.position,
+      () => window.player && window.player.position,
+      () => window.me && window.me.position,
+      () => window.pos,
+      () => window.playerPos,
+      () => window.GP && window.GP.position,
+      () => window.hero && window.hero.position,
+      () => window.localPlayer && window.localPlayer.position
+    ];
+    for (const t of tries) {
+      try {
+        const p = t();
+        if (p && typeof p.x === 'number') return p;
+      } catch(e) {}
+    }
+    return null;
+  }
+
   function sit() {
-    const cam = getCamera();
+    const cam = getCam();
     if (!cam) {
-      showHUD('No se encontró la cámara.<br>Revisa la consola (F12)');
-      console.warn('[VORKA Mesas] No se encontró la cámara (TC / cam / camera)');
+      show('No encontré la cámara.<br>Abre la consola (F12) y dime qué sale');
+      console.warn('[VORKA] No se encontró cámara');
       return;
     }
 
-    // Guardar estado actual de la cámara
     camBackup = {
-      position: cam.position.clone(),
-      quaternion: cam.quaternion.clone()
+      pos: cam.position.clone(),
+      quat: cam.quaternion.clone()
     };
 
-    // Posición de primera persona frente a la mesa
-    const angle = 0; // asiento 0 por ahora
-    const radius = 2.4;
-    const sx = TABLE.x + Math.sin(angle) * radius;
-    const sz = TABLE.z + Math.cos(angle) * radius;
-
-    cam.position.set(sx, 2.85, sz);
-    cam.lookAt(TABLE.x, 1.7, TABLE.z);
+    // Colocar cámara delante de la mesa
+    cam.position.set(TABLE.x, 2.9, TABLE.z + 2.6);
+    cam.lookAt(TABLE.x, 1.6, TABLE.z);
 
     seated = true;
-
-    showHUD(`
-      <div style="margin-bottom:6px">🪑 Sentado en <b>${TABLE.name}</b></div>
-      <div style="font-size:13px;opacity:0.8;margin-bottom:12px">Primera persona activa</div>
-      <button id="vk-levantarse" style="
-        padding: 10px 20px;
-        border-radius: 12px;
-        border: none;
-        background: #ff5a1f;
-        color: white;
-        font-weight: 700;
-        font-size: 14px;
-        cursor: pointer;
-      ">Levantarse</button>
+    show(`
+      <div style="font-size:17px;margin-bottom:6px">🪑 Sentado en Dominó</div>
+      <div style="opacity:.8;font-size:13px;margin-bottom:14px">Primera persona</div>
+      <button onclick="window.__vkStandUp()" style="padding:11px 22px;border:0;border-radius:12px;background:#ff5a1f;color:#fff;font-weight:700;font-size:15px;cursor:pointer">
+        Levantarse
+      </button>
     `);
-
-    const btn = document.getElementById('vk-levantarse');
-    if (btn) btn.onclick = standUp;
-
-    console.log('[VORKA Mesas] Sentado en Dominó');
+    console.log('[VORKA] Sentado');
   }
 
-  function standUp() {
-    const cam = getCamera();
+  window.__vkStandUp = function() {
+    const cam = getCam();
     if (cam && camBackup) {
-      cam.position.copy(camBackup.position);
-      cam.quaternion.copy(camBackup.quaternion);
+      cam.position.copy(camBackup.pos);
+      cam.quaternion.copy(camBackup.quat);
     }
     seated = false;
     camBackup = null;
-    hideHUD();
-    console.log('[VORKA Mesas] Te levantaste');
+    hide();
+    console.log('[VORKA] Levantado');
+  };
+
+  // Botón de prueba fijo (siempre visible para probar)
+  function createTestButton() {
+    const btn = document.createElement('button');
+    btn.textContent = 'PROBAR SENTARSE';
+    btn.style.cssText = `
+      position:fixed; top:80px; right:12px; z-index:999999;
+      padding:10px 14px; border-radius:12px; border:0;
+      background:#ff5a1f; color:#fff; font-weight:700;
+      font-size:13px; cursor:pointer; box-shadow:0 4px 20px rgba(0,0,0,.4);
+    `;
+    btn.onclick = () => {
+      if (seated) window.__vkStandUp();
+      else sit();
+    };
+    document.body.appendChild(btn);
   }
 
-  function check() {
+  // Loop de detección automática
+  function loop() {
+    requestAnimationFrame(loop);
     if (seated) return;
 
-    const pos = getPlayerPos();
+    const pos = getPos();
     if (!pos) return;
 
     const dist = Math.hypot(pos.x - TABLE.x, pos.z - TABLE.z);
-
-    if (dist < 4.5) {
-      showHUD(`
-        <div style="margin-bottom:8px"><b>${TABLE.name}</b></div>
-        <div style="font-size:13px;opacity:0.85;margin-bottom:12px">Estás cerca de la mesa</div>
-        <button id="vk-sentarse" style="
-          padding: 10px 20px;
-          border-radius: 12px;
-          border: none;
-          background: #ff5a1f;
-          color: white;
-          font-weight: 700;
-          font-size: 14px;
-          cursor: pointer;
-        ">Sentarse</button>
+    if (dist < 5) {
+      show(`
+        <div style="margin-bottom:8px"><b>Dominó</b></div>
+        <div style="font-size:13px;opacity:.85;margin-bottom:12px">Estás cerca</div>
+        <button onclick="window.__vkSit()" style="padding:10px 20px;border:0;border-radius:12px;background:#ff5a1f;color:#fff;font-weight:700;cursor:pointer">
+          Sentarse
+        </button>
       `);
-      const btn = document.getElementById('vk-sentarse');
-      if (btn) btn.onclick = sit;
     } else {
-      hideHUD();
+      hide();
     }
   }
 
-  function loop() {
-    requestAnimationFrame(loop);
-    const now = performance.now();
-    if (now - lastCheck > 350) {
-      lastCheck = now;
-      check();
-    }
-  }
+  window.__vkSit = sit;
 
-  // Teclas para levantarse
-  window.addEventListener('keydown', (e) => {
-    if (!seated) return;
-    if (e.key === 'Escape' || e.key.toLowerCase() === 'e') {
-      standUp();
-    }
-  });
-
-  // Esperar a que cargue la Granja
-  function start() {
+  // Iniciar
+  setTimeout(() => {
     createHUD();
+    createTestButton();
     loop();
-    console.log('%c[VORKA Mesas] Paso 1 activo', 'color:#ff5a1f;font-weight:bold');
-    console.log('Acércate a la mesa de Dominó (cerca del centro de la plaza)');
-  }
-
-  if (document.readyState === 'complete') {
-    setTimeout(start, 2000);
-  } else {
-    window.addEventListener('load', () => setTimeout(start, 2000));
-  }
+    console.log('%c[VORKA Mesas] Listo. Usa el botón naranja "PROBAR SENTARSE" o acércate a la mesa', 'color:#4caf50;font-weight:bold');
+  }, 2500);
 })();
 </script>
 </body>
