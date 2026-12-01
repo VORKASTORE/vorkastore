@@ -3408,857 +3408,609 @@ document.body.append(n);
 })();
 </script>
 <script>
-/* GRANJA VORKA · SALA DE JUEGOS: Dominó cubano (4), Ajedrez (2) y Monopolio cubano (4).
-   Los asientos vacíos los juegan bots (para entrenar solo). Mientras juegas no se gasta hambre, sed ni energía.
-   PEGAR justo antes de </body>, ENCIMA del bloque "MEJORAS" (2-mejoras-granja.txt). */
+/* VORKASTORE · Granja Vorka 3D: 😀 emotes + 🎲 mesas de juego (dominó, ajedrez y monopolio).
+   PEGAR justo antes de </body>, DEBAJO del último <script> (el de la granja debe quedar arriba).
+   No hay que tocar el script de la granja. */
 (() => {
 /* ===== EDITA AQUÍ ===== */
-const DOM_META = 50;      // puntos para ganar al dominó
-const MON_RONDAS = 30;    // rondas del Monopolio (al terminar gana el más rico)
-const MON_DINERO = 1500;  // dinero inicial del Monopolio
-const BOTN = ['Yoel', 'Dayana', 'Lázaro', 'Mayra'];  // nombres de los bots
+const BOT_MS = 900;   // pausa de los bots entre jugadas (milisegundos)
+const EMOTES = [['😂', 'Reír'], ['😢', 'Llorar'], ['💃', 'Bailar'], ['👋', 'Saludar'], ['👏', 'Aplaudir'], ['😎', 'Cool'], ['😡', 'Enojo'], ['❤️', 'Amor'], ['🤔', 'Pensar'], ['🎉', 'Celebrar'], ['😴', 'Sueño'], ['🙏', 'Gracias']];
 /* ======================= */
-
+const BOTN = ['Tito', 'Yusi', 'Pepe', 'Rosa'], TK = ['🔴', '🔵', '🟢', '🟡'];
 const g = id => document.getElementById(id);
-const esc = s => String(s == null ? '' : s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
-const me = Math.random().toString(36).slice(2, 8);
-const mul = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const rnd = n => Math.random() * n | 0, J = JSON.stringify;
 
-/* =====================================================================
-   DOMINÓ CUBANO (28 fichas, 4 jugadores, parejas enfrentadas)
-   ===================================================================== */
-const DOM = (() => {
-  const TILES = [];
-  for (let a = 0; a <= 6; a++) for (let b = a; b <= 6; b++) TILES.push([a, b]);
-  const T66 = TILES.length - 1;
-  const pips = t => TILES[t][0] + TILES[t][1];
-  const sum = h => h.reduce((a, t) => a + pips(t), 0);
-  const ends = st => st.chain.length ? [st.chain[0].a, st.chain[st.chain.length - 1].b] : null;
-  const deal = (st, leader) => {
-    const r = mul(st.cfg.seed + st.round * 7919), a = TILES.map((_, i) => i);
-    for (let i = a.length - 1; i > 0; i--) { const j = Math.floor(r() * (i + 1)); const x = a[i]; a[i] = a[j]; a[j] = x; }
-    st.hands = [0, 1, 2, 3].map(s => a.slice(s * 7, s * 7 + 7).sort((x, y) => x - y));
-    st.chain = []; st.lc = 0; st.passes = 0; st.last = null; st.first = leader == null;
-    st.turn = leader == null ? st.hands.findIndex(h => h.includes(T66)) : leader;
-  };
-  const newGame = cfg => {
-    const st = { cfg, score: [0, 0], round: 0, hist: [], log: [], bots: cfg.seats.map(s => !!s.bot), over: false, winTeam: -1, uiUntil: 0, anim: true, lp: 0 };
-    deal(st, null); return st;
-  };
-  const moves = (st, s) => {
-    const e = ends(st), out = [];
-    st.hands[s].forEach(t => {
-      if (!e) { if (!st.first || t === T66) out.push({ t, side: 'R' }); return; }
-      const x = TILES[t][0], y = TILES[t][1];
-      if (x === e[0] || y === e[0]) out.push({ t, side: 'L' });
-      if (x === e[1] || y === e[1]) out.push({ t, side: 'R' });
+/*ENG-START*/
+/* ---------- Dominó (doble 6, parejas) ---------- */
+const PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
+const DOM = {
+  max: 4, name: 'Dominó', ico: '🎲', info: 'Doble 6 · parejas (1 y 3 contra 2 y 4) · si no tienes ficha, pasas.',
+  init() {
+    const all = [];
+    for (let a = 0; a <= 6; a++) for (let b = a; b <= 6; b++) all.push([a, b]);
+    for (let i = all.length - 1; i > 0; i--) { const j = rnd(i + 1); [all[i], all[j]] = [all[j], all[i]]; }
+    const hands = [0, 1, 2, 3].map(i => all.slice(i * 7, i * 7 + 7));
+    const turn = hands.findIndex(h => h.some(t => t[0] === 6 && t[1] === 6));
+    return { hands, board: [], turn, pass: 0, over: null, log: ['{' + turn + '} sale con el 6-6'] };
+  },
+  moves(st, s) {
+    if (st.over || s !== st.turn) return [];
+    const h = st.hands[s], out = [];
+    if (!st.board.length) { h.forEach((t, i) => { if (t[0] === 6 && t[1] === 6) out.push({ k: 'p', i, s: 1 }); }); return out; }
+    const L = st.board[0][0], R = st.board[st.board.length - 1][1];
+    h.forEach((t, i) => {
+      if (t[0] === L || t[1] === L) out.push({ k: 'p', i, s: 0 });
+      if (t[0] === R || t[1] === R) out.push({ k: 'p', i, s: 1 });
     });
-    return out;
-  };
-  const endRound = (st, w, how) => {
-    const tot = st.hands.reduce((a, h) => a + sum(h), 0), t0 = sum(st.hands[0]) + sum(st.hands[2]), t1 = sum(st.hands[1]) + sum(st.hands[3]);
-    let team = -1, leader;
-    if (how === 'domino') { team = w % 2; leader = w; }
-    else { team = t0 < t1 ? 0 : t1 < t0 ? 1 : -1; leader = (st.lp + 1) % 4; }
-    const pts = team < 0 ? 0 : tot;
-    if (team >= 0) st.score[team] += pts;
-    st.hist.push({ round: st.round, how, w, team, pts, hands: st.hands.map(h => h.slice()) });
-    if (st.anim) st.uiUntil = Date.now() + 6000;
-    if (team >= 0 && st.score[team] >= st.cfg.target) { st.over = true; st.winTeam = team; return; }
-    st.round++; deal(st, leader);
-  };
-  const doPlay = (st, s, t, side) => {
-    if (st.over || s !== st.turn) return false;
-    if (!moves(st, s).some(m => m.t === t && m.side === side)) return false;
-    const e = ends(st), x = TILES[t][0], y = TILES[t][1];
-    let p;
-    if (!e) p = { a: x, b: y, t };
-    else if (side === 'R') p = x === e[1] ? { a: x, b: y, t } : { a: y, b: x, t };
-    else p = y === e[0] ? { a: x, b: y, t } : { a: y, b: x, t };
-    if (side === 'L' && e) { st.chain.unshift(p); st.lc++; } else st.chain.push(p);
-    st.hands[s] = st.hands[s].filter(q => q !== t);
-    st.passes = 0; st.last = { s, t, side }; st.lp = s;
-    if (!st.hands[s].length) endRound(st, s, 'domino'); else st.turn = (s + 1) % 4;
-    return true;
-  };
-  const doPass = st => {
-    st.passes++; st.last = { s: st.turn, pass: 1 };
-    if (st.passes >= 4) endRound(st, -1, 'tranque'); else st.turn = (st.turn + 1) % 4;
-  };
-  const pick = (st, s) => {
-    const ms = moves(st, s); if (!ms.length) return null;
-    const e = ends(st), h = st.hands[s];
-    let best = null, bs = -1e9;
-    ms.forEach(m => {
-      const x = TILES[m.t][0], y = TILES[m.t][1], rest = h.filter(q => q !== m.t);
-      const open = !e ? y : m.side === 'L' ? (x === e[0] ? y : x) : (x === e[1] ? y : x);
-      const have = rest.filter(q => TILES[q][0] === open || TILES[q][1] === open).length;
-      const sc = pips(m.t) + (x === y ? 3 : 0) + have * 2;
-      if (sc > bs) { bs = sc; best = m; }
-    });
-    return best;
-  };
-  const nextAuto = st => {
-    if (st.over) return null;
-    const s = st.turn, ms = moves(st, s);
-    if (!ms.length) return { k: 'pass' };
-    if (st.bots[s]) { const m = pick(st, s); return { k: 'play', t: m.t, side: m.side }; }
-    return null;
-  };
-  const runAuto = (st, a) => a.k === 'pass' ? (doPass(st), true) : doPlay(st, st.turn, a.t, a.side);
-  const PIPS = [[], [4], [0, 8], [0, 4, 8], [0, 2, 6, 8], [0, 2, 4, 6, 8], [0, 2, 3, 5, 6, 8]];
-  const half = n => '<span class="dh2">' + [0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => PIPS[n].indexOf(i) >= 0 ? '<i class="p"></i>' : '<i></i>').join('') + '</span>';
-  const tile = (a, b, cls, at) => '<div class="dt ' + cls + '" ' + (at || '') + '>' + half(a) + '<em class="sp"></em>' + half(b) + '</div>';
-  const nameOf = (G, s) => G.cfg.seats[s].name;
-  const board = (G, U, seat) => {
-    const v = Math.max(seat, 0), spec = seat < 0, e = ends(G);
-    const myTurn = !spec && G.turn === seat && !G.over, ms = myTurn ? moves(G, seat) : [], okT = {};
-    ms.forEach(m => { okT[m.t] = 1; });
-    const chips = [3, 2, 1].map(r => {
-      const s = (v + r) % 4;
-      return '<div class="dmp' + (G.turn === s && !G.over ? ' on' : '') + '"><span class="n">' + (G.bots[s] ? '🤖 ' : '👤 ') + esc(nameOf(G, s)) + '</span><small>' + (spec ? 'Equipo ' + (s % 2 ? 'B' : 'A') : r === 2 ? 'Compañero' : 'Rival') + ' · ' + G.hands[s].length + ' fichas</small></div>';
-    }).join('');
-    const chain = G.chain.map((p, i) => tile(p.a, p.b, p.a === p.b ? 'v' : 'h', i === G.lc ? 'data-st="1"' : '')).join('');
-    let info;
-    if (G.over) info = '🏁 Partida terminada';
-    else if (spec) info = '👀 Mirando · turno de ' + esc(nameOf(G, G.turn));
-    else if (myTurn) info = ms.length ? '🟢 Tu turno: toca una ficha verde' : '🟢 Tu turno: no tienes fichas que encajen, pasas';
-    else info = '⏳ Turno de ' + esc(nameOf(G, G.turn));
-    let acts = '';
-    if (myTurn && ms.length) acts += '<button class="dmbt" data-a="hint">💡 Sugerencia</button>';
-    if (U.sel != null && e) {
-      const sd = ms.filter(m => m.t === U.sel).map(m => m.side);
-      if (sd.indexOf('L') >= 0) acts += '<button class="dmbt p" data-a="side" data-s="L">◀ Izquierda (' + e[0] + ')</button>';
-      if (sd.indexOf('R') >= 0) acts += '<button class="dmbt p" data-a="side" data-s="R">Derecha (' + e[1] + ') ▶</button>';
+    return out.length ? out : [{ k: 'x' }];
+  },
+  go(st, s, m) {
+    const n = JSON.parse(J(st)), h = n.hands[s];
+    if (m.k === 'x') { n.pass++; n.log = ['{' + s + '} pasa']; }
+    else {
+      const t = h.splice(m.i, 1)[0]; n.pass = 0; n.log = [];
+      if (!n.board.length) n.board.push(t);
+      else if (m.s === 0) n.board.unshift(t[1] === n.board[0][0] ? t : [t[1], t[0]]);
+      else n.board.push(t[0] === n.board[n.board.length - 1][1] ? t : [t[1], t[0]]);
+      if (!h.length) n.over = { w: s % 2, why: 'dominó', s };
     }
-    const hand = spec ? '' : G.hands[seat].map(t => tile(TILES[t][0], TILES[t][1], 'v' + (okT[t] ? ' ok' : '') + (U.sel === t ? ' sel' : '') + (U.hint === t && myTurn ? ' hint' : ''), 'data-a="tile" data-t="' + t + '"')).join('');
-    const l = G.last, lastTxt = !l ? '' : l.pass ? '⏭ ' + nameOf(G, l.s) + ' pasó' : '▶ ' + nameOf(G, l.s) + ' jugó el ' + TILES[l.t][0] + '|' + TILES[l.t][1];
-    let ov = '';
-    const h = G.hist[G.hist.length - 1];
-    if (!G.over && h && Date.now() < (G.uiUntil || 0)) {
-      const mine = spec ? true : h.team === seat % 2;
-      ov = '<div class="dmov"><div class="dmq"><h3>' + (h.how === 'domino' ? '🎉 ¡Dominó de ' + esc(nameOf(G, h.w)) + '!' : '🔒 ¡Tranque!') + '</h3><p class="dmn">' +
-        (h.team < 0 ? 'Empate: nadie anota.' : (spec ? 'Anota el equipo ' + (h.team ? 'B' : 'A') : mine ? '¡Tu equipo anota' : 'El otro equipo anota') + ' <b>' + h.pts + '</b> puntos') +
-        '</p>' + h.hands.map((hh, s) => '<small class="dmn">' + esc(nameOf(G, s)) + '</small><div class="dmrow">' + (hh.map(t => tile(TILES[t][0], TILES[t][1], 'h')).join('') || '<small class="dmn">sin fichas</small>') + '</div>').join('') +
-        '<button class="dmbt p big" data-a="cont">Continuar</button></div></div>';
+    if (!n.over && n.pass >= 4) {
+      const sm = i => n.hands[i].reduce((a, t) => a + t[0] + t[1], 0), a = sm(0) + sm(2), b = sm(1) + sm(3);
+      n.over = { w: a === b ? -1 : a < b ? 0 : 1, why: 'tranque', a, b };
     }
-    return '<div class="dms">' + chips + '</div><div class="dmi">' + esc(U.note || lastTxt || ' ') + '</div><div class="dmi" style="color:#fff">' + info + '</div>' +
-      '<div class="dme">' + (e ? '<span>◀ ' + e[0] + '</span><span>' + e[1] + ' ▶</span>' : '<span>Mesa vacía</span>') + '</div>' +
-      '<div class="dmch" id="dmch0"><div class="dmin">' + chain + '</div></div>' +
-      '<div class="dmb"><div class="dmact">' + acts + '</div><div class="dmhand">' + hand + '</div></div>' + ov;
-  };
-  const act = (G, U, seat, a, d) => {
-    if (a === 'tile') {
-      const t = +d.t;
-      if (seat < 0 || G.turn !== seat || G.over) { U.note = 'Espera tu turno'; return null; }
-      const ms = moves(G, seat).filter(m => m.t === t);
-      if (!ms.length) { U.note = 'Esa ficha no encaja en ninguna punta'; U.sel = null; return null; }
-      if (ms.length === 1) return ['p', seat, t, ms[0].side];
-      U.sel = t; U.note = ''; return null;
-    }
-    if (a === 'side') return U.sel != null ? ['p', seat, U.sel, d.s] : null;
-    if (a === 'hint') {
-      const m = seat >= 0 && G.turn === seat ? pick(G, seat) : null;
-      U.hint = m ? m.t : null; U.note = m ? '💡 Te sugiero el ' + TILES[m.t][0] + '|' + TILES[m.t][1] + (ends(G) ? ' por la ' + (m.side === 'L' ? 'izquierda' : 'derecha') : '') : '';
-      return null;
-    }
-    if (a === 'cont') { G.uiUntil = 0; return null; }
-    return null;
-  };
-  return {
-    newGame, nextAuto, runAuto, board, act,
-    entry: (st, e) => e[0] === 'p' && doPlay(st, e[1], e[2], e[3]),
-    okEn: e => e[0] === 'p' && Number.isInteger(e[1]) && Number.isInteger(e[2]) && (e[3] === 'L' || e[3] === 'R'),
-    head: G => 'Equipo A ' + G.score[0] + ' – ' + G.score[1] + ' Equipo B · meta ' + G.cfg.target,
-    end: (G, seat) => [seat < 0 ? '🏆 Ganó el equipo ' + (G.winTeam ? 'B' : 'A') : G.winTeam === seat % 2 ? '🏆 ¡Ganó tu equipo!' : '😅 Ganó el otro equipo', 'Marcador final: ' + G.score[0] + ' – ' + G.score[1]],
-    delay: a => a.k === 'pass' ? 1000 : 1200, moves, ends, TILES
-  };
-})();
+    if (!n.over) n.turn = (s + 1) % 4;
+    return n;
+  },
+  bot(st, s) {
+    const mv = this.moves(st, s);
+    if (mv[0].k === 'x') return mv[0];
+    const v = m => { const t = st.hands[s][m.i]; return t[0] + t[1] + (t[0] === t[1] ? 3 : 0) + Math.random(); };
+    return mv.reduce((a, b) => v(b) > v(a) ? b : a);
+  }
+};
 
-/* =====================================================================
-   AJEDREZ (reglas completas: enroque, al paso, coronación, jaque mate, tablas)
-   ===================================================================== */
-const CHE = (() => {
-  const SIDE = c => c === ' ' ? -1 : c < 'a' ? 0 : 1;
-  const VAL = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 20000 };
-  const N8 = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
-  const K8 = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
-  const RD = [[-1, 0], [1, 0], [0, -1], [0, 1]], BD = [[-1, -1], [-1, 1], [1, -1], [1, 1]];
-  const GLY = { k: '♚\uFE0E', q: '♛\uFE0E', r: '♜\uFE0E', b: '♝\uFE0E', n: '♞\uFE0E', p: '♟\uFE0E' };
-  const sqn = i => 'abcdefgh'[i & 7] + (8 - (i >> 3));
-  const start = () => ({ b: ('rnbqkbnr' + 'pppppppp' + ' '.repeat(32) + 'PPPPPPPP' + 'RNBQKBNR').split(''), turn: 0, cs: 'KQkq', ep: -1, half: 0, full: 1 });
-  const fromFen = f => {
-    const p = f.split(' '), b = [];
-    p[0].split('').forEach(c => { if (c === '/') return; if (c >= '1' && c <= '8') for (let i = 0; i < +c; i++) b.push(' '); else b.push(c); });
-    const ep = p[3] && p[3] !== '-' ? ('abcdefgh'.indexOf(p[3][0])) + (8 - +p[3][1]) * 8 : -1;
-    return { b, turn: p[1] === 'w' ? 0 : 1, cs: p[2] === '-' ? '' : p[2], ep, half: +p[4] || 0, full: +p[5] || 1 };
-  };
-  const attacked = (b, sq, by) => {
-    const r = sq >> 3, f = sq & 7;
-    const pr = by === 0 ? r + 1 : r - 1, pc = by === 0 ? 'P' : 'p';
-    if (pr >= 0 && pr < 8) { if (f > 0 && b[pr * 8 + f - 1] === pc) return true; if (f < 7 && b[pr * 8 + f + 1] === pc) return true; }
-    const kn = by === 0 ? 'N' : 'n', ki = by === 0 ? 'K' : 'k';
-    for (let k = 0; k < 8; k++) {
-      let rr = r + N8[k][0], ff = f + N8[k][1];
-      if (rr >= 0 && rr < 8 && ff >= 0 && ff < 8 && b[rr * 8 + ff] === kn) return true;
-      rr = r + K8[k][0]; ff = f + K8[k][1];
-      if (rr >= 0 && rr < 8 && ff >= 0 && ff < 8 && b[rr * 8 + ff] === ki) return true;
-    }
-    const rk = by === 0 ? 'R' : 'r', bs = by === 0 ? 'B' : 'b', qn = by === 0 ? 'Q' : 'q';
-    for (let k = 0; k < 4; k++) {
-      let rr = r + RD[k][0], ff = f + RD[k][1];
-      while (rr >= 0 && rr < 8 && ff >= 0 && ff < 8) { const c = b[rr * 8 + ff]; if (c !== ' ') { if (c === rk || c === qn) return true; break; } rr += RD[k][0]; ff += RD[k][1]; }
-      rr = r + BD[k][0]; ff = f + BD[k][1];
-      while (rr >= 0 && rr < 8 && ff >= 0 && ff < 8) { const c = b[rr * 8 + ff]; if (c !== ' ') { if (c === bs || c === qn) return true; break; } rr += BD[k][0]; ff += BD[k][1]; }
-    }
-    return false;
-  };
-  const gen = st => {
-    const b = st.b, side = st.turn, out = [];
-    const add = (f, t, x) => { const m = { f, t, v: b[t] === ' ' ? 0 : VAL[b[t].toLowerCase()] }; if (x) for (const k in x) m[k] = x[k]; out.push(m); };
-    for (let i = 0; i < 64; i++) {
-      const c = b[i]; if (c === ' ' || SIDE(c) !== side) continue;
-      const r = i >> 3, f = i & 7, t = c.toLowerCase();
-      if (t === 'p') {
-        const dr = side === 0 ? -1 : 1, st0 = side === 0 ? 6 : 1, pr = side === 0 ? 0 : 7, r1 = r + dr;
+/* ---------- Ajedrez ---------- */
+const N8 = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+const K8 = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+const DG = [[-1, -1], [-1, 1], [1, -1], [1, 1]], OR = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+const isW = c => c !== '.' && c === c.toUpperCase(), clr = c => isW(c) ? 0 : 1;
+const attacked = (b, s, by) => {
+  const r = s >> 3, c = s & 7, at = (rr, cc) => rr < 0 || rr > 7 || cc < 0 || cc > 7 ? null : b[rr * 8 + cc];
+  const U = x => by ? x : x.toUpperCase(), pr = by ? r - 1 : r + 1;
+  if (at(pr, c - 1) === U('p') || at(pr, c + 1) === U('p')) return true;
+  if (N8.some(([a, d]) => at(r + a, c + d) === U('n')) || K8.some(([a, d]) => at(r + a, c + d) === U('k'))) return true;
+  const ray = (D, A, B) => D.some(([a, d]) => {
+    let rr = r + a, cc = c + d, p;
+    while ((p = at(rr, cc)) === '.') { rr += a; cc += d; }
+    return p === A || p === B;
+  });
+  return ray(DG, U('b'), U('q')) || ray(OR, U('r'), U('q'));
+};
+const CHS = {
+  max: 2, name: 'Ajedrez', ico: '♟️', info: 'Blancas abajo. El bot juega a nivel medio: ideal para entrenar.',
+  init: () => ({ b: ('rnbqkbnr' + 'pppppppp' + '.'.repeat(32) + 'PPPPPPPP' + 'RNBQKBNR').split(''), turn: 0, c: 'KQkq', ep: -1, hm: 0, last: null, over: null, log: [] }),
+  gen(st) {
+    const b = st.b, me = st.turn, out = [];
+    for (let s = 0; s < 64; s++) {
+      const ch = b[s];
+      if (ch === '.' || clr(ch) !== me) continue;
+      const P = ch.toLowerCase(), r = s >> 3, c = s & 7, add = (t, x) => out.push(Object.assign({ f: s, t }, x));
+      const tryT = (rr, cc) => {
+        if (rr < 0 || rr > 7 || cc < 0 || cc > 7) return false;
+        const t = rr * 8 + cc, q = b[t];
+        if (q === '.') { add(t); return true; }
+        if (clr(q) !== me) add(t);
+        return false;
+      };
+      if (P === 'p') {
+        const d = me ? 1 : -1, r1 = r + d;
         if (r1 < 0 || r1 > 7) continue;
-        const prom = to => { if ((to >> 3) === pr) ['q', 'r', 'b', 'n'].forEach(p => add(i, to, { p, v: (b[to] === ' ' ? 0 : VAL[b[to].toLowerCase()]) + (p === 'q' ? 800 : 0) })); else add(i, to); };
-        for (let df = -1; df <= 1; df += 2) {
-          const ff = f + df; if (ff < 0 || ff > 7) continue;
-          const to = r1 * 8 + ff;
-          if (b[to] !== ' ' && SIDE(b[to]) !== side) prom(to);
-          else if (to === st.ep && b[to] === ' ') add(i, to, { ep: 1, v: 100 });
+        const pr = r1 === 0 || r1 === 7, mv = (t, x) => pr ? add(t, { p: 'q' }) : add(t, x);
+        if (b[r1 * 8 + c] === '.') {
+          mv(r1 * 8 + c);
+          if (r === (me ? 1 : 6) && b[(r1 + d) * 8 + c] === '.') add((r1 + d) * 8 + c);
         }
-        const to = r1 * 8 + f;
-        if (b[to] === ' ') { prom(to); const t2 = (r + 2 * dr) * 8 + f; if (r === st0 && b[t2] === ' ') add(i, t2); }
-      } else if (t === 'n' || t === 'k') {
-        const D = t === 'n' ? N8 : K8;
-        for (let k = 0; k < 8; k++) { const rr = r + D[k][0], ff = f + D[k][1]; if (rr < 0 || rr > 7 || ff < 0 || ff > 7) continue; const to = rr * 8 + ff; if (b[to] === ' ' || SIDE(b[to]) !== side) add(i, to); }
+        for (const dc of [-1, 1]) {
+          const cc = c + dc;
+          if (cc < 0 || cc > 7) continue;
+          const t = r1 * 8 + cc, q = b[t];
+          if (q !== '.' && clr(q) !== me) mv(t); else if (t === st.ep) add(t, { e: 1 });
+        }
+      } else if (P === 'n' || P === 'k') {
+        (P === 'n' ? N8 : K8).forEach(([dr, dc]) => tryT(r + dr, c + dc));
+        const ks = me ? 4 : 60;
+        if (P === 'k' && s === ks && !attacked(b, s, 1 - me)) {
+          if (st.c.includes(me ? 'k' : 'K') && b[ks + 1] === '.' && b[ks + 2] === '.' && b[ks + 3] === (me ? 'r' : 'R') && !attacked(b, ks + 1, 1 - me) && !attacked(b, ks + 2, 1 - me)) add(ks + 2, { cs: 1 });
+          if (st.c.includes(me ? 'q' : 'Q') && b[ks - 1] === '.' && b[ks - 2] === '.' && b[ks - 3] === '.' && b[ks - 4] === (me ? 'r' : 'R') && !attacked(b, ks - 1, 1 - me) && !attacked(b, ks - 2, 1 - me)) add(ks - 2, { cs: -1 });
+        }
       } else {
-        const D = t === 'r' ? RD : t === 'b' ? BD : RD.concat(BD);
-        for (let k = 0; k < D.length; k++) {
-          let rr = r + D[k][0], ff = f + D[k][1];
-          while (rr >= 0 && rr < 8 && ff >= 0 && ff < 8) {
-            const to = rr * 8 + ff;
-            if (b[to] === ' ') add(i, to); else { if (SIDE(b[to]) !== side) add(i, to); break; }
-            rr += D[k][0]; ff += D[k][1];
-          }
-        }
+        (P === 'b' ? DG : P === 'r' ? OR : DG.concat(OR)).forEach(([dr, dc]) => {
+          let rr = r + dr, cc = c + dc;
+          while (tryT(rr, cc)) { rr += dr; cc += dc; }
+        });
       }
     }
     return out;
-  };
-  const doMove = (st, m) => {
-    const b = st.b.slice(), pc = b[m.f], side = SIDE(pc), cap = b[m.t];
-    b[m.t] = m.p ? (side === 0 ? m.p.toUpperCase() : m.p) : pc; b[m.f] = ' ';
-    if (m.ep) b[m.t + (side === 0 ? 8 : -8)] = ' ';
+  },
+  play(st, m) {
+    const b = st.b.slice(), me = st.turn, ch = b[m.f], cap = b[m.t] !== '.' || !!m.e;
+    let c = st.c, ep = -1;
+    b[m.t] = m.p ? (me ? 'q' : 'Q') : ch; b[m.f] = '.';
+    if (m.e) b[m.t + (me ? -8 : 8)] = '.';
     if (m.cs) {
-      if (m.t === 62) { b[61] = b[63]; b[63] = ' '; } else if (m.t === 58) { b[59] = b[56]; b[56] = ' '; }
-      else if (m.t === 6) { b[5] = b[7]; b[7] = ' '; } else if (m.t === 2) { b[3] = b[0]; b[0] = ' '; }
+      const row = m.f - (m.f & 7);
+      if (m.cs > 0) { b[row + 5] = b[row + 7]; b[row + 7] = '.'; } else { b[row + 3] = b[row]; b[row] = '.'; }
     }
-    let cs = st.cs;
-    if (pc === 'K') cs = cs.replace('K', '').replace('Q', ''); else if (pc === 'k') cs = cs.replace('k', '').replace('q', '');
-    [[0, 'q'], [7, 'k'], [56, 'Q'], [63, 'K']].forEach(a => { if (m.f === a[0] || m.t === a[0]) cs = cs.replace(a[1], ''); });
-    const pawn = pc === 'P' || pc === 'p';
-    return { b, turn: 1 - st.turn, cs, ep: pawn && Math.abs(m.t - m.f) === 16 ? (m.f + m.t) / 2 : -1, half: pawn || cap !== ' ' ? 0 : st.half + 1, full: st.full + (st.turn ? 1 : 0) };
-  };
-  const kingSq = (b, side) => b.indexOf(side === 0 ? 'K' : 'k');
-  const inCheck = (st, side) => { const k = kingSq(st.b, side); return k >= 0 && attacked(st.b, k, 1 - side); };
-  const legal = st => {
-    const side = st.turn, out = [];
-    gen(st).forEach(m => { const n = doMove(st, m); if (!attacked(n.b, kingSq(n.b, side), 1 - side)) out.push(m); });
-    const b = st.b, rk = side === 0 ? 56 : 0, K = side === 0 ? 'K' : 'k', R = side === 0 ? 'R' : 'r', en = 1 - side;
-    if (b[rk + 4] === K && !attacked(b, rk + 4, en)) {
-      if (st.cs.indexOf(side === 0 ? 'K' : 'k') >= 0 && b[rk + 7] === R && b[rk + 5] === ' ' && b[rk + 6] === ' ' && !attacked(b, rk + 5, en) && !attacked(b, rk + 6, en)) out.push({ f: rk + 4, t: rk + 6, cs: 1, v: 0 });
-      if (st.cs.indexOf(side === 0 ? 'Q' : 'q') >= 0 && b[rk] === R && b[rk + 1] === ' ' && b[rk + 2] === ' ' && b[rk + 3] === ' ' && !attacked(b, rk + 3, en) && !attacked(b, rk + 2, en)) out.push({ f: rk + 4, t: rk + 2, cs: 1, v: 0 });
-    }
-    return out;
-  };
-  const evalB = b => {
-    let s = 0;
-    for (let i = 0; i < 64; i++) {
-      const c = b[i]; if (c === ' ') continue;
-      const t = c.toLowerCase(), r = i >> 3, f = i & 7, sd = c < 'a' ? 0 : 1;
-      const cen = 14 - Math.abs(2 * f - 7) - Math.abs(2 * r - 7);
-      let v = VAL[t];
-      if (t === 'n' || t === 'b') v += cen * 3;
-      else if (t === 'p') v += (sd === 0 ? 6 - r : r - 1) * 6 + (f > 1 && f < 6 ? cen : 0);
-      else if (t === 'k') v += 0;
-      s += sd === 0 ? v : -v;
-    }
-    return s;
-  };
-  const nega = (st, d, a, b2) => {
-    if (d === 0) return (st.turn === 0 ? 1 : -1) * evalB(st.b);
-    const ms = gen(st); if (!ms.length) return 0;
-    ms.sort((x, y) => y.v - x.v);
-    let best = -1e9;
-    for (let k = 0; k < ms.length; k++) {
-      const m = ms[k], tc = st.b[m.t];
-      if (tc === 'k' || tc === 'K') return 30000 + d;
-      const sc = -nega(doMove(st, m), d - 1, -b2, -a);
-      if (sc > best) best = sc;
-      if (best > a) a = best;
-      if (a >= b2) break;
-    }
-    return best;
-  };
-  const bestMove = (st, depth) => {
-    const ms = legal(st); if (!ms.length) return null;
-    ms.sort((x, y) => y.v - x.v);
-    let bm = ms[0], bs = -1e9;
-    ms.forEach(m => { const sc = -nega(doMove(st, m), depth - 1, -1e9, -bs); if (sc > bs) { bs = sc; bm = m; } });
-    return bm;
-  };
-  const insuf = b => {
-    const rest = b.filter(c => c !== ' ' && c !== 'K' && c !== 'k');
-    return rest.length === 0 || (rest.length === 1 && 'nbNB'.indexOf(rest[0]) >= 0);
-  };
-  const key = p => p.b.join('') + p.turn + p.cs + p.ep;
-  const fin = st => {
-    const p = st.pos, L = legal(p);
-    if (!L.length) { st.over = true; if (inCheck(p, p.turn)) { st.res = 1 - p.turn; st.why = 'Jaque mate'; } else { st.res = 2; st.why = 'Tablas por rey ahogado'; } return; }
-    const k = key(p); st.reps[k] = (st.reps[k] || 0) + 1;
-    if (st.reps[k] >= 3) { st.over = true; st.res = 2; st.why = 'Tablas por repetición'; }
-    else if (p.half >= 100) { st.over = true; st.res = 2; st.why = 'Tablas por la regla de 50 jugadas'; }
-    else if (insuf(p.b)) { st.over = true; st.res = 2; st.why = 'Tablas por material insuficiente'; }
-  };
-  const newGame = cfg => { const st = { cfg, pos: start(), turn: 0, log: [], bots: cfg.seats.map(s => !!s.bot), over: false, res: -1, why: '', reps: {}, last: null, anim: true }; st.reps[key(st.pos)] = 1; return st; };
-  const play = (st, m) => { st.pos = doMove(st.pos, m); st.last = { f: m.f, t: m.t }; st.turn = st.pos.turn; fin(st); };
-  const entry = (st, e) => {
-    if (e[0] !== 'm' || st.over || e[1] !== st.turn) return false;
-    const m = legal(st.pos).find(x => x.f === e[2] && x.t === e[3] && (x.p || '') === e[4]);
-    if (!m) return false;
-    play(st, m); return true;
-  };
-  const DEPTH = 3;
-  const nextAuto = st => (st.over || !st.bots[st.turn]) ? null : { k: 'bot' };
-  const runAuto = st => { const m = bestMove(st.pos, DEPTH); if (m) { play(st, m); return true; } st.over = true; return false; };
-  const board = (G, U, seat) => {
-    const flip = seat === 1, p = G.pos, myTurn = seat >= 0 && p.turn === seat && !G.over;
-    const L = myTurn ? legal(p) : [], tg = {};
-    if (U.sel != null) L.filter(m => m.f === U.sel).forEach(m => { tg[m.t] = 1; });
-    const chk = !G.over && inCheck(p, p.turn), ksq = chk ? kingSq(p.b, p.turn) : -1;
-    let h = '<div class="dmi" style="margin-top:4px">' + esc(U.note || (G.last ? 'Última jugada: ' + sqn(G.last.f) + ' → ' + sqn(G.last.t) : ' ')) + '</div>';
-    const nm = s => (G.bots[s] ? '🤖 ' : '👤 ') + esc(G.cfg.seats[s].name);
-    h += '<div class="dmi" style="color:#fff">' + (G.over ? '🏁 ' + esc(G.why) : (myTurn ? '🟢 Tu turno' : '⏳ Turno de ' + nm(p.turn)) + (chk ? ' · ¡JAQUE!' : '')) + '</div>';
-    h += '<div class="dmi" style="font-size:12px">⚫ ' + nm(1) + '</div><div class="chb">';
-    for (let rr = 0; rr < 8; rr++) for (let cc = 0; cc < 8; cc++) {
-      const r = flip ? 7 - rr : rr, c = flip ? 7 - cc : cc, i = r * 8 + c, pc = p.b[i];
-      const cls = 'chs ' + ((r + c) % 2 ? 'd' : 'l') + (U.sel === i ? ' sel' : '') + (tg[i] ? ' tg' : '') + (G.last && (G.last.f === i || G.last.t === i) ? ' lm' : '') + (i === ksq ? ' ck' : '') + (U.hint && (U.hint.f === i || U.hint.t === i) ? ' ht' : '');
-      h += '<div class="' + cls + '" data-a="cs" data-i="' + i + '">' + (pc === ' ' ? '' : '<b class="' + (pc < 'a' ? 'wp' : 'bp') + '">' + GLY[pc.toLowerCase()] + '</b>') + '</div>';
-    }
-    h += '</div><div class="dmi" style="font-size:12px">⚪ ' + nm(0) + '</div><div class="dmact" style="margin-top:6px">';
-    if (U.pend) h += ['q', 'r', 'b', 'n'].map(x => '<button class="dmbt p" data-a="pr" data-p="' + x + '">' + GLY[x] + '</button>').join('');
-    else if (myTurn) h += '<button class="dmbt" data-a="hint">💡 Sugerencia</button>';
-    return h + '</div>';
-  };
-  const act = (G, U, seat, a, d) => {
-    const p = G.pos;
-    if (a === 'hint') {
-      if (seat < 0 || p.turn !== seat || G.over) return null;
-      const m = bestMove(p, 2); U.hint = m ? { f: m.f, t: m.t } : null; U.note = m ? '💡 Sugerencia: ' + sqn(m.f) + ' → ' + sqn(m.t) : ''; return null;
-    }
-    if (a === 'pr') { if (!U.pend) return null; const mv = U.pend[0]; U.pend = null; U.sel = null; return ['m', seat, mv.f, mv.t, d.p]; }
-    if (a !== 'cs') return null;
-    const i = +d.i;
-    if (seat < 0 || p.turn !== seat || G.over) { U.note = seat < 0 ? '👀 Estás mirando la partida' : 'Espera tu turno'; return null; }
-    U.hint = null; U.note = '';
-    const L = legal(p);
-    if (U.sel != null) {
-      const ms = L.filter(m => m.f === U.sel && m.t === i);
-      if (ms.length > 1) { U.pend = ms; return null; }
-      if (ms.length === 1) { const m = ms[0]; U.sel = null; return ['m', seat, m.f, m.t, m.p || '']; }
-    }
-    U.sel = SIDE(p.b[i]) === seat && U.sel !== i ? i : null;
-    return null;
-  };
-  return {
-    newGame, nextAuto, runAuto, board, act, entry, fromFen, legal, doMove, bestMove, inCheck,
-    okEn: e => e[0] === 'm' && Number.isInteger(e[1]) && Number.isInteger(e[2]) && Number.isInteger(e[3]) && (e[4] === '' || 'qrbn'.indexOf(e[4]) >= 0) && e[2] >= 0 && e[2] < 64 && e[3] >= 0 && e[3] < 64,
-    head: G => G.over ? G.why : G.pos.turn ? 'Turno de las Negras' : 'Turno de las Blancas',
-    end: (G, seat) => [G.res === 2 ? '🤝 Tablas' : seat < 0 ? '🏆 Ganan las ' + (G.res ? 'Negras' : 'Blancas') : G.res === seat ? '🏆 ¡Ganaste!' : '😅 Perdiste', G.why],
-    delay: () => 900
-  };
-})();
-
-/* =====================================================================
-   MONOPOLIO CUBANO (2 a 4 jugadores, sin subastas ni intercambios)
-   ===================================================================== */
-const MON = (() => {
-  const COL = ['#8d5a3c', '#8fd3f4', '#e56bb1', '#f39c32', '#e53935', '#f7dc3b', '#2ea84a', '#1f4fc9'];
-  const PCOL = ['#e53935', '#1e88e5', '#43a047', '#fb8c00'];
-  const PR = (n, c, p, r, h) => ({ t: 'prop', n, c, p, r, h });
-  const SQ = [
-    { t: 'go', n: 'SALIDA' }, PR('Callejón del Chorro', 0, 60, [2, 10, 30, 90, 160, 250], 50), { t: 'comm', n: 'Comunidad' }, PR('Calle Obispo', 0, 60, [4, 20, 60, 180, 320, 450], 50),
-    { t: 'tax', n: 'Impuesto', a: 200 }, { t: 'st', n: 'Estación Central', p: 200 }, PR('Plaza Vieja', 1, 100, [6, 30, 90, 270, 400, 550], 50), { t: 'luck', n: 'Suerte' },
-    PR('Parque Central', 1, 100, [6, 30, 90, 270, 400, 550], 50), PR('El Malecón', 1, 120, [8, 40, 100, 300, 450, 600], 50), { t: 'jail', n: 'Cárcel' },
-    PR('La Rampa', 2, 140, [10, 50, 150, 450, 625, 750], 100), { t: 'ut', n: 'Planta Eléctrica', p: 150 }, PR('El Vedado', 2, 140, [10, 50, 150, 450, 625, 750], 100),
-    PR('Miramar', 2, 160, [12, 60, 180, 500, 700, 900], 100), { t: 'st', n: 'Terminal de Ómnibus', p: 200 }, PR('Santa Clara', 3, 180, [14, 70, 200, 550, 750, 950], 100),
-    { t: 'comm', n: 'Comunidad' }, PR('Trinidad', 3, 180, [14, 70, 200, 550, 750, 950], 100), PR('Cienfuegos', 3, 200, [16, 80, 220, 600, 800, 1000], 100),
-    { t: 'free', n: 'Parqueo Libre' }, PR('Camagüey', 4, 220, [18, 90, 250, 700, 875, 1050], 150), { t: 'luck', n: 'Suerte' }, PR('Holguín', 4, 220, [18, 90, 250, 700, 875, 1050], 150),
-    PR('Santiago de Cuba', 4, 240, [20, 100, 300, 750, 925, 1100], 150), { t: 'st', n: 'Puerto de La Habana', p: 200 }, PR('Cayo Coco', 5, 260, [22, 110, 330, 800, 975, 1150], 150),
-    PR('Cayo Santa María', 5, 260, [22, 110, 330, 800, 975, 1150], 150), { t: 'ut', n: 'Acueducto', p: 150 }, PR('Varadero', 5, 280, [24, 120, 360, 850, 1025, 1200], 150),
-    { t: 'gojail', n: 'Ve a la cárcel' }, PR('Viñales', 6, 300, [26, 130, 390, 900, 1100, 1275], 200), PR('Pinar del Río', 6, 300, [26, 130, 390, 900, 1100, 1275], 200),
-    { t: 'comm', n: 'Comunidad' }, PR('Isla de la Juventud', 6, 320, [28, 150, 450, 1000, 1200, 1400], 200), { t: 'st', n: 'Aeropuerto José Martí', p: 200 },
-    { t: 'luck', n: 'Suerte' }, PR('Cayo Largo', 7, 350, [35, 175, 500, 1100, 1300, 1500], 200), { t: 'tax', n: 'Impuesto de lujo', a: 100 }, PR('Hotel Nacional', 7, 400, [50, 200, 600, 1400, 1700, 2000], 200)
-  ];
-  const LUCK = ['Avanza hasta la SALIDA y cobra $200', 'Ve directo a la cárcel', 'Vendes tu cosecha: cobras $150', 'Multa de tránsito: pagas $100', 'Retrocede 3 casillas', 'Avanza hasta La Rampa', 'Es tu cumpleaños: cada jugador te da $50', 'Reparaciones: pagas $25 por casa y $100 por hotel'];
-  const COMM = ['Herencia: cobras $100', 'Error del banco a tu favor: cobras $200', 'Pagas al médico $50', 'Vendes en la bodega: cobras $45', 'Ve directo a la cárcel', 'Pagas la escuela: $100', 'Cumpleaños: cada jugador te da $10', 'Avanza hasta la SALIDA y cobra $200'];
-  const grp = c => { const o = []; SQ.forEach((q, i) => { if (q.t === 'prop' && q.c === c) o.push(i); }); return o; };
-  const nm = (st, s) => st.cfg.seats[s].name;
-  const msg = (st, t) => { st.msgs.push(t); if (st.msgs.length > 12) st.msgs.shift(); };
-  const rand = st => mul(st.cfg.seed + (st.rc++) * 7919)();
-  const worth = (st, s) => { let w = st.pl[s].cash; for (let i = 0; i < 40; i++) if (st.ow[i] === s) w += SQ[i].p + st.hs[i] * (SQ[i].h || 0); return w; };
-  const newGame = cfg => {
-    const st = { cfg, pl: cfg.seats.map(() => ({ cash: cfg.cash, pos: 0, jail: 0, out: false })), ow: Array(40).fill(-1), hs: Array(40).fill(0), turn: 0, phase: 'roll', dbl: 0, again: false, d: [0, 0], rc: 0, rounds: 0, msgs: [], log: [], bots: cfg.seats.map(s => !!s.bot), over: false, win: -1, anim: true };
-    msg(st, '¡Empieza el Monopolio cubano!'); return st;
-  };
-  const fin = st => {
-    if (st.over) return;
-    const alive = []; st.pl.forEach((p, i) => { if (!p.out) alive.push(i); });
-    if (alive.length <= 1) { st.over = true; st.win = alive.length ? alive[0] : -1; msg(st, '🏆 ' + (alive.length ? nm(st, alive[0]) + ' ganó: todos los demás quebraron' : 'Fin del juego')); return; }
-    if (st.rounds >= st.cfg.rounds) {
-      st.over = true; let b = alive[0];
-      alive.forEach(i => { if (worth(st, i) > worth(st, b)) b = i; });
-      st.win = b; msg(st, '🏁 Se acabaron las rondas: gana ' + nm(st, b) + ' (el más rico)');
-    }
-  };
-  const nxt = st => {
-    const old = st.turn, n = st.pl.length; let s = old;
-    for (let k = 0; k < n; k++) { s = (s + 1) % n; if (!st.pl[s].out) break; }
-    if (s <= old) st.rounds++;
-    st.turn = s; st.phase = 'roll'; st.dbl = 0; st.again = false;
-  };
-  const liquid = (st, f, need) => {
-    const P = st.pl[f];
-    for (let i = 0; i < 40 && P.cash < need; i++) if (st.ow[i] === f && st.hs[i] > 0) { P.cash += st.hs[i] * (SQ[i].h >> 1); st.hs[i] = 0; }
-  };
-  const pay = (st, f, t, amt) => {
-    const P = st.pl[f];
-    if (P.out) return false;
-    if (P.cash < amt) liquid(st, f, amt);
-    if (P.cash >= amt) { P.cash -= amt; if (t >= 0) st.pl[t].cash += amt; return true; }
-    if (t >= 0) st.pl[t].cash += P.cash;
-    P.cash = 0;
-    for (let i = 0; i < 40; i++) if (st.ow[i] === f) { st.ow[i] = t; st.hs[i] = 0; }
-    P.out = true; msg(st, '💀 ' + nm(st, f) + ' quebró');
-    return false;
-  };
-  const rent = (st, i) => {
-    const q = SQ[i], o = st.ow[i];
-    if (q.t === 'prop') { if (st.hs[i]) return q.r[st.hs[i]]; return grp(q.c).every(j => st.ow[j] === o) ? q.r[0] * 2 : q.r[0]; }
-    if (q.t === 'st') { const n = [5, 15, 25, 35].filter(j => st.ow[j] === o).length; return 25 * Math.pow(2, n - 1); }
-    return (st.d[0] + st.d[1]) * (st.ow[12] === o && st.ow[28] === o ? 10 : 4);
-  };
-  const jail = st => { const P = st.pl[st.turn]; P.pos = 10; P.jail = 1; st.again = false; st.dbl = 0; st.phase = 'end'; msg(st, '🚔 ' + nm(st, st.turn) + ' va a la cárcel'); };
-  const land = (st, noCard) => {
-    const s = st.turn, P = st.pl[s], i = P.pos, q = SQ[i];
-    st.phase = 'end';
-    if (q.t === 'prop' || q.t === 'st' || q.t === 'ut') {
-      const o = st.ow[i];
-      if (o < 0) { if (P.cash >= q.p) st.phase = 'buy'; else msg(st, nm(st, s) + ' no tiene para comprar ' + q.n); }
-      else if (o !== s) { const r = rent(st, i); msg(st, nm(st, s) + ' paga $' + r + ' a ' + nm(st, o) + ' (' + q.n + ')'); pay(st, s, o, r); }
-    } else if (q.t === 'tax') { msg(st, nm(st, s) + ' paga $' + q.a + ' de impuesto'); pay(st, s, -1, q.a); }
-    else if ((q.t === 'luck' || q.t === 'comm') && !noCard) card(st, q.t);
-    else if (q.t === 'gojail') jail(st);
-  };
-  const card = (st, kind) => {
-    const s = st.turn, P = st.pl[s], k = Math.floor(rand(st) * 8);
-    msg(st, '🃏 ' + nm(st, s) + ': ' + (kind === 'luck' ? LUCK : COMM)[k]);
-    const others = () => { const o = []; st.pl.forEach((p, i) => { if (i !== s && !p.out) o.push(i); }); return o; };
-    if (kind === 'luck') {
-      if (k === 0) { P.pos = 0; P.cash += 200; } else if (k === 1) jail(st); else if (k === 2) P.cash += 150; else if (k === 3) pay(st, s, -1, 100);
-      else if (k === 4) { P.pos = (P.pos + 37) % 40; land(st, true); }
-      else if (k === 5) { if (P.pos > 11) P.cash += 200; P.pos = 11; land(st, true); }
-      else if (k === 6) others().forEach(o => pay(st, o, s, 50));
-      else { let c = 0; for (let i = 0; i < 40; i++) if (st.ow[i] === s) c += st.hs[i] === 5 ? 100 : st.hs[i] * 25; pay(st, s, -1, c); }
-    } else {
-      if (k === 0) P.cash += 100; else if (k === 1) P.cash += 200; else if (k === 2) pay(st, s, -1, 50); else if (k === 3) P.cash += 45;
-      else if (k === 4) jail(st); else if (k === 5) pay(st, s, -1, 100); else if (k === 6) others().forEach(o => pay(st, o, s, 10)); else { P.pos = 0; P.cash += 200; }
-    }
-  };
-  const move = (st, n) => {
-    const P = st.pl[st.turn];
-    if (P.pos + n >= 40) { P.cash += 200; msg(st, nm(st, st.turn) + ' pasa por la SALIDA: +$200'); }
-    P.pos = (P.pos + n) % 40; land(st);
-  };
-  const doRoll = st => {
-    const s = st.turn, P = st.pl[s], d1 = 1 + Math.floor(rand(st) * 6), d2 = 1 + Math.floor(rand(st) * 6), dbl = d1 === d2;
-    st.d = [d1, d2];
-    msg(st, '🎲 ' + nm(st, s) + ' sacó ' + d1 + ' y ' + d2 + (dbl ? ' (¡dobles!)' : ''));
-    if (P.jail) {
-      if (dbl) { P.jail = 0; st.again = false; msg(st, nm(st, s) + ' sale de la cárcel con dobles'); move(st, d1 + d2); }
-      else { P.jail++; if (P.jail > 3) { pay(st, s, -1, 50); P.jail = 0; msg(st, nm(st, s) + ' paga $50 y sale'); if (!P.out) move(st, d1 + d2); } else { st.again = false; st.phase = 'end'; msg(st, nm(st, s) + ' sigue en la cárcel'); } }
-      return;
-    }
-    if (dbl) { st.dbl++; if (st.dbl >= 3) { msg(st, '3 dobles seguidos: ¡a la cárcel!'); jail(st); return; } st.again = true; } else { st.again = false; st.dbl = 0; }
-    move(st, d1 + d2);
-  };
-  const buildOpts = (st, s) => {
-    const out = [];
-    for (let c = 0; c < 8; c++) {
-      const G2 = grp(c);
-      if (!G2.every(j => st.ow[j] === s)) continue;
-      const mn = Math.min.apply(null, G2.map(j => st.hs[j]));
-      G2.forEach(j => { if (st.hs[j] < 5 && st.hs[j] <= mn) out.push(j); });
-    }
-    return out.sort((a, b) => SQ[a].h - SQ[b].h || a - b);
-  };
-  const act = (st, s, c, a) => {
-    if (st.over || s !== st.turn) return false;
-    const P = st.pl[s];
-    if (c === 'r' && st.phase === 'roll') doRoll(st);
-    else if (c === 'j' && st.phase === 'roll' && P.jail && P.cash >= 50) { pay(st, s, -1, 50); P.jail = 0; msg(st, nm(st, s) + ' paga $50 y sale de la cárcel'); }
-    else if (c === 'y' && st.phase === 'buy') { const q = SQ[P.pos]; if (P.cash < q.p) return false; P.cash -= q.p; st.ow[P.pos] = s; msg(st, '🏷 ' + nm(st, s) + ' compra ' + q.n + ' por $' + q.p); st.phase = 'end'; }
-    else if (c === 'n' && st.phase === 'buy') st.phase = 'end';
-    else if (c === 'h' && st.phase === 'end') { if (buildOpts(st, s).indexOf(a) < 0 || P.cash < SQ[a].h) return false; P.cash -= SQ[a].h; st.hs[a]++; msg(st, '🏗 ' + nm(st, s) + ' construye en ' + SQ[a].n); }
-    else if (c === 'e' && st.phase === 'end') { if (st.again && !P.out) st.phase = 'roll'; else nxt(st); }
-    else return false;
-    if (st.pl[st.turn].out && !st.over) nxt(st);
-    fin(st);
-    return true;
-  };
-  const botAct = st => {
-    const s = st.turn, P = st.pl[s];
-    if (st.phase === 'roll') return P.jail && P.cash > 700 ? ['j'] : ['r'];
-    if (st.phase === 'buy') { const q = SQ[P.pos]; const done = q.t === 'prop' && grp(q.c).every(j => j === P.pos || st.ow[j] === s); return P.cash - q.p >= 200 || done ? ['y'] : ['n']; }
-    if (P.cash > 500) { const b = buildOpts(st, s)[0]; if (b !== undefined && P.cash - SQ[b].h >= 300) return ['h', b]; }
-    return ['e'];
-  };
-  const nextAuto = st => (st.over || !st.bots[st.turn]) ? null : { k: 'bot' };
-  const runAuto = st => { const b = botAct(st); if (!act(st, st.turn, b[0], b[1])) { nxt(st); fin(st); } return true; };
-  const posRC = i => i <= 10 ? [10, 10 - i] : i <= 19 ? [20 - i, 0] : i <= 30 ? [0, i - 20] : [i - 30, 10];
-  const ICON = { go: '🏁', comm: '📦', luck: '❓', tax: '💸', st: '🚂', jail: '🔒', free: '🅿️', gojail: '🚔' };
-  const board = (G, U, seat) => {
-    const myTurn = seat >= 0 && G.turn === seat && !G.over;
-    let h = '<div class="mw"><div class="mb">';
-    for (let i = 0; i < 40; i++) {
-      const rc = posRC(i), q = SQ[i], o = G.ow[i];
-      const ic = q.t === 'prop' ? '$' + q.p : q.t === 'ut' ? (i === 12 ? '💡' : '💧') : ICON[q.t];
-      const toks = G.pl.map((p, s) => !p.out && p.pos === i ? '<i class="mk" style="background:' + PCOL[s] + '">' + (s + 1) + '</i>' : '').join('');
-      h += '<div class="mq" style="grid-row:' + (rc[0] + 1) + ';grid-column:' + (rc[1] + 1) + (o >= 0 ? ';box-shadow:inset 0 -3px 0 ' + PCOL[o] : '') + '" data-a="sq" data-i="' + i + '">' +
-        (q.t === 'prop' ? '<span class="mc" style="background:' + COL[q.c] + '"></span>' : '') + '<span class="mt">' + ic + '</span>' +
-        (G.hs[i] ? '<u class="mh">' + (G.hs[i] === 5 ? '★' : '▪'.repeat(G.hs[i])) + '</u>' : '') + (toks ? '<span class="mkr">' + toks + '</span>' : '') + '</div>';
-    }
-    h += '<div class="mcn"><div><b>MONOPOLIO<br>CUBANO 🇨🇺</b><br><span class="mdi">' + (G.d[0] ? '🎲 ' + G.d[0] + ' + ' + G.d[1] : '🎲') + '</span></div></div></div>';
-    h += '<div class="mps">' + G.pl.map((p, s) => '<div class="mp' + (G.turn === s && !G.over ? ' on' : '') + (p.out ? ' out' : '') + '"><i class="mk" style="background:' + PCOL[s] + '">' + (s + 1) + '</i><span>' + (G.bots[s] ? '🤖' : '👤') + esc(G.cfg.seats[s].name) + '</span><b>' + (p.out ? '💀' : '$' + p.cash) + '</b>' + (p.jail ? '🔒' : '') + '</div>').join('') + '</div>';
-    let info;
-    if (U.sq >= 0) {
-      const q = SQ[U.sq], o = G.ow[U.sq];
-      info = '<b>' + esc(q.n) + '</b>' + (q.p ? ' · $' + q.p : '') + (q.t === 'prop' ? ' · alquiler $' + q.r.join(' / $') + ' · casa $' + q.h : '') + (q.t === 'tax' ? ' · paga $' + q.a : '') + (o >= 0 ? ' · 👑 ' + esc(G.cfg.seats[o].name) : q.p ? ' · libre' : '');
-    } else info = G.msgs.slice(-3).map(esc).join('<br>');
-    h += '<div class="mi">' + (U.note ? esc(U.note) + '<br>' : '') + info + '</div><div class="dmact">';
-    if (myTurn) {
-      const P = G.pl[seat];
-      if (G.phase === 'roll') { h += '<button class="dmbt p" data-a="mr">🎲 Tirar dados</button>'; if (P.jail && P.cash >= 50) h += '<button class="dmbt" data-a="mj">💸 Pagar $50 y salir</button>'; }
-      else if (G.phase === 'buy') { const q = SQ[P.pos]; h += '<button class="dmbt p" data-a="my">🛒 Comprar ' + esc(q.n) + ' ($' + q.p + ')</button><button class="dmbt" data-a="mn">Pasar</button>'; }
-      else {
-        buildOpts(G, seat).filter(i => P.cash >= SQ[i].h).slice(0, 3).forEach(i => { h += '<button class="dmbt" data-a="mh" data-i="' + i + '">🏗 ' + esc(SQ[i].n.slice(0, 11)) + ' $' + SQ[i].h + '</button>'; });
-        h += '<button class="dmbt p" data-a="me">' + (G.again ? '🎲 Tirar otra vez (dobles)' : '✅ Terminar turno') + '</button>';
+    if (ch.toLowerCase() === 'p' && Math.abs(m.t - m.f) === 16) ep = (m.f + m.t) / 2;
+    const R = { 0: 'q', 7: 'k', 56: 'Q', 63: 'K' };
+    if (ch === 'K') c = c.replace(/[KQ]/g, '');
+    if (ch === 'k') c = c.replace(/[kq]/g, '');
+    [m.f, m.t].forEach(q => { if (R[q]) c = c.replace(R[q], ''); });
+    return { b, turn: 1 - me, c, ep, hm: ch.toLowerCase() === 'p' || cap ? 0 : st.hm + 1, last: [m.f, m.t], over: null, log: [] };
+  },
+  moves(st, s) {
+    if (st.over || s !== st.turn) return [];
+    const me = st.turn;
+    return this.gen(st).filter(m => { const n = this.play(st, m); return !attacked(n.b, n.b.indexOf(me ? 'k' : 'K'), 1 - me); });
+  },
+  go(st, s, m) {
+    const n = this.play(st, m), me = n.turn;
+    if (!this.moves(n, me).length) n.over = attacked(n.b, n.b.indexOf(me ? 'k' : 'K'), 1 - me) ? { w: s, why: 'jaque mate' } : { w: -1, why: 'tablas por ahogado' };
+    else if (n.hm >= 100 || n.b.filter(x => x !== '.').length === 2) n.over = { w: -1, why: 'tablas' };
+    return n;
+  },
+  bot(st, s) {
+    const V = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+    const ev = (b, me) => {
+      let v = 0;
+      for (let i = 0; i < 64; i++) {
+        const ch = b[i]; if (ch === '.') continue;
+        const k = ch.toLowerCase(), w = V[k] + (k === 'p' ? (isW(ch) ? 7 - (i >> 3) : i >> 3) * 4 : 0);
+        v += clr(ch) === me ? w : -w;
       }
-    } else h += '<span class="dmn">' + (G.over ? '🏁 Fin del juego' : seat < 0 ? '👀 Mirando' : '⏳ Turno de ' + esc(G.cfg.seats[G.turn].name)) + '</span>';
-    return h + '</div></div>';
-  };
-  const act2 = (G, U, seat, a, d) => {
-    if (a === 'sq') { U.sq = U.sq === +d.i ? -1 : +d.i; return null; }
-    U.sq = -1;
-    if (seat < 0 || G.turn !== seat || G.over) { U.note = 'Espera tu turno'; return null; }
-    const m = { mr: ['a', seat, 'r'], mj: ['a', seat, 'j'], my: ['a', seat, 'y'], mn: ['a', seat, 'n'], me: ['a', seat, 'e'], mh: ['a', seat, 'h', +d.i] }[a];
-    return m || null;
-  };
-  return {
-    newGame, nextAuto, runAuto, board, act: act2, entry: (st, e) => e[0] === 'a' && act(st, e[1], e[2], e[3]),
-    okEn: e => e[0] === 'a' && Number.isInteger(e[1]) && typeof e[2] === 'string' && e[2].length === 1 && (e[3] === undefined || Number.isInteger(e[3])),
-    head: G => 'Ronda ' + Math.min(G.rounds + 1, G.cfg.rounds) + ' de ' + G.cfg.rounds,
-    end: (G, seat) => [G.win === seat ? '🏆 ¡Ganaste el Monopolio!' : G.win < 0 ? '🏁 Fin' : '😅 Ganó ' + esc(G.cfg.seats[G.win].name), G.pl.map((p, s) => esc(G.cfg.seats[s].name) + ': ' + (p.out ? 'quebró' : '$' + worth(G, s))).join(' · ')],
-    delay: () => 1000, SQ, worth
-  };
-})();
+      return v;
+    };
+    let best = null, bv = -1e9;
+    this.moves(st, s).forEach(m => {
+      const n = this.play(st, m), rep = this.moves(n, n.turn);
+      let worst = 1e9;
+      if (!rep.length) worst = attacked(n.b, n.b.indexOf(n.turn ? 'k' : 'K'), 1 - n.turn) ? 1e5 : 0;
+      else rep.forEach(r => { const v = ev(this.play(n, r).b, s); if (v < worst) worst = v; });
+      const v = worst + Math.random() * 12;
+      if (v > bv) { bv = v; best = m; }
+    });
+    return best;
+  }
+};
 
-/* =====================================================================
-   SALA: asientos, red (Supabase), turnos de bots, interfaz
-   ===================================================================== */
-const INFO = {
-  dom: { name: 'Dominó cubano', icon: '🎲', n: 4, mod: DOM, lab: s => 'Equipo ' + (s % 2 ? 'B' : 'A') + ' · asiento ' + (s + 1), rules: 'Se juega con las 28 fichas (doble seis); cada jugador recibe 7. Empieza quien tiene el 6|6. En tu turno juegas una ficha que coincida con una punta; si no tienes, pasas. Gana la mano quien se queda sin fichas (dominó) o, si se tranca, el equipo con menos puntos. El equipo ganador suma los puntos de todas las fichas que quedan. Tu compañero se sienta enfrente.', intro: 'Hasta 4 jugadores. Equipos: asientos 1 y 3 contra 2 y 4. Los asientos vacíos los juegan 🤖 bots.' },
-  ajd: { name: 'Ajedrez', icon: '♟️', n: 2, mod: CHE, lab: s => s ? '⚫ Negras' : '⚪ Blancas', rules: 'Reglas oficiales: enroque, captura al paso, coronación (eliges la pieza), jaque mate y tablas. Toca una pieza para ver sus jugadas y toca la casilla destino. Usa 💡 para pedir una sugerencia.', intro: '2 jugadores. Si el otro asiento queda vacío juegas contra un 🤖 bot: ideal para entrenar.' },
-  mon: { name: 'Monopolio cubano', icon: '🏠', n: 4, mod: MON, lab: s => ['🔴', '🔵', '🟢', '🟠'][s] + ' Jugador ' + (s + 1), rules: 'Tira los dados, avanza y compra las propiedades libres. Si caes en una ajena pagas alquiler. Con todas las propiedades de un color puedes construir casas (alquiler más alto). Cárcel: paga $50 o intenta sacar dobles. Si no puedes pagar, quiebras. Gana el último en pie o el más rico al terminar las rondas.', intro: 'De 1 a 4 jugadores. Los asientos vacíos los juegan 🤖 bots.' }
-};
-let dlg = null, gk = '', GM = null, G = null, mySeat = -1, nm = 'Jugador', U = {}, lastLen = -1, tm = 0, ot = 0, iv = 0, ab = 0, turnKey = '', turnAt = 0;
-const net = { ch: null, ok: false, abs: {} };
-const resetU = () => { U = { sel: null, hint: null, note: '', pend: null, sq: -1 }; };
-const settle = (st, M) => { let n = 0, a; while ((a = M.nextAuto(st)) && n++ < 20000) M.runAuto(st, a); };
-const applyEntry = (st, e, M) => {
-  if (e[0] === 'b') { if (e[1] >= 0 && e[1] < st.bots.length) { st.bots[e[1]] = true; return true; } return false; }
-  settle(st, M); return !!M.entry(st, e);
-};
-const rebuild = (M, cfg, log) => { const st = M.newGame(cfg); st.anim = false; log.forEach(e => { if (applyEntry(st, e, M)) st.log.push(e); }); settle(st, M); st.anim = true; return st; };
-const okEn = (M, e) => Array.isArray(e) && (e[0] === 'b' ? Number.isInteger(e[1]) : M.okEn(e));
-const nSeats = () => INFO[gk].n;
-const send = d => { if (net.ch && net.ok) net.ch.send({ type: 'broadcast', event: 'g', payload: d }); };
-const track = () => { if (net.ch && net.ok) { try { net.ch.track({ seat: mySeat, n: nm }); } catch (e) {} } };
-const keys = () => net.ch ? Object.keys(net.ch.presenceState()) : [];
-const lobbySeats = () => {
-  const out = Array(nSeats()).fill(null), st = net.ch ? net.ch.presenceState() : {};
-  Object.keys(st).sort().forEach(k => {
-    const m = (st[k] || [])[0];
-    if (m && Number.isInteger(m.seat) && m.seat >= 0 && m.seat < out.length && !out[m.seat]) out[m.seat] = { key: k, name: String(m.n || 'Jugador').slice(0, 20) };
-  });
-  return out;
-};
-const lobbyHost = () => { const L = lobbySeats().filter(Boolean).map(o => o.key).sort(); return L[0] || ''; };
-const gameHost = () => {
-  if (!G) return '';
-  const pr = keys(), c = G.cfg.seats.map((s, i) => (!s.bot && !G.bots[i] && pr.indexOf(s.id) >= 0) ? s.id : '').filter(Boolean).sort();
-  return c[0] || '';
-};
-const addBot = i => {
-  if (!G || G.over || i < 0 || i >= G.bots.length || G.bots[i]) return;
-  const e = ['b', i]; applyEntry(G, e, GM); G.log.push(e);
-  send({ k: 'mv', gid: G.cfg.gid, log: G.log }); render(); sched();
-};
-const chkAbsent = () => {
-  if (!G || G.over || !net.ch || gameHost() !== me) return;
-  const pr = keys();
-  G.cfg.seats.forEach((s, i) => {
-    if (s.bot || G.bots[i] || pr.indexOf(s.id) >= 0) { net.abs[i] = 0; return; }
-    if (!net.abs[i]) net.abs[i] = Date.now(); else if (Date.now() - net.abs[i] > 4000) addBot(i);
-  });
-};
-const okCfg = c => c && typeof c.gid === 'string' && Number.isFinite(c.seed) && Array.isArray(c.seats) && c.seats.length === nSeats() && c.seats.every(s => s && typeof s.name === 'string');
-const adopt = (cfg, log) => {
-  if (!okCfg(cfg)) return;
-  cfg = { gid: String(cfg.gid).slice(0, 12), seed: cfg.seed | 0, target: Math.min(500, Math.max(10, +cfg.target || DOM_META)), rounds: Math.min(100, Math.max(5, +cfg.rounds || MON_RONDAS)), cash: Math.min(5000, Math.max(500, +cfg.cash || MON_DINERO)), seats: cfg.seats.map(s => ({ id: String(s.id || '').slice(0, 12), name: String(s.name).slice(0, 20), bot: !!s.bot })) };
-  G = rebuild(GM, cfg, (log || []).filter(e => okEn(GM, e))); lastLen = -1; resetU(); net.abs = {};
-  mySeat = cfg.seats.findIndex(s => !s.bot && s.id === me);
-  track(); render(); sched();
-};
-const onMv = d => {
-  if (!G || !d || G.cfg.gid !== d.gid || !Array.isArray(d.log) || !d.log.every(e => okEn(GM, e))) return;
-  let i = 0;
-  while (i < G.log.length && i < d.log.length && G.log[i].join() === d.log[i].join()) i++;
-  if (i < G.log.length) { if (d.log.length > i) { G = rebuild(GM, G.cfg, d.log); lastLen = -1; } }
-  else for (let j = G.log.length; j < d.log.length; j++) {
-    if (applyEntry(G, d.log[j], GM)) G.log.push(d.log[j]); else { G = rebuild(GM, G.cfg, d.log); lastLen = -1; break; }
+/* ---------- Monopolio cubano (24 casillas) ---------- */
+const SQ = [['Salida', 'o'], ['Callejón', 'p', 60, '#8d5a3b', 'm'], ['Suerte', 'c'], ['B. Obrero', 'p', 60, '#8d5a3b', 'm'], ['Malecón', 'p', 100, '#4fc3f7', 'c'], ['Bodega', 's', 150, '#9e9e9e', 's'],
+  ['Cárcel', 'j'], ['Vedado', 'p', 100, '#4fc3f7', 'c'], ['Suerte', 'c'], ['Miramar', 'p', 140, '#ec407a', 'r'], ['Playa', 'p', 140, '#ec407a', 'r'], ['Impuesto', 't', 100],
+  ['Parqueo', 'f'], ['H. Vieja', 'p', 180, '#fb8c00', 'n'], ['Suerte', 'c'], ['Trinidad', 'p', 180, '#fb8c00', 'n'], ['Viñales', 'p', 220, '#43a047', 'v'], ['Paladar', 's', 150, '#9e9e9e', 's'],
+  ['A la cárcel', 'g'], ['Cienfuegos', 'p', 220, '#43a047', 'v'], ['Suerte', 'c'], ['Varadero', 'p', 300, '#1e88e5', 'a'], ['Cayo Coco', 'p', 300, '#1e88e5', 'a'], ['Lujo', 't', 80]];
+const CARDS = [['Te llega una remesa: +150 💸', 'm', 150], ['Multa por ruido: -100 🔊', 'm', -100], ['Ganas en la bolita: +80 🎰', 'm', 80], ['Arreglas el almendrón: -60 🚗', 'm', -60],
+  ['Avanzas a Salida: +200 🏁', 'go'], ['Te llevan a la cárcel 🚔', 'j'], ['Cumpleaños: cada jugador te da 30 🎂', 'b']];
+const MAXR = 30;
+const MON = {
+  max: 4, name: 'Monopolio', ico: '🏦', info: 'Compra propiedades de Cuba, cobra alquiler y arruina a los demás. Dura 30 rondas.',
+  init: () => ({ pos: [0, 0, 0, 0], cash: [1000, 1000, 1000, 1000], own: {}, out: [false, false, false, false], jail: [0, 0, 0, 0], turn: 0, ph: 'roll', dice: [1, 1], round: 1, over: null, log: [] }),
+  worth(n, i) { return n.cash[i] + Object.keys(n.own).reduce((a, q) => a + (n.own[q] === i ? SQ[q][2] : 0), 0); },
+  rent(n, q) {
+    const S = SQ[q], o = n.own[q];
+    if (S[1] === 's') return 25 * Object.keys(n.own).filter(k => n.own[k] === o && SQ[k][1] === 's').length;
+    const set = SQ.map((x, i) => i).filter(i => SQ[i][4] === S[4]);
+    return Math.round(S[2] * .25) * (set.every(i => n.own[i] === o) ? 2 : 1);
+  },
+  pay(n, s, to, a) {
+    const have = n.cash[s]; n.cash[s] = have - a;
+    if (to >= 0) n.cash[to] += Math.max(0, Math.min(a, have));
+    if (n.cash[s] < 0) {
+      n.out[s] = true; n.cash[s] = 0; n.log.push('{' + s + '} quiebra 💥');
+      Object.keys(n.own).forEach(q => { if (n.own[q] === s) delete n.own[q]; });
+    }
+  },
+  nxt(n, s) {
+    n.ph = 'roll';
+    const alive = [0, 1, 2, 3].filter(i => !n.out[i]);
+    if (alive.length < 2) { n.over = { w: alive[0], why: 'último en pie' }; return n; }
+    let t = s;
+    do { t = (t + 1) % 4; } while (n.out[t]);
+    if (t <= s) n.round++;
+    if (n.round > MAXR) {
+      const w = alive.reduce((a, i) => this.worth(n, i) > this.worth(n, a) ? i : a);
+      n.over = { w, why: 'más rico tras ' + MAXR + ' rondas' };
+      return n;
+    }
+    n.turn = t;
+    return n;
+  },
+  moves(st, s) {
+    if (st.over || s !== st.turn) return [];
+    if (st.ph === 'roll') return [{ k: 'roll' }];
+    return (st.cash[s] >= SQ[st.pos[s]][2] ? [{ k: 'buy' }] : []).concat([{ k: 'no' }]);
+  },
+  go(st, s, m) {
+    const n = JSON.parse(J(st)), L = t => n.log.push(t);
+    n.log = n.log.slice(-4);
+    if (m.k === 'buy') { const q = n.pos[s]; n.cash[s] -= SQ[q][2]; n.own[q] = s; L('{' + s + '} compra ' + SQ[q][0] + ' 🏷️'); return this.nxt(n, s); }
+    if (m.k !== 'roll') return this.nxt(n, s);
+    const a = 1 + rnd(6), b = 1 + rnd(6); n.dice = [a, b];
+    if (n.jail[s]) { n.jail[s] = 0; L('{' + s + '} pierde el turno (cárcel)'); return this.nxt(n, s); }
+    let p = n.pos[s] + a + b;
+    if (p >= 24) { p -= 24; n.cash[s] += 200; L('{' + s + '} pasa por Salida +200'); }
+    n.pos[s] = p;
+    const Q = SQ[p], o = n.own[p];
+    L('{' + s + '} cae en ' + Q[0]);
+    if (Q[1] === 'p' || Q[1] === 's') {
+      if (o === undefined) { if (n.cash[s] >= Q[2]) { n.ph = 'buy'; return n; } }
+      else if (o !== s) { const r = this.rent(n, p); L('{' + s + '} paga ' + r + ' a {' + o + '}'); this.pay(n, s, o, r); }
+    } else if (Q[1] === 't') { L('{' + s + '} paga impuesto ' + Q[2]); this.pay(n, s, -1, Q[2]); }
+    else if (Q[1] === 'g') { n.pos[s] = 6; n.jail[s] = 1; L('{' + s + '} va a la cárcel 🚔'); }
+    else if (Q[1] === 'c') {
+      const c = CARDS[rnd(CARDS.length)]; L('🃏 ' + c[0]);
+      if (c[1] === 'm') { if (c[2] >= 0) n.cash[s] += c[2]; else this.pay(n, s, -1, -c[2]); }
+      else if (c[1] === 'go') { n.pos[s] = 0; n.cash[s] += 200; }
+      else if (c[1] === 'j') { n.pos[s] = 6; n.jail[s] = 1; }
+      else [0, 1, 2, 3].forEach(i => { if (i !== s && !n.out[i]) this.pay(n, i, s, 30); });
+    }
+    return this.nxt(n, s);
+  },
+  bot(st, s) {
+    const m = this.moves(st, s);
+    if (st.ph === 'buy' && m[0].k === 'buy' && (st.cash[s] - SQ[st.pos[s]][2] >= 120 || Math.random() < .3)) return m[0];
+    return m[m.length - 1];
   }
-  resetU(); render(); sched();
 };
-const onMsg = d => {
-  if (!d) return;
-  if (d.k === 'hello') { if (G && gameHost() === me) send({ k: 'full', cfg: G.cfg, log: G.log }); return; }
-  if (d.k === 'full') { if (!G || G.over) adopt(d.cfg, d.log); return; }
-  if (d.k === 'start') { if (G && !G.over && !(G.log.length === 0 && d.cfg && String(d.cfg.gid) < G.cfg.gid)) return; adopt(d.cfg, []); return; }
-  if (d.k === 'mv') onMv(d);
+const ENG = { domino: DOM, ajedrez: CHS, monopolio: MON };
+/*ENG-END*/
+
+/* ---------- Estado de la sesión de mesa ---------- */
+const me = Math.random().toString(36).slice(2, 8);
+let X = null, ov = null, dlg = null, frozen = false;
+const myName = () => ((g('tyn') || {}).textContent || '').split(' · ')[0].replace(/^@/, '').trim() || 'Jugador';
+const roomOf = () => {
+  const s = (g('tyn') || {}).textContent || '';
+  let m = s.match(/Servidor (\d+)/); if (m) return 'pub' + m[1];
+  m = s.match(/🔒 (\S+)/); return m ? 'p' + m[1] : null;
 };
-const onPres = () => {
-  if (!G && mySeat >= 0) {
-    const L = lobbySeats();
-    if (L[mySeat] && L[mySeat].key !== me) { mySeat = -1; track(); U.note = 'Ese asiento ya estaba ocupado'; }
-  }
-  render(); chkAbsent();
+const mySeat = () => X ? X.seats.findIndex(s => s.id === me) : -1;
+const fmt = t => esc(t).replace(/\{(\d)\}/g, (m, i) => TK[i] + ' ' + esc(X.seats[i] ? X.seats[i].n : 'J' + (+i + 1)));
+
+const bc = () => { if (X && X.ch && X.host && X.st) X.ch.send({ type: 'broadcast', event: 'st', payload: { st: X.st, seats: X.seats, host: me } }); };
+const run = () => {
+  if (!X) return;
+  clearTimeout(X.tm);
+  if (!X.host || !X.st || X.st.over) return;
+  const s = X.seats[X.st.turn];
+  if (s && s.bot) X.tm = setTimeout(() => {
+    if (!X || !X.st || X.st.over) return;
+    const G = ENG[X.game], t = X.st.turn;
+    applyMove(t, G.bot(X.st, t));
+  }, BOT_MS);
 };
-const disc = () => { if (net.ch) { try { sb.removeChannel(net.ch); } catch (e) {} } net.ch = null; net.ok = false; };
-const connect = code => {
-  disc();
-  net.ch = sb.channel('vkd-' + gk + '-' + code, { config: { broadcast: { self: false }, presence: { key: me } } })
-    .on('presence', { event: 'sync' }, onPres)
-    .on('broadcast', { event: 'g' }, m => onMsg(m.payload))
-    .subscribe(s => { if (s === 'SUBSCRIBED') { net.ok = true; track(); send({ k: 'hello' }); render(); } });
+const applyMove = (seat, m) => {
+  if (!X || !X.st || X.st.over || seat !== X.st.turn || !m) return false;
+  const G = ENG[X.game];
+  if (!G.moves(X.st, seat).some(q => J(q) === J(m))) return false;
+  X.st = G.go(X.st, seat, m); X.sel = null; X.pick = null;
+  bc(); draw(); run();
+  return true;
 };
-const sit = s => {
-  const L = lobbySeats();
-  if (L[s] && L[s].key !== me) { U.note = 'Asiento ocupado'; return render(); }
-  mySeat = s; U.note = ''; track(); render();
+const play = m => {
+  if (!X || !X.st) return;
+  const s = mySeat();
+  X.pick = null; X.sel = null;
+  if (X.host) applyMove(s, m);
+  else if (X.ch) X.ch.send({ type: 'broadcast', event: 'mv', payload: { i: me, m } });
 };
 const start = () => {
-  const off = !net.ch, n = nSeats(), L = off ? [{ key: me, name: nm }].concat(Array(n - 1).fill(null)) : lobbySeats();
-  if (!L.some(Boolean)) return;
-  const seats = L.map((o, i) => o ? { id: o.key, name: o.name, bot: false } : { id: '', name: BOTN[i], bot: true });
-  const cfg = { gid: Math.random().toString(36).slice(2, 8), seed: Math.floor(Math.random() * 2e9), seats, target: DOM_META, rounds: MON_RONDAS, cash: MON_DINERO };
-  adopt(cfg, []); send({ k: 'start', cfg });
+  if (!X) return;
+  const G = ENG[X.game], hs = X.humans.slice(0, G.max);
+  X.seats = Array.from({ length: G.max }, (_, i) => hs[i] ? { id: hs[i].id, n: hs[i].n } : { bot: 1, n: '🤖 ' + BOTN[i] });
+  X.host = true; X.hostId = me; X.st = G.init(); X.msg = ''; X.sel = null; X.pick = null;
+  bc(); draw(); run();
 };
-const humanEntry = en => {
-  if (!G || !applyEntry(G, en, GM)) { render(); return; }
-  G.log.push(en); resetU();
-  send({ k: 'mv', gid: G.cfg.gid, log: G.log }); render(); sched();
+const onState = p => {
+  if (!X || !p || !p.st) return;
+  if (X.host && p.host !== me) { if (p.host < me) { X.host = false; clearTimeout(X.tm); } else return; }
+  X.st = p.st; X.seats = p.seats; X.hostId = p.host; X.sel = null; X.pick = null;
+  if (p.host !== me) X.host = false;
+  draw();
 };
-const sched = () => {
-  clearTimeout(tm);
-  if (!G || G.over) return;
-  const a = GM.nextAuto(G); if (!a) return;
-  const wait = Math.max(GM.delay(a), (G.uiUntil || 0) - Date.now());
-  tm = setTimeout(() => {
-    if (!G) return;
-    const b = GM.nextAuto(G);
-    if (b) GM.runAuto(G, b);
-    render(); sched();
-  }, wait);
+const onMove = p => {
+  if (!X || !X.host || !X.st || !p) return;
+  const s = X.seats.findIndex(q => q.id === p.i);
+  if (s >= 0) applyMove(s, p.m);
+};
+const sync = () => {
+  if (!X || !X.ch) return;
+  const st = X.ch.presenceState();
+  X.humans = Object.keys(st).sort().map(k => ({ id: k, n: ((st[k] || [])[0] || {}).n || 'Jugador' }));
+  if (X.st && !X.host && X.hostId && !X.humans.some(h => h.id === X.hostId)) { X.st = null; X.msg = 'El anfitrión salió: partida cerrada.'; }
+  draw();
+};
+const leave = () => {
+  if (X) { clearTimeout(X.tm); if (X.ch) { try { sb.removeChannel(X.ch); } catch (e) {} } }
+  X = null;
+};
+const open = game => {
+  leave();
+  const room = roomOf();
+  X = { game, room, seats: [], humans: [], st: null, host: false, sel: null, pick: null, msg: '' };
+  if (room && typeof sb !== 'undefined' && sb) {
+    const ch = X.ch = sb.channel('vkg-' + room + '-' + game, { config: { broadcast: { self: false }, presence: { key: me } } });
+    ch.on('presence', { event: 'sync' }, sync)
+      .on('broadcast', { event: 'st' }, m => onState(m.payload))
+      .on('broadcast', { event: 'mv' }, m => onMove(m.payload))
+      .on('broadcast', { event: 'rq' }, () => { if (X && X.host) bc(); })
+      .subscribe(s => {
+        if (s === 'SUBSCRIBED' && X && X.ch === ch) { ch.track({ n: myName() }); ch.send({ type: 'broadcast', event: 'rq', payload: {} }); }
+      });
+  } else X.humans = [{ id: me, n: myName() }];
+  draw();
 };
 
+/* ---------- Vistas ---------- */
+const half = n => `<b>${[0, 1, 2, 3, 4, 5, 6, 7, 8].map(i => `<i${PIPS[n].includes(i) ? ' class="on"' : ''}></i>`).join('')}</b>`;
+const tile = (t, cls) => `<span class="vgt ${cls || ''}">${half(t[0])}${half(t[1])}</span>`;
+const GL = { k: '♚', q: '♛', r: '♜', b: '♝', n: '♞', p: '♟' };
+const seatN = i => esc(X.seats[i] ? X.seats[i].n : 'J' + (i + 1));
+
+const vDom = (st, ms, mv) => {
+  const L = st.board.length ? st.board[0][0] : -1, R = st.board.length ? st.board[st.board.length - 1][1] : -1;
+  let h = `<div class="vgo">${[0, 1, 2, 3].map(i => `<div class="vgc${st.turn === i && !st.over ? ' on' : ''}${i === ms ? ' me' : ''}"><b>${seatN(i)}</b><small>Pareja ${i % 2 ? 'B' : 'A'} · ${st.hands[i].length} fichas</small></div>`).join('')}</div>`;
+  h += `<div class="vgbr" id="vgbr">${st.board.map(t => tile(t, t[0] === t[1] ? 'd' : '')).join('') || '<em>Mesa vacía</em>'}</div>`;
+  if (st.board.length) h += `<p class="vgp2">Puntas: <b>${L}</b> (izquierda) · <b>${R}</b> (derecha)</p>`;
+  if (ms >= 0) {
+    h += `<div class="vgh">${st.hands[ms].map((t, i) => `<button class="vgt v${mv.some(m => m.k === 'p' && m.i === i) ? ' ok' : ''}${X.pick === i ? ' sel' : ''}" data-d="${i}">${half(t[0])}${half(t[1])}</button>`).join('')}</div>`;
+    if (mv.length && mv[0].k === 'x') h += `<button class="vgbtn big" data-mv="${esc(J(mv[0]))}">Pasar (no tienes ficha)</button>`;
+    if (X.pick != null) h += `<div class="vgrow">${mv.filter(m => m.i === X.pick).map(m => `<button class="vgbtn" data-mv="${esc(J(m))}">${m.s === 0 ? '◀ Izquierda (' + L + ')' : 'Derecha (' + R + ') ▶'}</button>`).join('')}</div>`;
+  }
+  return h + `<p class="vgp2">${st.log.map(fmt).join(' · ')}</p>`;
+};
+
+const vChess = (st, ms, mv) => {
+  const flip = ms === 1, sel = X.sel, tg = sel != null ? mv.filter(m => m.f === sel).map(m => m.t) : [];
+  const ks = st.b.indexOf(st.turn ? 'k' : 'K'), chk = !st.over && attacked(st.b, ks, 1 - st.turn);
+  let h = `<div class="vgo">${[0, 1].map(i => `<div class="vgc${st.turn === i && !st.over ? ' on' : ''}${i === ms ? ' me' : ''}"><b>${seatN(i)}</b><small>${i ? '⚫ Negras' : '⚪ Blancas'}</small></div>`).join('')}</div>`;
+  if (chk) h += '<p class="vgw">⚠️ ¡Jaque!</p>';
+  h += '<div class="vgch">';
+  for (let k = 0; k < 64; k++) {
+    const i = flip ? 63 - k : k, ch = st.b[i], r = i >> 3, c = i & 7;
+    h += `<button class="vgq ${(r + c) % 2 ? 'dk' : 'lt'}${sel === i ? ' sel' : ''}${st.last && (st.last[0] === i || st.last[1] === i) ? ' lm' : ''}${tg.includes(i) ? ' tg' : ''}" data-sq="${i}">${ch === '.' ? '' : `<span class="${isW(ch) ? 'pw' : 'pb'}">${GL[ch.toLowerCase()]}</span>`}</button>`;
+  }
+  return h + '</div>';
+};
+
+const vMon = (st, ms, mv) => {
+  const pos = i => i <= 6 ? [1, i + 1] : i <= 11 ? [i - 5, 7] : i <= 18 ? [7, 7 - (i - 12)] : [7 - (i - 18), 1];
+  let h = '<div class="vgmb">';
+  SQ.forEach((q, i) => {
+    const [r, c] = pos(i), o = st.own[i], tk = [0, 1, 2, 3].filter(j => st.pos[j] === i && !st.out[j]).map(j => TK[j]).join('');
+    h += `<div class="vgm" style="grid-row:${r};grid-column:${c}">${q[3] ? `<i style="background:${q[3]}"></i>` : ''}<small>${q[0]}</small><span>${o !== undefined ? '<u>' + TK[o] + '</u>' : (q[2] ? '$' + q[2] : '')}${tk}</span></div>`;
+  });
+  h += `<div class="vgmc"><div class="vgdice">🎲 ${st.dice[0]} + ${st.dice[1]}</div><small>Ronda ${Math.min(st.round, MAXR)}/${MAXR}</small></div></div>`;
+  h += `<div class="vgo">${[0, 1, 2, 3].map(i => `<div class="vgc${st.turn === i && !st.over ? ' on' : ''}${i === ms ? ' me' : ''}${st.out[i] ? ' out' : ''}"><b>${TK[i]} ${seatN(i)}</b><small>$${st.cash[i]} · valor $${MON.worth(st, i)}</small></div>`).join('')}</div>`;
+  if (mv.length) {
+    const q = SQ[st.pos[ms]];
+    h += st.ph === 'roll' ? `<button class="vgbtn big" data-mv="${esc(J(mv[0]))}">🎲 Tirar los dados</button>`
+      : `<p class="vgp2">Estás en <b>${q[0]}</b> (precio $${q[2]})</p><div class="vgrow">${mv.map(m => `<button class="vgbtn" data-mv="${esc(J(m))}">${m.k === 'buy' ? '🏷️ Comprar' : 'No comprar'}</button>`).join('')}</div>`;
+  }
+  return h + `<p class="vgp2">${st.log.map(fmt).join('<br>')}</p>`;
+};
+const VIEW = { domino: vDom, ajedrez: vChess, monopolio: vMon };
+
+const resText = st => {
+  const o = st.over;
+  if (X.game === 'domino') return o.w < 0 ? '🤝 Empate' : `🏆 Ganó la pareja ${o.w ? 'B' : 'A'} (${seatN(o.w)} y ${seatN(o.w + 2)}) · ${o.why}`;
+  return o.w < 0 ? `🤝 ${o.why}` : `🏆 Ganó ${seatN(o.w)} · ${o.why}`;
+};
+const menu = () => `<div class="vgtop"><h2>🎲 Mesas de la plaza</h2><button class="vgx2" data-a="close">✕</button></div>
+<p class="vgp2">Mientras estás en la mesa tu granja queda en pausa: no gastas hambre, sed ni energía. Si falta gente, juegan bots 🤖.</p>
+${['domino', 'ajedrez', 'monopolio'].map(k => `<button class="vgcard" data-g="${k}"><span>${ENG[k].ico}</span><div><b>${ENG[k].name}</b><small>${ENG[k].info}</small></div></button>`).join('')}`;
 const lobby = () => {
-  const I = INFO[gk], n = I.n;
-  if (net.ch && !net.ok) return '<div class="dml"><p class="dmn">🔌 Conectando a la mesa…</p></div>';
-  const off = !net.ch, L = off ? [{ key: me, name: nm }].concat(Array(n - 1).fill(null)) : lobbySeats();
-  const host = off || lobbyHost() === me, seated = off || mySeat >= 0;
-  let h = '<div class="dml"><h3>' + I.icon + ' ' + I.name + '</h3><p class="dmn">' + I.intro + ' Mientras juegas <b>no se gasta tu hambre, sed ni energía</b>.</p>';
-  for (let s = 0; s < n; s++) {
-    const o = L[s], mine = !!o && o.key === me;
-    h += '<div class="dmseat"><i>' + (s + 1) + '</i><div><b>' + (o ? esc(o.name) + (mine ? ' (tú)' : '') : '🤖 ' + BOTN[s] + ' (bot)') + '</b><small>' + I.lab(s) + '</small></div>' +
-      (off ? '' : mine ? '<button class="dmbt" data-a="stand">Levantarme</button>' : !o ? '<button class="dmbt p" data-a="sit" data-s="' + s + '">Sentarme</button>' : '') + '</div>';
-  }
-  if (U.note) h += '<p class="dmn" style="color:#ffd84a">' + esc(U.note) + '</p>';
-  if (!seated) h += '<p class="dmn">Siéntate en un asiento libre para jugar.</p>';
-  else if (host) h += '<button class="dmbt p big" data-a="start">▶ Empezar partida</button>';
-  else h += '<p class="dmn">⏳ Esperando a que empiece el anfitrión…</p>';
-  return h + '<details class="dmr"><summary>📖 Reglas</summary><p>' + I.rules + '</p></details></div>';
+  const G = ENG[X.game], hs = X.humans, first = !X.ch || (hs[0] && hs[0].id === me);
+  return `<div class="vgtop"><button class="vgx2" data-a="leave">←</button><h2>${G.ico} ${G.name}</h2></div><p class="vgp2">${G.info}</p>
+${X.msg ? `<p class="vgw">${esc(X.msg)}</p>` : ''}
+${!hs.length ? '<p class="vgp2">Conectando con la mesa…</p>' : `<div class="vgs">${Array.from({ length: G.max }, (_, i) => hs[i] ? `<div>👤 <b>${esc(hs[i].n)}</b>${hs[i].id === me ? ' (tú)' : ''}</div>` : '<div class="bt">🤖 Bot · entra al empezar</div>').join('')}</div>
+${hs.length > G.max ? `<p class="vgp2">En espera: ${hs.slice(G.max).map(h => esc(h.n)).join(', ')}</p>` : ''}
+${first ? `<button class="vgbtn big" data-a="start">▶ Empezar${hs.length < G.max ? ' (los huecos los llenan bots)' : ''}</button>` : '<p class="vgp2">Esperando a que el primer jugador empiece…</p>'}`}`;
 };
-const gameHtml = () => {
-  let h = '<div class="dmwrap">' + GM.board(G, U, mySeat) + '</div>';
-  const key = G.turn + '|' + G.log.length + '|' + (G.phase || '') + '|' + (G.msgs ? G.msgs.length : 0) + '|' + (G.chain ? G.chain.length + ':' + G.passes : 0) + '|' + (G.pos ? G.pos.full + ':' + G.pos.turn : 0);
-  if (key !== turnKey) { turnKey = key; turnAt = Date.now(); }
-  if (!G.over && !G.bots[G.turn] && G.turn !== mySeat && net.ch && gameHost() === me && Date.now() - turnAt > 40000) h += '<button class="dmbt dmrb" data-a="bot">🤖 Cambiar a ' + esc(G.cfg.seats[G.turn].name) + ' por bot</button>';
-  if (G.over) { const e = GM.end(G, mySeat); h += '<div class="dmov"><div class="dmq"><h3>' + e[0] + '</h3><p class="dmn">' + e[1] + '</p><button class="dmbt p big" data-a="back">Volver a la mesa</button></div></div>'; }
-  return h;
+const table = () => {
+  const G = ENG[X.game], st = X.st, ms = mySeat(), mv = ms >= 0 ? G.moves(st, ms) : [];
+  const stat = st.over ? '' : `<p class="vgst">${ms < 0 ? '👀 Mirando la partida' : ms === st.turn ? '🟢 ¡Tu turno!' : '⏳ Turno de ' + seatN(st.turn)}</p>`;
+  const end = st.over ? `<div class="vgres">${resText(st)}</div>${X.host ? '<button class="vgbtn big" data-a="start">🔁 Revancha</button>' : ''}` : '';
+  return `<div class="vgtop"><button class="vgx2" data-a="leave">←</button><h2>${G.ico} ${G.name}</h2></div>${stat}${VIEW[X.game](st, ms, mv)}${end}`;
 };
-const render = () => {
-  const b = g('dmb0'); if (!b || !dlg || !dlg.open) return;
-  const old = g('dmch0'), sl = old ? old.scrollLeft : null;
-  b.innerHTML = G ? gameHtml() : lobby();
-  g('dmsc').textContent = G ? ' · ' + GM.head(G) : '';
-  if (G && gk === 'dom') {
-    const ch = g('dmch0'), st = ch && ch.querySelector('[data-st]');
-    if (ch && st) { if (sl != null && G.chain.length === lastLen) ch.scrollLeft = sl; else ch.scrollLeft = st.offsetLeft - ch.clientWidth / 2 + st.offsetWidth / 2; }
-    lastLen = G.chain.length;
-  }
-  clearTimeout(ot);
-  if (G && !G.over && G.uiUntil > Date.now()) ot = setTimeout(render, G.uiUntil - Date.now() + 60);
+function draw() {
+  if (!ov || ov.hidden) return;
+  const old = g('vgbr'), sl = old ? old.scrollLeft : null, top = ov.scrollTop;
+  ov.innerHTML = `<div class="vgi">${!X ? menu() : !X.st ? lobby() : table()}</div>`;
+  const b = g('vgbr');
+  if (b) b.scrollLeft = sl == null ? (b.scrollWidth - b.clientWidth) / 2 : sl;
+  ov.scrollTop = top;
+}
+const setOv = on => { if (!ov) return; ov.hidden = !on; frozen = on; if (on) { X = null; draw(); } else leave(); };
+
+/* ---------- Toques ---------- */
+const tapDom = i => {
+  const st = X && X.st, ms = mySeat();
+  if (!st || ms !== st.turn) return;
+  const t = DOM.moves(st, ms).filter(m => m.i === i);
+  if (!t.length) return;
+  const same = st.board.length && st.board[0][0] === st.board[st.board.length - 1][1];
+  if (t.length === 1) play(t[0]); else if (same) play(t[1]); else { X.pick = i; draw(); }
+};
+const tapChess = sq => {
+  const st = X && X.st, ms = mySeat();
+  if (!st || ms !== st.turn) return;
+  const mv = CHS.moves(st, ms);
+  if (X.sel != null) { const m = mv.find(q => q.f === X.sel && q.t === sq); if (m) return play(m); }
+  X.sel = mv.some(q => q.f === sq) ? sq : null;
+  draw();
 };
 
-const css = `
-dialog.dmd{width:100vw;max-width:none;height:100vh;height:100dvh;max-height:none;margin:0;inset:0;padding:0;border:0;border-radius:0;background:radial-gradient(120% 90% at 50% 15%,#1d8056,#0a3b2b 72%);color:#fff;overflow:hidden;flex-direction:column;touch-action:manipulation;user-select:none;-webkit-user-select:none}
-dialog.dmd[open]{display:flex}
-dialog.dmd::backdrop{background:#000}
-.dmh{display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top) + 10px) 12px 6px}
-.dmh b{flex:1;font-size:15px;letter-spacing:.06em}
-.dmh small{display:block;margin-top:2px;font-weight:600;color:#bfe9d3;font-size:11px;letter-spacing:0}
-.dmx{flex:none;width:40px;height:40px;border-radius:50%;border:1px solid #ffffff66;background:#0008;color:#fff;font:800 16px Montserrat,sans-serif;cursor:pointer}
-.dmbody{flex:1;min-height:0;display:flex;flex-direction:column;position:relative}
-.dmwrap{flex:1;min-height:0;display:flex;flex-direction:column;overflow-y:auto;overflow-x:hidden}
-.dms{display:flex;justify-content:center;gap:8px;padding:0 12px 6px}
-.dmp{flex:1;max-width:150px;padding:7px 6px;border-radius:14px;background:#00000066;border:2px solid transparent;text-align:center;font-size:11px;font-weight:700;line-height:1.3;overflow:hidden}
-.dmp.on{border-color:#ffd84a;background:#ffd84a22}
-.dmp small{display:block;color:#bfe9d3;font-weight:600}
-.dmp .n{display:block;font-size:12px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-.dmi{text-align:center;font-weight:800;font-size:13px;padding:3px 12px;min-height:22px;color:#ffe9a0}
-.dme{display:flex;justify-content:center;gap:26px;font-weight:800;font-size:15px;color:#ffd84a;padding:2px 0}
-.dmch{flex:1;min-height:90px;overflow-x:auto;overflow-y:hidden;display:flex;align-items:center;-webkit-overflow-scrolling:touch;touch-action:pan-x}
-.dmin{display:flex;align-items:center;gap:2px;padding:10px 50vw;flex:none}
-.dmin .dt{--s:24px}
-.dmb{padding:0 10px calc(env(safe-area-inset-bottom) + 10px);text-align:center}
-.dmact{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;min-height:40px;margin-bottom:10px;padding:0 8px}
-.dmbt{padding:10px 14px;border-radius:12px;border:1px solid #ffffff55;background:#000a;color:#fff;font:800 12px Montserrat,sans-serif;cursor:pointer}
-.dmbt.p{background:#ffb300;border-color:#ffb300;color:#241800}
-.dmbt.big{display:block;width:100%;margin-top:14px;padding:14px;font-size:14px}
-.dmrb{position:absolute;left:10px;right:10px;top:4px;z-index:3;background:#b8321f}
-.dmhand{display:flex;justify-content:center;gap:6px;padding-top:16px}
-.dmhand .dt{--s:38px;cursor:pointer;opacity:.5}
-.dmhand .dt.ok{opacity:1;box-shadow:0 0 0 3px #6dff9b,0 2px 0 #6f6a54}
-.dmhand .dt.sel{transform:translateY(-14px)}
-.dmhand .dt.hint{box-shadow:0 0 0 3px #ffd84a,0 0 16px #ffd84a;opacity:1}
-.dt{--s:30px;display:inline-flex;flex:none;background:#f6f2e6;border-radius:6px;border:1px solid #8a846c;box-shadow:0 2px 0 #6f6a54}
-.dt.h{flex-direction:row}.dt.v{flex-direction:column}
-.dt .sp{flex:none;background:#b9b39a}
-.dt.h .sp{width:2px;margin:4px 0}.dt.v .sp{height:2px;margin:0 4px}
-.dt .dh2{display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);width:var(--s);height:var(--s);padding:calc(var(--s)*.14);box-sizing:border-box}
-.dt .dh2 i{display:block;width:100%;height:100%;border-radius:50%}
-.dt .dh2 i.p{background:#1d1d22;transform:scale(.75)}
-.dmov{position:absolute;inset:0;z-index:5;background:#000d;display:grid;place-items:center;padding:16px;overflow:auto}
-.dmq{width:min(420px,100%);max-height:100%;overflow:auto;padding:18px;border-radius:22px;background:#10231b;border:1px solid #2f7a58;text-align:center}
-.dmq h3{font-size:22px;margin:0 0 6px}
-.dmq .dt{--s:18px}
-.dmrow{display:flex;gap:4px;justify-content:center;flex-wrap:wrap;margin:3px 0 8px}
-.dml{flex:1;overflow:auto;padding:6px 16px calc(env(safe-area-inset-bottom) + 16px);touch-action:pan-y}
-.dml h3{font-size:22px;margin:6px 0}
-.dmn{margin:6px 0;color:#cfeedd;font-size:13px;line-height:1.5}
-.dmseat{display:flex;align-items:center;gap:12px;padding:12px;margin-top:8px;border-radius:16px;background:#00000055;border:1px solid #ffffff22;text-align:left}
-.dmseat i{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#ffd84a;color:#241800;font:800 15px Montserrat,sans-serif;font-style:normal}
-.dmseat b{display:block;font-size:14px}
-.dmseat small{color:#bfe9d3;font-size:11px}
-.dmseat button{margin-left:auto}
-.dmr{margin-top:14px;color:#cfeedd;font-size:13px;line-height:1.5}
-.dmr summary{cursor:pointer;font-weight:800}
-.chb{display:grid;grid-template-columns:repeat(8,1fr);width:min(96vw,54vh);aspect-ratio:1;margin:4px auto;border:3px solid #5a3a1e;border-radius:6px;overflow:hidden;flex:none}
-.chs{display:grid;place-items:center;position:relative;font-size:min(9.4vw,5.4vh);line-height:1;cursor:pointer}
-.chs.l{background:#f0d9b5}.chs.d{background:#b58863}
-.chs.sel{background:#f6f669!important}
-.chs.lm{box-shadow:inset 0 0 0 100px #ffd84a55}
-.chs.tg::after{content:"";position:absolute;width:30%;height:30%;border-radius:50%;background:#1b5e2099}
-.chs.ck{background:#ff5252!important}
-.chs.ht{box-shadow:inset 0 0 0 3px #00e5ff}
-.chs b{font-weight:400;pointer-events:none}
-.chs b.wp{color:#fff;text-shadow:0 0 2px #000,0 0 2px #000,0 1px 2px #000}
-.chs b.bp{color:#111}
-.mw{display:flex;flex-direction:column;align-items:center}
-.mb{display:grid;grid-template-columns:repeat(11,1fr);grid-template-rows:repeat(11,1fr);width:min(96vw,48vh);aspect-ratio:1;margin:4px auto;background:#cde8d0;border:2px solid #14532d;color:#111;flex:none}
-.mq{position:relative;border:1px solid #14532d55;background:#eef8ef;display:flex;flex-direction:column;overflow:hidden;cursor:pointer;line-height:1;min-width:0}
-.mq .mc{height:24%;flex:none}
-.mq .mt{flex:1;display:grid;place-items:center;font-weight:800;font-size:min(2.2vw,1.2vh);text-align:center}
-.mq .mh{position:absolute;top:24%;left:1px;font-size:6px;color:#16a34a;text-decoration:none;font-weight:800}
-.mq .mkr{position:absolute;left:0;right:0;bottom:0;display:flex;justify-content:center;flex-wrap:wrap;gap:1px}
-.mk{display:inline-grid;place-items:center;width:12px;height:12px;border-radius:50%;border:1px solid #fff;color:#fff;font:800 7px/1 Montserrat,sans-serif;font-style:normal}
-.mcn{grid-row:2/11;grid-column:2/11;display:grid;place-items:center;text-align:center;background:radial-gradient(#d7f3dd,#a9dfb5);font-size:min(4vw,2.2vh);color:#14532d}
-.mdi{font-size:min(6vw,3.2vh)}
-.mps{display:flex;gap:6px;flex-wrap:wrap;justify-content:center;padding:2px 8px}
-.mp{display:flex;align-items:center;gap:5px;padding:4px 8px;border-radius:12px;background:#00000066;border:2px solid transparent;font-size:11px;font-weight:700}
-.mp.on{border-color:#ffd84a}.mp.out{opacity:.4}
-.mi{width:100%;padding:6px 14px;text-align:center;font-size:12px;line-height:1.5;color:#e6fff0;min-height:46px}
+/* ---------- Emotes (burbuja para todos + animación del personaje) ---------- */
+let SC = null, CM = null, EM = null, hintT = 0, chkT = 0;
+const AN = {
+  '😂': (s, p) => { p.position.y = Math.abs(Math.sin(s * 16)) * .18; p.head.rotation.x = -.35; },
+  '😢': (s, p) => { p.head.rotation.x = .55 + Math.sin(s * 9) * .06; p.L[0].rotation.x = p.L[1].rotation.x = -2.2; },
+  '💃': (s, p) => { p.rotation.y += .12; p.position.y = Math.abs(Math.sin(s * 7)) * .3; p.L[0].rotation.x = Math.sin(s * 7) * 1.4; p.L[1].rotation.x = -Math.sin(s * 7) * 1.4; },
+  '👋': (s, p) => { p.L[1].rotation.x = -2.9 + Math.sin(s * 12) * .35; },
+  '👏': (s, p) => { p.L[0].rotation.x = p.L[1].rotation.x = -1.5 + Math.sin(s * 16) * .25; },
+  '😎': (s, p) => { p.position.y = Math.max(0, Math.sin(s * 5)) * .5; },
+  '😡': (s, p) => { p.rotation.z = Math.sin(s * 35) * .07; p.L[0].rotation.x = p.L[1].rotation.x = -1.2; },
+  '❤️': (s, p) => { p.position.y = Math.abs(Math.sin(s * 6)) * .2; p.L[0].rotation.x = p.L[1].rotation.x = -1.6; },
+  '🤔': (s, p) => { p.head.rotation.z = Math.sin(s * 3) * .25; p.L[1].rotation.x = -2.4; },
+  '🎉': (s, p) => { p.position.y = Math.abs(Math.sin(s * 9)) * .45; p.L[0].rotation.x = p.L[1].rotation.x = -3 + Math.sin(s * 14) * .3; },
+  '🙏': (s, p) => { p.head.rotation.x = .3; p.L[0].rotation.x = p.L[1].rotation.x = -1.7; }
+};
+const findPl = () => {
+  if (!SC || !CM) return null;
+  const k = innerWidth < innerHeight ? 1.65 : 1, x = CM.position.x, z = CM.position.z - 13 * k;
+  let b = null, bd = 1e9;
+  SC.children.forEach(o => { if (o.L && o.L.length === 4 && o.visible) { const d = Math.hypot(o.position.x - x, o.position.z - z); if (d < bd) { bd = d; b = o; } } });
+  return bd < 8 ? b : null;
+};
+const resetPl = p => { p.position.y = 0; p.rotation.z = 0; p.head.rotation.x = 0; p.head.rotation.z = 0; };
+const hint = m => { const e = g('tyt'); if (!e) return; e.textContent = m; e.style.opacity = 1; setTimeout(() => { e.style.opacity = 0; }, 4500); };
+const tick = () => {
+  const now = performance.now() / 1000;
+  if (EM) {
+    const p = EM.p, s = now - EM.t0;
+    if (s > 4 || Math.hypot(p.position.x - EM.x, p.position.z - EM.z) > .15) { resetPl(p); EM = null; } else AN[EM.k](s, p);
+  }
+  if (now - chkT > 2 && !frozen) {
+    chkT = now;
+    const k = innerWidth < innerHeight ? 1.65 : 1, x = CM.position.x, z = CM.position.z - 13 * k;
+    if (Math.abs(z) < 150 && Math.hypot(x, z) < 24 && now - hintT > 120) { hintT = now; hint('🎲 Estás en la plaza: toca el botón 🎲 de la izquierda para jugar dominó, ajedrez o monopolio.'); }
+  }
+};
+const emote = i => {
+  const em = EMOTES[i], el = g('tychi');
+  if (el && window.VKF) { el.value = em[0]; VKF.sc(); }
+  const p = findPl();
+  if (p && AN[em[0]]) { if (EM) resetPl(EM.p); EM = { k: em[0], t0: performance.now() / 1000, p, x: p.position.x, z: p.position.z }; }
+};
+const patch = () => {
+  if (!window.THREE || THREE.__vg) return;
+  THREE.__vg = 1;
+  const O = THREE.WebGLRenderer;
+  const W = function (p) {
+    const r = new O(p), f = r.render;
+    r.render = function (s, c) { SC = s; CM = c; try { tick(); } catch (e) {} return f.call(this, s, c); };
+    return r;
+  };
+  W.prototype = O.prototype;
+  THREE.WebGLRenderer = W;
+};
+
+/* ---------- Instalación en el juego ---------- */
+const CSS = `
+.vgb{position:absolute;left:10px;top:calc(env(safe-area-inset-top) + 232px);display:flex;flex-direction:column;gap:6px;z-index:5}
+.vgb button{width:40px;height:40px;border-radius:50%;border:1px solid #ffffff55;background:#000b;font-size:19px;cursor:pointer;touch-action:manipulation}
+.vge{position:absolute;left:58px;top:calc(env(safe-area-inset-top) + 232px);z-index:5;display:grid;grid-template-columns:repeat(4,56px);gap:6px;padding:8px;border-radius:16px;background:#000d;border:1px solid #ffffff44}
+.vge[hidden]{display:none}
+.vge button{display:flex;flex-direction:column;align-items:center;padding:4px 0;border-radius:12px;border:1px solid #ffffff22;background:#1a1a1e;color:#fff;font-size:22px;cursor:pointer;touch-action:manipulation}
+.vge small{font:700 8px Montserrat,sans-serif;color:#cfcfd6}
+.vgx{position:absolute;inset:0;z-index:9;overflow:auto;touch-action:pan-y;padding:calc(env(safe-area-inset-top) + 12px) 12px calc(env(safe-area-inset-bottom) + 18px);background:radial-gradient(520px 380px at 50% -6%,#ff5a1f26,transparent 70%),#0a0a0b;color:#fff;font-family:Montserrat,sans-serif}
+.vgx[hidden]{display:none}
+.vgi{max-width:460px;margin:0 auto}
+.vgtop{display:flex;align-items:center;gap:10px}
+.vgtop h2{flex:1;margin:0;font-size:22px}
+.vgx2{width:42px;height:42px;border-radius:50%;border:1px solid #ffffff55;background:#000b;color:#fff;font:800 16px Montserrat,sans-serif;cursor:pointer}
+.vgp2{margin:10px 0 0;color:#9a9aa2;font-size:13px;line-height:1.5}
+.vgp2 b{color:#fff}
+.vgw{margin:10px 0 0;padding:10px 12px;border-radius:12px;border:1px solid #ff5a1f;background:#ff5a1f14;font-size:13px;font-weight:700}
+.vgst{margin:12px 0 0;font-weight:800;font-size:15px}
+.vgcard{display:flex;align-items:center;gap:14px;width:100%;margin-top:12px;padding:16px;border-radius:20px;border:1px solid #6b2c20;background:linear-gradient(160deg,#2b1210,#0c0c0e 70%);color:#fff;text-align:left;cursor:pointer;font:inherit}
+.vgcard span{font-size:34px}.vgcard b{display:block;font-size:17px}.vgcard small{display:block;margin-top:2px;color:#9a9aa2;font-size:12px;line-height:1.4}
+.vgs{margin-top:12px;display:grid;gap:8px}
+.vgs div{padding:12px 14px;border-radius:14px;border:1px solid #26262a;background:#0c0c0e}.vgs .bt{color:#9a9aa2}
+.vgbtn{padding:12px 14px;border-radius:14px;border:1px solid #ff5a1f;background:#ff5a1f;color:#fff;font:800 13px Montserrat,sans-serif;cursor:pointer}
+.vgbtn.big{display:block;width:100%;margin-top:12px;padding:15px;font-size:14px}
+.vgrow{display:flex;gap:8px;margin-top:10px}.vgrow .vgbtn{flex:1}
+.vgres{margin-top:14px;padding:16px;border-radius:16px;border:1px solid #5fcf8f;background:#0d1a14;font-weight:800;text-align:center}
+.vgo{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:12px}
+.vgc{padding:8px 10px;border-radius:12px;border:1px solid #26262a;background:#0c0c0e;min-width:0}
+.vgc b{display:block;font-size:13px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.vgc small{color:#9a9aa2;font-size:11px}
+.vgc.on{border-color:#ffd84a;background:#2a2410}.vgc.me b{color:#ff9a6b}.vgc.out{opacity:.4}
+.vgbr{display:flex;gap:4px;align-items:center;min-height:56px;margin-top:12px;padding:10px;border-radius:14px;background:#0d3b1f;border:2px solid #14572f;overflow-x:auto;touch-action:pan-x}
+.vgbr em{color:#9bd6b0;font-size:13px;margin:auto}
+.vgt{display:inline-flex;flex:none;background:#f5f0e1;border:2px solid #2a2a2a;border-radius:7px;overflow:hidden;padding:0}
+.vgt b{width:18px;height:18px;display:grid;grid-template-columns:repeat(3,1fr);grid-template-rows:repeat(3,1fr);padding:2px}
+.vgt b+b{border-left:2px solid #2a2a2a}
+.vgt i{border-radius:50%}.vgt i.on{background:#111}
+.vgt.d{border-color:#b8860b}
+.vgh{display:flex;flex-wrap:wrap;gap:8px;justify-content:center;margin-top:14px}
+.vgt.v{flex-direction:column}.vgt.v b{width:26px;height:26px}.vgt.v b+b{border-left:0;border-top:2px solid #2a2a2a}
+button.vgt{opacity:.4;cursor:pointer}button.vgt.ok{opacity:1;outline:2px solid #5fcf8f}button.vgt.sel{outline-color:#ffd84a;transform:translateY(-6px)}
+.vgch{display:grid;grid-template-columns:repeat(8,1fr);width:min(100%,420px);margin:12px auto 0;border:3px solid #6b2c20;border-radius:10px;overflow:hidden}
+.vgq{border:0;padding:0;aspect-ratio:1;display:grid;place-items:center;font-size:clamp(22px,8vw,36px);line-height:1;position:relative;cursor:pointer;touch-action:manipulation}
+.vgq.lt{background:#e8d5b0}.vgq.dk{background:#a87b52}.vgq.sel{background:#ffd84a}.vgq.lm{box-shadow:inset 0 0 0 3px #5fcf8f}
+.vgq.tg::after{content:"";position:absolute;width:32%;height:32%;border-radius:50%;background:#2e7bf6aa}
+.pw{color:#fff;text-shadow:0 0 3px #000,0 0 3px #000,0 0 3px #000}.pb{color:#111;text-shadow:0 0 2px #fff}
+.vgmb{display:grid;grid-template-columns:repeat(7,1fr);grid-template-rows:repeat(7,1fr);gap:2px;width:min(100%,440px);margin:12px auto 0;aspect-ratio:1}
+.vgm{display:flex;flex-direction:column;min-width:0;overflow:hidden;border:1px solid #2a2a30;border-radius:6px;background:#17171a}
+.vgm i{display:block;height:6px;flex:none}.vgm small{padding:1px 2px;font-size:7.5px;line-height:1.1;text-align:center;overflow:hidden}
+.vgm span{margin-top:auto;text-align:center;font-size:10px;line-height:1.1;color:#cfcfd6}.vgm u{text-decoration:none}
+.vgmc{grid-area:2/2/7/7;display:grid;place-content:center;gap:4px;text-align:center;border-radius:10px;background:#0c0c0e}
+.vgdice{font-size:clamp(20px,7vw,30px);font-weight:800}.vgmc small{color:#9a9aa2;font-size:12px}
 `;
+const install = () => {
+  const d = document.querySelector('dialog.tyd');
+  if (!d || d.querySelector('.vgb')) return;
+  dlg = d;
+  if (!g('vgcss')) document.head.insertAdjacentHTML('beforeend', `<style id="vgcss">${CSS}</style>`);
+  d.insertAdjacentHTML('beforeend', `<div class="vgb"><button data-b="em" aria-label="Emotes">😀</button><button data-b="gm" aria-label="Mesas de juego">🎲</button></div>
+<div class="vge" hidden>${EMOTES.map((e, i) => `<button data-e="${i}">${e[0]}<small>${e[1]}</small></button>`).join('')}</div><div class="vgx" hidden></div>`);
+  ov = d.querySelector('.vgx');
+  const pn = d.querySelector('.vge');
+  d.querySelector('.vgb').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    if (b.dataset.b === 'em') pn.hidden = !pn.hidden;
+    else { pn.hidden = true; const v = g('tyv'), l = g('tyld'); if ((v && !v.hidden) || (l && !l.hidden)) return; setOv(true); }
+  });
+  pn.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pn.hidden = true; emote(+b.dataset.e); } });
+  ov.addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    const D = b.dataset;
+    if (D.g) open(D.g);
+    else if (D.a === 'close') setOv(false);
+    else if (D.a === 'leave') { leave(); draw(); }
+    else if (D.a === 'start') start();
+    else if (D.mv) play(JSON.parse(D.mv));
+    else if (D.d !== undefined) tapDom(+D.d);
+    else if (D.sq !== undefined) tapChess(+D.sq);
+  });
+  d.addEventListener('close', () => { setOv(false); pn.hidden = true; frozen = false; });
+};
 
-const onClick = e => {
-  const b = e.target.closest('[data-a]'); if (!b) return;
-  const a = b.dataset.a;
-  if (a === 'x') return VKD.close();
-  if (a === 'sit') return sit(+b.dataset.s);
-  if (a === 'stand') { mySeat = -1; track(); render(); return; }
-  if (a === 'start') return start();
-  if (a === 'bot') return addBot(G.turn);
-  if (a === 'back') { G = null; resetU(); track(); render(); return; }
-  if (!G) return;
-  const en = GM.act(G, U, mySeat, a, b.dataset);
-  if (en) humanEntry(en); else { render(); sched(); }
+/* Pausa del mundo mientras se juega en una mesa: nada se gasta */
+const raf0 = window.requestAnimationFrame.bind(window);
+window.requestAnimationFrame = cb => raf0(ts => (frozen && cb && cb.name === 'loop') ? window.requestAnimationFrame(cb) : cb(ts));
+
+/* Engancha el botón "Jugar": carga THREE antes para poder animar al personaje */
+const THREE_URL = 'https://cdn.jsdelivr.net/npm/three@0.128.0/build/three.min.js';
+let loading = false;
+const wrap = () => {
+  if (!window.VKF || VKF.__vg) return;
+  VKF.__vg = 1;
+  const o = VKF.open;
+  VKF.open = function () {
+    const a = arguments, self = this, go = () => { try { patch(); } catch (e) {} o.apply(self, a); install(); };
+    if (window.THREE || loading) { if (window.THREE) go(); return; }
+    loading = true;
+    const s = document.createElement('script');
+    s.src = THREE_URL;
+    s.onload = () => { loading = false; go(); };
+    s.onerror = () => { loading = false; o.apply(self, a); install(); };
+    document.head.append(s);
+  };
 };
-const cleanup = () => {
-  clearTimeout(tm); clearTimeout(ot); clearInterval(iv); clearInterval(ab);
-  disc(); G = null; resetU();
-  if (window.VKH) window.VKH(false);
-};
-const ensure = () => {
-  if (dlg) return;
-  document.head.insertAdjacentHTML('beforeend', '<style>' + css + '</style>');
-  dlg = document.createElement('dialog'); dlg.className = 'dmd';
-  dlg.innerHTML = '<div class="dmh"><b id="dmt">🎲 JUEGOS<small id="dmsc"></small></b><button class="dmx" data-a="x" aria-label="Cerrar">✕</button></div><div id="dmb0" class="dmbody"></div>';
-  document.body.append(dlg);
-  dlg.addEventListener('click', onClick);
-  dlg.addEventListener('close', cleanup);
-};
-const VKD = window.VKD = {
-  /* game: 'dom' | 'ajd' | 'mon' · code: código del servidor o sala ('' si juegas solo) */
-  open: (game, code, name) => {
-    if (!INFO[game]) return;
-    ensure();
-    if (dlg.open) return;
-    gk = game; GM = INFO[game].mod; nm = String(name || 'Jugador').slice(0, 20); G = null; mySeat = -1; resetU(); lastLen = -1; net.abs = {};
-    g('dmt').firstChild.nodeValue = INFO[game].icon + ' ' + INFO[game].name.toUpperCase();
-    if (window.VKH) window.VKH(true);
-    dlg.showModal();
-    if (code && typeof sb !== 'undefined' && sb) connect(code); else { disc(); mySeat = 0; }
-    render();
-    clearInterval(iv); iv = setInterval(() => { if (dlg.open && G && !G.over) render(); }, 5000);
-    clearInterval(ab); ab = setInterval(chkAbsent, 2000);
-  },
-  close: () => { if (dlg && dlg.open) dlg.close(); },
-  _t: { DOM, CHE, MON, mul }
-};
+wrap();
+if (!window.VKF) addEventListener('load', wrap);
 })();
 </script>
 </body>
