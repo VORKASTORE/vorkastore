@@ -3407,482 +3407,184 @@ n.textContent = farm;
 document.body.append(n);
 })();
 </script>
-<!--
-  VORKASTORE · MESAS 3D (dominó, ajedrez y monopolio en primera persona)
-  1) En tu index.html busca el <script> que empieza con  "/* VORKASTORE · Granja Vorka 3D: 😀 emotes + 🎲 mesas de juego"
-     y cámbialo de  <script>  a  <script type="text/plain" id="vkmesas">      (los emotes NO se tocan)
-  2) Pega TODO este archivo justo debajo del </script> de ese bloque de mesas.
--->
-<script type="text/plain" id="vkpatch3">
-@@OLD
-const BOT_MS = 900;
-@@NEW
-const BOT_MS = 1600;
-@@END
-@@OLD
-/* ---------- Vistas ---------- */
-@@NEW
-/* ===== MESAS 3D: sillas en la plaza, jugadores sentados y primera persona ===== */
-const TURN_S = %%TURN%%;   // segundos para jugar; si se acaba, se juega al azar
-const V3 = (() => {
-const ST = { domino: { x: -6, z: -5, n: 4, h: 1.9, half: 1.55 }, ajedrez: { x: 6, z: 9.5, n: 2, h: 1.7, half: 1.45 }, monopolio: { x: 6.5, z: -3.5, n: 4, h: 1.9, half: 1.5 } };
-const TY = 1.96, SH = ['#d32f2f', '#1976d2', '#388e3c', '#f9a825'], TKC = ['#e53935', '#1e88e5', '#43a047', '#fdd835'], API = { ren: null, rf: null };
-let W = null, TC = null, HUD = null, CAP = null, AU = null, RAY = null;
-const MC = {}, TB = {}, TX = {}, V = (x, y, z) => new THREE.Vector3(x, y, z), rr = () => Math.random() * 2 - 1;
-const mat = c => MC[c] || (MC[c] = new THREE.MeshLambertMaterial({ color: c }));
-const box = (w, h, d, c, x, y, z, p) => { const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat(c)); m.position.set(x || 0, y || 0, z || 0); m.castShadow = true; if (p) p.add(m); return m; };
-const nrm = a => { while (a > Math.PI) a -= 6.2832; while (a < -Math.PI) a += 6.2832; return a; };
-const ang = i => W.S.n === 2 ? i * Math.PI : i * Math.PI / 2;
-const sfx = k => {
-  try {
-    AU = AU || new (window.AudioContext || window.webkitAudioContext)();
-    if (AU.state === 'suspended') AU.resume();
-    const P = { knock: [140, 'sine', .2, .7], tile: [1100, 'triangle', .07, .3], move: [420, 'triangle', .1, .3], dice: [300, 'sawtooth', .4, .12] }[k], n = AU.currentTime, o = AU.createOscillator(), g2 = AU.createGain();
-    o.type = P[1]; o.frequency.setValueAtTime(P[0], n); o.frequency.exponentialRampToValueAtTime(P[0] / 2.5, n + P[2]);
-    g2.gain.setValueAtTime(P[3], n); g2.gain.exponentialRampToValueAtTime(.001, n + P[2]);
-    o.connect(g2); g2.connect(AU.destination); o.start(); o.stop(n + P[2]);
-  } catch (e) {}
-};
-const tagS = (s, col) => {
-  const c = document.createElement('canvas'); c.width = 256; c.height = 64; const x = c.getContext('2d');
-  x.fillStyle = 'rgba(0,0,0,.65)'; x.fillRect(0, 0, 256, 64); x.fillStyle = col || '#fff'; x.font = '700 30px sans-serif'; x.textAlign = 'center'; x.fillText(String(s).slice(0, 14), 128, 43);
-  const p = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false })); p.scale.set(2.4, .6, 1); return p;
-};
-/* Jugador sentado (cabeza que mira, brazos que tiran y golpean la mesa) */
-const av = (col, name, bot) => {
-  const a = new THREE.Group(), L = [], hd = new THREE.Group();
-  box(1, 1.2, .6, col, 0, 1.8, 0, a); hd.position.y = 2.85; a.add(hd);
-  box(.8, .8, .8, bot ? '#b0bec5' : '#ffd23f', 0, 0, 0, hd); box(.14, .14, .05, '#111', -.2, .1, .41, hd); box(.14, .14, .05, '#111', .2, .1, .41, hd);
-  if (bot) { box(.06, .4, .06, '#ff5a1f', 0, .6, 0, hd); box(.16, .16, .16, '#ff5a1f', 0, .85, 0, hd); }
-  [[-.75, 2.35, '#ffd23f'], [.75, 2.35, '#ffd23f'], [-.25, 1.2, '#3fa34d'], [.25, 1.2, '#3fa34d']].forEach(q => { const p = new THREE.Group(); p.position.set(q[0], q[1], 0); box(.42, 1.15, .42, q[2], 0, -.5, 0, p); a.add(p); L.push(p); });
-  L[2].rotation.x = L[3].rotation.x = -Math.PI / 2; L[0].rotation.x = L[1].rotation.x = -1.1;
-  const s = tagS(name, bot ? '#9fd' : '#fff'); s.position.y = 4.3; a.add(s); a.hd = hd; a.L = L;
-  return a;
-};
-/* Mesa + sillas (una por juego, repartidas por la plaza) */
-const mkTable = game => {
-  const S = ST[game], h = S.h, tg = new THREE.Group(); tg.position.set(S.x, 0, S.z); SC.add(tg); tg.sp = [];
-  box(2 * h + .2, .14, 2 * h + .2, '#7b4a24', 0, 1.9, 0, tg); box(2 * h, .03, 2 * h, game === 'ajedrez' ? '#4e342e' : '#14572f', 0, TY - .03, 0, tg);
-  [-1, 1].forEach(a => [-1, 1].forEach(b => box(.26, 1.85, .26, '#5a3a1e', a * (h - .1), .92, b * (h - .1), tg)));
-  for (let i = 0; i < S.n; i++) {
-    const a = S.n === 2 ? i * Math.PI : i * Math.PI / 2, R = h + .95, sx = Math.sin(a) * R, sz = Math.cos(a) * R, ch = new THREE.Group();
-    ch.position.set(sx, 0, sz); ch.rotation.y = a + Math.PI; tg.add(ch);
-    box(1.1, .14, 1.1, '#9c6a38', 0, 1.1, 0, ch); box(1.1, 1.2, .14, '#9c6a38', 0, 1.75, -.5, ch);
-    [-1, 1].forEach(p => [-1, 1].forEach(q => box(.14, 1.05, .14, '#6b4423', p * .45, .52, q * .45, ch)));
-    tg.sp.push({ x: sx, z: sz, rot: a + Math.PI });
-  }
-  return tg;
-};
-const tw = (o, to, d, arc, cb, delay, from) => { o.userData.tw = 1; W.tw.push({ o, f: (from || o.position).clone(), t: to.clone(), s: W.T + (delay || 0), d, arc: arc || 0, cb }); };
-const twUpd = () => {
-  W.tw = W.tw.filter(a => {
-    if (W.T < a.s) return true;
-    const p = Math.min(1, (W.T - a.s) / a.d), e = p * p * (3 - 2 * p);
-    a.o.position.lerpVectors(a.f, a.t, e); a.o.position.y += Math.sin(p * Math.PI) * a.arc;
-    if (p < 1) return true;
-    a.o.userData.tw = 0; if (a.cb) a.cb(); return false;
-  });
-};
-const armR = i => {
-  let r = -1.1; const t = W.sw[i], n = W.kn[i];
-  if (t && W.T - t < .5) r -= Math.sin((W.T - t) / .5 * Math.PI) * .9;
-  if (n && W.T - n < 1) {
-    const q = W.T - n; r -= Math.abs(Math.cos(q * 6.2832)) * .8;
-    if (q > .25 && !W.kd[i]) { W.kd[i] = 1; sfx('knock'); }
-    if (q > .75 && W.kd[i] === 1) { W.kd[i] = 2; sfx('knock'); }
-  }
-  return r;
-};
-const camD = () => Math.max(W.S.h + 1.1, W.S.half / (Math.tan(TC.fov * Math.PI / 360) * TC.aspect));
-const camUpd = dt => {
-  const st = W.st, ms = mySeat(), mine = !!st && !st.over && ms >= 0 && st.turn === ms, k = Math.min(1, dt * 3.2);
-  W.D = camD();
-  const P = V(0, 0, 0).copy(W.cen).addScaledVector(W.dir, W.D - (mine ? .6 : 0)); P.y = mine ? 3.1 : 3.65;
-  TC.position.lerp(P, k);
-  const L = V(0, 0, 0).copy(W.cen);
-  if (mine) L.addScaledVector(W.dir, .85);
-  else if (st && !st.over && W.av[st.turn]) L.add(V(0, 0, 0).copy(W.av[st.turn].position).sub(W.cen).setY(0).multiplyScalar(.28));
-  W.look.lerp(L, k); TC.lookAt(W.look);
-  if (W.yaw) TC.rotateOnWorldAxis(V(0, 1, 0), W.yaw);
-  W.yaw *= Math.max(0, 1 - dt * .3);
-  if (W.hand) W.hand.position.y += ((mine ? -.3 : -.84) - W.hand.position.y) * Math.min(1, dt * 5);
-};
-const avUpd = dt => {
-  const st = W.st, ms = mySeat(), ts = st && !st.over ? st.turn : -1, k = Math.min(1, dt * 5);
-  W.av.forEach((a, i) => {
-    if (!a) return;
-    let p, down = 0;
-    if (ts === i) { p = W.cen; down = .5; } else if (ts < 0 || ts === ms) p = TC.position; else p = W.av[ts] ? W.av[ts].position : W.cen;   // al jugar, todos te miran
-    const yw = nrm(Math.atan2(p.x - a.position.x, p.z - a.position.z) - a.rotation.y);
-    a.hd.rotation.y += (Math.max(-1.1, Math.min(1.1, yw)) - a.hd.rotation.y) * k;
-    a.hd.rotation.x += (down - a.hd.rotation.x) * k;
-    a.L[1].rotation.x = armR(i);
-  });
-  if (W.myA && ms >= 0) { const q = Math.max(0, -1.1 - armR(ms)); W.myA.position.set(0, q * .22, -q * .3); }
-};
-/* ---------- Dominó 3D ---------- */
-const faceTx = (a, b) => TX[a + '' + b] || (TX[a + '' + b] = (() => {
-  const c = document.createElement('canvas'); c.width = 128; c.height = 64; const x = c.getContext('2d');
-  x.fillStyle = '#f4efe0'; x.fillRect(0, 0, 128, 64); x.fillStyle = '#222'; x.fillRect(62, 6, 4, 52);
-  [[a, 32], [b, 96]].forEach(q => PIPS[q[0]].forEach(i => { x.beginPath(); x.arc(q[1] - 16 + (i % 3) * 16, 16 + (i / 3 | 0) * 16, 5, 0, 7); x.fill(); }));
-  return new THREE.CanvasTexture(c);
-})());
-const tileM = (a, b) => {
-  const ms = Array.from({ length: 6 }, () => new THREE.MeshLambertMaterial({ color: '#f4efe0' }));
-  ms[2] = new THREE.MeshLambertMaterial({ map: faceTx(a, b) });
-  const m = new THREE.Mesh(new THREE.BoxGeometry(.28, .05, .14), ms); m.castShadow = true; return m;
-};
-const lay = (i, c, t) => {
-  if (i === c) return { x: 0, z: 0, d: 1, l: t[0], r: t[1] };
-  const R = i > c, m = (R ? i - c : c - i) - 1, S = .31;
-  let x, z, dx;
-  if (m < 3) { x = (m + 1) * S; z = 0; dx = 1; }
-  else { const k = m - 3, row = 1 + (k / 7 | 0), j = k % 7; dx = row % 2 ? -1 : 1; x = dx > 0 ? -3 * S + j * S : 3 * S - j * S; z = row * .4; }
-  const ad = R ? t[0] : t[1], fa = R ? t[1] : t[0];
-  if (!R) { x = -x; z = -z; dx = -dx; }
-  return { x, z, d: t[0] === t[1], l: dx > 0 ? ad : fa, r: dx > 0 ? fa : ad };
-};
-const rackV = (i, j, n) => { const a = ang(i), s = Math.sin(a), c = Math.cos(a), o = (j - (n - 1) / 2) * .21, h = W.S.h - .5; return V(s * h + c * o, TY + .15, c * h - s * o); };
-const clearDy = () => { while (W.dy.children.length) W.dy.remove(W.dy.children[0]); };
-/* ---------- Ajedrez 3D ---------- */
-const LP = { p: [[0, 0], [.14, 0], [.14, .04], [.08, .1], [.06, .2], [.1, .22], [.06, .26]], r: [[0, 0], [.15, 0], [.15, .05], [.1, .1], [.1, .28], [.14, .3], [.14, .38], [0, .38]], b: [[0, 0], [.15, 0], [.15, .04], [.08, .1], [.06, .28], [.11, .32], [.07, .44], [0, .46]], q: [[0, 0], [.16, 0], [.16, .05], [.09, .1], [.07, .34], [.14, .38], [.14, .44], [.08, .5], [0, .52]], k: [[0, 0], [.16, 0], [.16, .05], [.09, .1], [.08, .36], [.13, .4], [.1, .5], [0, .5]], n: [[0, 0], [.15, 0], [.15, .05], [.1, .1], [.08, .22], [0, .22]] };
-const pcM = ch => {
-  const k = ch.toLowerCase(), w = ch === ch.toUpperCase(), c = w ? '#f2ead8' : '#2b2b30', g3 = new THREE.Group();
-  const lm = new THREE.Mesh(new THREE.LatheGeometry(LP[k].map(q => new THREE.Vector2(q[0], q[1])), 12), mat(c)); lm.castShadow = true; g3.add(lm);
-  const ball = (r, y) => { const s = new THREE.Mesh(new THREE.SphereGeometry(r, 10, 8), mat(c)); s.position.y = y; s.castShadow = true; g3.add(s); };
-  if (k === 'p') ball(.085, .29); else if (k === 'q') ball(.06, .56); else if (k === 'b') ball(.05, .5);
-  else if (k === 'k') { box(.05, .16, .05, c, 0, .58, 0, g3); box(.14, .05, .05, c, 0, .6, 0, g3); }
-  else if (k === 'r') [-1, 0, 1].forEach(q => box(.06, .08, .06, c, q * .08, .42, 0, g3));
-  else if (k === 'n') { box(.1, .24, .2, c, 0, .32, .04, g3).rotation.x = -.35; box(.1, .08, .06, c, 0, .46, -.04, g3); }
-  g3.scale.setScalar(.85); g3.ch = ch; if (k === 'n' && w) g3.rotation.y = Math.PI; return g3;
-};
-const boardTx = () => { const c = document.createElement('canvas'); c.width = c.height = 512; const x = c.getContext('2d'); for (let r = 0; r < 8; r++) for (let k = 0; k < 8; k++) { x.fillStyle = (r + k) % 2 ? '#a87b52' : '#e8d5b0'; x.fillRect(k * 64, r * 64, 64, 64); } return new THREE.CanvasTexture(c); };
-/* ---------- Monopolio 3D ---------- */
-const mpos = i => i <= 6 ? [1, i + 1] : i <= 11 ? [i - 5, 7] : i <= 18 ? [7, 7 - (i - 12)] : [7 - (i - 18), 1];
-const cellV = q => { const p = mpos(q); return V((p[1] - 4) * .34, TY + .02, (p[0] - 4) * .34); };
-const slot = (j, q) => cellV(q).add(V(j % 2 ? .07 : -.07, 0, j > 1 ? .07 : -.07));
-const monoTx = () => {
-  const c = document.createElement('canvas'); c.width = c.height = 700; const x = c.getContext('2d'), U = 100, F = { o: '#c8e6c9', c: '#ffe0b2', j: '#cfd8dc', f: '#bbdefb', g: '#ffcdd2', t: '#e1bee7' };
-  x.fillStyle = '#e6efe0'; x.fillRect(0, 0, 700, 700); x.textAlign = 'center';
-  SQ.forEach((q, i) => {
-    const p = mpos(i), X0 = (p[1] - 1) * U, Y0 = (p[0] - 1) * U;
-    x.fillStyle = F[q[1]] || '#f5f0e1'; x.fillRect(X0 + 2, Y0 + 2, U - 4, U - 4);
-    if (q[3]) { x.fillStyle = q[3]; x.fillRect(X0 + 2, Y0 + 2, U - 4, 26); }
-    x.fillStyle = '#222'; x.font = '700 16px sans-serif'; x.fillText(q[0], X0 + U / 2, Y0 + 58); if (q[2]) x.fillText('$' + q[2], X0 + U / 2, Y0 + 84);
-  });
-  x.fillStyle = '#1b5e20'; x.font = '800 50px sans-serif'; x.fillText('VORKA', 350, 340); x.fillText('POLIO', 350, 396);
-  return new THREE.CanvasTexture(c);
-};
-const diceM = () => {
-  const ms = [3, 4, 1, 6, 2, 5].map(n => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'); x.fillStyle = '#fafafa'; x.fillRect(0, 0, 64, 64); x.fillStyle = '#c62828'; PIPS[n].forEach(i => { x.beginPath(); x.arc(16 + (i % 3) * 16, 16 + (i / 3 | 0) * 16, 6, 0, 7); x.fill(); }); return new THREE.MeshLambertMaterial({ map: new THREE.CanvasTexture(c) }); });
-  const m = new THREE.Mesh(new THREE.BoxGeometry(.2, .2, .2), ms); m.castShadow = true; return m;
-};
-const face = (d, v) => {
-  const E = { 1: [0, 0], 6: [Math.PI, 0], 3: [0, Math.PI / 2], 4: [0, -Math.PI / 2], 2: [-Math.PI / 2, 0], 5: [Math.PI / 2, 0] }[v] || [0, 0];
-  d.quaternion.setFromEuler(new THREE.Euler(E[0], 0, E[1])); d.quaternion.premultiply(new THREE.Quaternion().setFromAxisAngle(V(0, 1, 0), rr() * 3));
-};
-const rollD = (s, dv) => {
-  sfx('dice'); W.sw[s] = W.T;
-  const from = s === mySeat() ? W.G.worldToLocal(TC.localToWorld(V(0, -.4, -1))) : rackV(s, 3, 7);
-  W.dc.forEach((d, k) => { d.userData.fly = 1; d.position.copy(from); tw(d, V(-.14 + k * .28 + rr() * .05, TY + .12, rr() * .1), .8, 1.1, () => { d.userData.fly = 0; face(d, dv[k]); sfx('tile'); }); });
-};
-/* ---------- Lógica de cada mesa ---------- */
-const GM = {
-  domino: {
-    init() { W.hand = new THREE.Group(); W.hand.position.set(0, -.84, -1.05); TC.add(W.hand); },
-    reset() { clearDy(); W.bm = {}; W.rk = []; W.hk = ''; while (W.hand.children.length) W.hand.remove(W.hand.children[0]); },
-    upd(st, pv, soft) {
-      const ms = mySeat();
-      if (pv && !soft) {
-        const th = pv.turn;
-        if (st.board.length > pv.board.length) { W.from = th === ms ? W.G.worldToLocal(TC.localToWorld(V(0, -.45, -1.1))) : rackV(th, 0, 7); W.sw[th] = W.T; }
-        else if (st.pass > pv.pass) { W.kn[th] = W.T; W.kd[th] = 0; }
-      }
-      const c = st.board.findIndex(t => t[0] === 6 && t[1] === 6);
-      st.board.forEach((t, i) => {
-        const key = t[0] < t[1] ? t[0] + '' + t[1] : t[1] + '' + t[0];
-        if (W.bm[key]) return;
-        const P = lay(i, c, t), m = tileM(P.l, P.r);
-        m.rotation.y = P.d ? Math.PI / 2 : 0; m.position.copy(W.from || V(0, TY + 1.2, 0)); W.dy.add(m); W.bm[key] = m;
-        tw(m, V(P.x, TY + .03, P.z), .55, .8, () => sfx('tile'));
-      });
-      W.from = null;
-      st.hands.forEach((h, i) => {
-        if (i === ms) return;
-        const n = h.length, r = W.rk[i] || (W.rk[i] = []);
-        while (r.length > n) W.dy.remove(r.pop());
-        while (r.length < n) { const m = box(.13, .26, .05, '#222226'); W.dy.add(m); r.push(m); }
-        r.forEach((m, j) => { m.position.copy(rackV(i, j, n)); m.rotation.y = ang(i); });
-      });
-      if (ms >= 0) {
-        const h = st.hands[ms], key = J(h);
-        if (key !== W.hk) {
-          W.hk = key; while (W.hand.children.length) W.hand.remove(W.hand.children[0]);
-          h.forEach((t, i) => { const m = tileM(t[0], t[1]); m.userData.i = i; m.rotation.x = Math.PI / 2 - .2; m.position.set(i % 2 ? .17 : -.17, -(i >> 1) * .17, 0); W.hand.add(m); });
-        }
-        const mv = DOM.moves(st, ms);
-        W.hand.children.forEach(m => { const ok = mv.some(q => q.k === 'p' && q.i === m.userData.i), sel = X.pick === m.userData.i; m.material[2].emissive.setHex(ok ? 0x1b5e20 : 0); m.position.z = sel ? .12 : 0; m.scale.setScalar(sel ? 1.2 : 1.05); });
-      }
-    }
-  },
-  ajedrez: {
-    init() {
-      const bd = new THREE.Mesh(new THREE.PlaneGeometry(2.4, 2.4), new THREE.MeshLambertMaterial({ map: boardTx() })); bd.rotation.x = -Math.PI / 2; bd.position.y = TY + .005; W.dy.add(bd); W.pl = bd;
-      box(2.7, .06, .12, '#5a3a1e', 0, TY + .02, -1.26, W.dy); box(2.7, .06, .12, '#5a3a1e', 0, TY + .02, 1.26, W.dy); box(.12, .06, 2.4, '#5a3a1e', -1.26, TY + .02, 0, W.dy); box(.12, .06, 2.4, '#5a3a1e', 1.26, TY + .02, 0, W.dy);
-      W.hl = new THREE.Group(); W.dy.add(W.hl); W.pm = Array(64).fill(null);
-    },
-    reset() { W.pm.forEach(m => m && W.dy.remove(m)); W.pm = Array(64).fill(null); },
-    upd(st, pv, soft) {
-      const ms = mySeat(), P = i => V(((i & 7) - 3.5) * .3, TY + .02, ((i >> 3) - 3.5) * .3);
-      const rec = () => {
-        for (let i = 0; i < 64; i++) {
-          const w = W.st.b[i], m = W.pm[i];
-          if (m && !m.userData.tw && m.ch !== w) { W.dy.remove(m); W.pm[i] = null; }
-          if (w !== '.' && !W.pm[i]) { const n = pcM(w); n.position.copy(P(i)); W.dy.add(n); W.pm[i] = n; }
-        }
-      };
-      if (pv && !soft && st.last) {
-        const a = st.last[0], b = st.last[1], m = W.pm[a];
-        if (m) { if (W.pm[b]) W.dy.remove(W.pm[b]); W.pm[b] = m; W.pm[a] = null; W.sw[pv.turn] = W.T; tw(m, P(b), .6, m.ch.toLowerCase() === 'n' ? .9 : .45, () => { sfx('move'); rec(); }); }
-      }
-      rec();
-      const disc = (i, col) => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.11, .11, .01, 16), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .65 })); m.position.copy(P(i)); m.position.y = TY + .02; W.hl.add(m); };
-      while (W.hl.children.length) W.hl.remove(W.hl.children[0]);
-      if (st.last) { disc(st.last[0], 0x5fcf8f); disc(st.last[1], 0x5fcf8f); }
-      if (!st.over) { const k = st.b.indexOf(st.turn ? 'k' : 'K'); if (attacked(st.b, k, 1 - st.turn)) disc(k, 0xff3b3b); }
-      if (X.sel != null && ms === st.turn) { disc(X.sel, 0xffd84a); CHS.moves(st, ms).filter(m => m.f === X.sel).forEach(m => disc(m.t, 0x2e7bf6)); }
-    }
-  },
-  monopolio: {
-    init() {
-      const bd = new THREE.Mesh(new THREE.PlaneGeometry(2.38, 2.38), new THREE.MeshLambertMaterial({ map: monoTx() })); bd.rotation.x = -Math.PI / 2; bd.position.y = TY + .005; W.dy.add(bd);
-      W.mk = new THREE.Group(); W.dy.add(W.mk);
-      W.tk = [0, 1, 2, 3].map(j => {
-        const t = new THREE.Group(), b = new THREE.Mesh(new THREE.CylinderGeometry(.06, .07, .1, 12), mat(TKC[j])), h = new THREE.Mesh(new THREE.SphereGeometry(.055, 10, 8), mat(TKC[j]));
-        b.position.y = .05; h.position.y = .15; b.castShadow = h.castShadow = true; t.add(b, h); t.sq = -1; W.dy.add(t); return t;
-      });
-      W.dc = [0, 1].map(k => { const d = diceM(); d.position.set(-.14 + k * .28, TY + .12, 0); W.dy.add(d); return d; });
-    },
-    reset() { W.tk.forEach(t => { t.sq = -1; }); },
-    upd(st, pv, soft) {
-      st.pos.forEach((p, j) => {
-        const t = W.tk[j]; t.visible = !st.out[j];
-        if (t.sq < 0) { t.position.copy(slot(j, p)); t.sq = p; return; }
-        if (t.sq === p) return;
-        const n = (p - t.sq + 24) % 24, dl = pv && pv.ph === 'roll' && pv.turn === j ? 1.1 : 0;
-        if (!soft && n <= 12) for (let s = 1; s <= n; s++) tw(t, slot(j, (t.sq + s) % 24), .18, .12, () => sfx('move'), dl + (s - 1) * .2, slot(j, (t.sq + s - 1) % 24));
-        else tw(t, slot(j, p), .5, .6, null, dl);
-        t.sq = p;
-      });
-      while (W.mk.children.length) W.mk.remove(W.mk.children[0]);
-      Object.keys(st.own).forEach(q => { const c = cellV(+q); box(.07, .2, .07, TKC[st.own[q]], c.x + .11, TY + .12, c.z - .11, W.mk); });
-      if (pv && !soft && pv.ph === 'roll' && J(st) !== J(pv)) rollD(pv.turn, st.dice);
-    }
-  }
-};
-/* ---------- Entrar / salir de la mesa ---------- */
-const seatsUp = x => {
-  const sig = J(x.seats.map(s => [s.n, s.bot ? 1 : 0, s.id]));
-  if (sig === W.sig) return;
-  W.sig = sig; W.av.forEach(a => a && SC.remove(a)); W.av = [];
-  const ms = mySeat();
-  x.seats.forEach((s, i) => { if (i === ms) return; const sp = W.G.sp[i], a = av(SH[i], s.n, s.bot); a.position.set(W.S.x + sp.x, 0, W.S.z + sp.z); a.rotation.y = sp.rot; SC.add(a); W.av[i] = a; });
-};
-const enter = x => {
-  const S = ST[x.game], ms = mySeat(), seat = ms < 0 ? 0 : ms, a = S.n === 2 ? seat * Math.PI : seat * Math.PI / 2;
-  if (!TC) TC = new THREE.PerspectiveCamera(80, 1, .05, 300);
-  SC.add(TC);
-  const G = TB[x.game] || (TB[x.game] = mkTable(x.game)), dy = new THREE.Group();
-  G.add(dy);
-  W = { game: x.game, S, G, dy, T: 0, tw: [], sw: [], kn: [], kd: [], av: [], bm: {}, pm: [], tk: [], rk: [], yaw: 0, hk: '', hk2: '', st: null, sig: '', cen: V(S.x, TY, S.z), dir: V(Math.sin(a), 0, Math.cos(a)), look: V(S.x, TY, S.z), t0: 0, ts: 0, hid: null };
-  TC.aspect = innerWidth / innerHeight; TC.updateProjectionMatrix();
-  W.D = camD(); TC.position.copy(W.cen).addScaledVector(W.dir, W.D); TC.position.y = 3.65;
-  W.myA = new THREE.Group(); TC.add(W.myA);
-  const sl = box(.22, .22, .55, SH[seat], .45, -.62, -.62, W.myA), hn = box(.18, .18, .2, '#ffd23f', .45, -.62, -.98, W.myA);
-  dlg.classList.add('vg3');
-  GM[x.game].init();
-  W.hid = findPl(); if (W.hid) W.hid.visible = false;
-  W.raf = requestAnimationFrame(loop3);
-};
-const hideW = () => {
-  if (!W) return;
-  cancelAnimationFrame(W.raf); W.G.remove(W.dy); W.av.forEach(a => a && SC.remove(a)); SC.remove(TC);
-  if (W.hand) TC.remove(W.hand); if (W.myA) TC.remove(W.myA); if (W.hid) W.hid.visible = true; W = null;
-};
-const hide = () => { hideW(); if (dlg) dlg.classList.remove('vg3'); };
-const show = x => {
-  if (!W || W.game !== x.game) { hideW(); enter(x); }
-  seatsUp(x);
-  const st = x.st, pv = W.st;
-  if (st !== pv) {
-    W.st = st; W.t0 = W.T;
-    const nw = !pv || (pv.over && !st.over);
-    if (nw) GM[W.game].reset();
-    GM[W.game].upd(st, nw ? null : pv);
-  } else GM[W.game].upd(st, null, 1);
-  hudSet(x);
-};
-/* ---------- Pantalla (HUD) ---------- */
-const hudSet = x => {
-  const st = x.st, ms = mySeat(), mv = ms >= 0 ? ENG[x.game].moves(st, ms) : [], seat = i => esc(x.seats[i] ? x.seats[i].n : 'J' + (i + 1));
-  const stat = st.over ? resText(st) : ms < 0 ? '👀 Mirando la partida' : ms === st.turn ? '🟢 ¡Tu turno!' : '⏳ Turno de ' + seat(st.turn);
-  let top = `<div class="vgt3"><button data-h="exit">←</button><div class="vgs3"><b>${stat}</b><i><u id="vgb3"></u></i></div></div>`, bot = '';
-  if (x.game === 'monopolio') top += `<div class="vgm3">${[0, 1, 2, 3].map(i => `<span${st.turn === i && !st.over ? ' class="on"' : ''}>${TK[i]} ${seat(i)} $${st.cash[i]}${st.out[i] ? ' 💥' : ''}</span>`).join('')}</div>`;
-  if (st.over) bot = (x.host ? '<button class="vgbtn big" data-h="rev">🔁 Revancha</button>' : '') + '<button class="vgbtn big" data-h="exit">Salir de la mesa</button>';
-  else if (mv.length) {
-    if (x.game === 'domino') {
-      if (mv[0].k === 'x') bot = '<button class="vgbtn big" data-h="knock">✊ Tocar la mesa (no llevas ficha)</button>';
-      else if (x.pick != null) bot = `<div class="vgrow">${mv.filter(m => m.i === x.pick).map(m => `<button class="vgbtn" data-mv="${esc(J(m))}">${m.s === 0 ? '◀ Izquierda' : 'Derecha ▶'}</button>`).join('')}</div>`;
-      else bot = '<p class="vgp3">Toca una ficha para tirarla</p>';
-    } else if (x.game === 'monopolio') {
-      bot = st.ph === 'roll' ? `<button class="vgbtn big" data-mv="${esc(J(mv[0]))}">🎲 Tirar los dados</button>`
-        : `<p class="vgp3">Estás en <b>${SQ[st.pos[ms]][0]}</b> ($${SQ[st.pos[ms]][2]})</p><div class="vgrow">${mv.map(m => `<button class="vgbtn" data-mv="${esc(J(m))}">${m.k === 'buy' ? '🏷️ Comprar' : 'No comprar'}</button>`).join('')}</div>`;
-    } else bot = '<p class="vgp3">Toca una pieza y luego su casilla</p>';
-  }
-  if (x.game === 'monopolio') bot = `<p class="vgp3">${st.log.slice(-2).map(fmt).join('<br>')}</p><br>` + bot;
-  const key = stat + bot + J(x.pick) + (st.over ? 1 : 0);
-  if (key !== W.hk2) { W.hk2 = key; HUD.innerHTML = top + `<div class="vga3">${bot}</div>`; }
-};
-const hudUpd = () => {
-  const u = HUD && HUD.querySelector('#vgb3'), st = W.st;
-  if (!u) return;
-  const hu = st && !st.over && X.seats[st.turn] && !X.seats[st.turn].bot, r = Math.max(0, TURN_S - (W.T - W.t0));
-  u.style.width = hu ? r / TURN_S * 100 + '%' : '0'; u.style.background = r < 5 ? '#ff4d4d' : '#ffd84a';
-};
-const loop3 = ts => {
-  if (!W) return;
-  W.raf = requestAnimationFrame(loop3);
-  const dt = Math.min(.05, (ts - (W.ts || ts)) / 1000); W.ts = ts; W.T += dt;
-  if (Math.abs(TC.aspect - innerWidth / innerHeight) > .01) { TC.aspect = innerWidth / innerHeight; TC.updateProjectionMatrix(); }
-  twUpd(); camUpd(dt); avUpd(dt); hudUpd();
-  if (W.dc) W.dc.forEach(d => { if (d.userData.fly) { d.rotation.x += dt * 14; d.rotation.z += dt * 11; } });
-  const dl = SC.children.find(o => o.isDirectionalLight);
-  if (dl) { dl.position.set(W.S.x + 12, 28, W.S.z + 10); dl.target.position.set(W.S.x, 0, W.S.z); dl.target.updateMatrixWorld(); }
-  API.rf.call(API.ren, SC, TC);
-};
-const pick = (cx, cy) => {
-  const r = CAP.getBoundingClientRect(); RAY = RAY || new THREE.Raycaster();
-  RAY.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1), TC);
-  if (W.game === 'domino' && W.hand) {
-    const h = RAY.intersectObjects(W.hand.children, true)[0];
-    if (h) { let o = h.object; while (o && o.userData.i === undefined) o = o.parent; if (o) tapDom(o.userData.i); }
-  } else if (W.game === 'ajedrez') {
-    const h = RAY.intersectObject(W.pl)[0];
-    if (h) { const p = W.G.worldToLocal(h.point.clone()), c = Math.floor(p.x / .3 + 4), q = Math.floor(p.z / .3 + 4); if (c >= 0 && c < 8 && q >= 0 && q < 8) tapChess(q * 8 + c); }
-  }
-};
-const mount = d => {
-  if (HUD) return;
-  d.insertAdjacentHTML('beforeend', '<div class="vgcap"></div><div class="vgh3"></div>');
-  CAP = d.querySelector('.vgcap'); HUD = d.querySelector('.vgh3');
-  let p0 = null, dr = false;
-  CAP.addEventListener('pointerdown', e => { p0 = { x: e.clientX, px: e.clientX }; dr = false; try { CAP.setPointerCapture(e.pointerId); } catch (x) {} });
-  CAP.addEventListener('pointermove', e => { if (!p0 || !W) return; if (Math.abs(e.clientX - p0.x) > 10) dr = true; if (dr) { W.yaw = Math.max(-1.4, Math.min(1.4, W.yaw - (e.clientX - p0.px) * .004)); p0.px = e.clientX; } });
-  CAP.addEventListener('pointerup', e => { if (p0 && !dr && W) pick(e.clientX, e.clientY); p0 = null; });
-  HUD.addEventListener('click', e => {
-    const b = e.target.closest('button'); if (!b) return;
-    const D = b.dataset;
-    if (D.h === 'exit') { leave(); draw(); } else if (D.h === 'knock') API.knock(); else if (D.h === 'rev') start(); else if (D.mv) play(JSON.parse(D.mv));
-  });
-};
-API.ok = () => !!(window.THREE && SC && API.rf && API.ren);
-API.sync = () => { if (ov && !ov.hidden && X && X.st && API.ok()) show(X); else hide(); };
-API.hide = hide; API.mount = mount;
-API.knock = () => {
-  const ms = mySeat(); if (!W || ms < 0) return;
-  W.kn[ms] = W.T; W.kd[ms] = 0; setTimeout(() => play({ k: 'x' }), 1100);
-};
-API.auto = () => {   // se acabó el tiempo: jugada al azar (la hace el anfitrión)
-  if (!X || !X.host || !X.st || X.st.over) return;
-  const t = X.st.turn, mv = ENG[X.game].moves(X.st, t);
-  if (mv.length) applyMove(t, mv[rnd(mv.length)]);
-};
-return API;
-})();
-
-/* ---------- Vistas ---------- */
-@@END
-@@OLD
-if (!ov || ov.hidden) return;
-@@NEW
-V3.sync();
-  if (!ov || ov.hidden) return;
-@@END
-@@OLD
-${!X ? menu() : !X.st ? lobby() : table()}
-@@NEW
-${!X ? menu() : !X.st ? lobby() : (V3.ok() ? '' : table())}
-@@END
-@@OLD
-  }, BOT_MS);
-@@NEW
-  }, BOT_MS); else if (s) X.tm = setTimeout(() => V3.auto(), (TURN_S + .8) * 1000);
-@@END
-@@OLD
-try { sb.removeChannel(X.ch); } catch (e) {} } }
-@@NEW
-try { sb.removeChannel(X.ch); } catch (e) {} } } V3.hide();
-@@END
-@@OLD
-const r = new O(p), f = r.render;
-@@NEW
-const r = new O(p), f = r.render; V3.ren = r; V3.rf = f;
-@@END
-@@OLD
-ov = d.querySelector('.vgx');
-@@NEW
-ov = d.querySelector('.vgx'); V3.mount(d);
-@@END
-@@OLD
-.vgmc small{color:#9a9aa2;font-size:12px}
-@@NEW
-.vgmc small{color:#9a9aa2;font-size:12px}
-.vg3>*:not(#tyc):not(.vgcap):not(.vgh3):not(.vgb):not(.vge){display:none!important}
-.vg3 .vgb button[data-b=gm]{display:none}
-.vg3 .vgb,.vg3 .vge{z-index:9}
-.vgcap,.vgh3{display:none}
-.vg3 .vgcap{display:block;position:absolute;inset:0;z-index:7;touch-action:none}
-.vg3 .vgh3{display:block;position:absolute;inset:0;z-index:8;pointer-events:none;color:#fff;font-family:Montserrat,sans-serif}
-.vgh3 button{pointer-events:auto}
-.vgt3{position:absolute;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 10px);display:flex;gap:10px;align-items:center}
-.vgt3>button{flex:none;width:42px;height:42px;border-radius:50%;border:1px solid #ffffff55;background:#000b;color:#fff;font:800 16px Montserrat,sans-serif}
-.vgs3{flex:1;min-width:0;padding:8px 12px;border-radius:14px;background:#000b}
-.vgs3 b{display:block;font-size:13px}
-.vgs3 i{display:block;height:6px;margin-top:5px;border-radius:5px;background:#ffffff33;overflow:hidden}
-.vgs3 u{display:block;height:100%;width:0;background:#ffd84a;text-decoration:none}
-.vgm3{position:absolute;left:10px;right:10px;top:calc(env(safe-area-inset-top) + 66px);display:flex;flex-wrap:wrap;gap:4px}
-.vgm3 span{padding:3px 8px;border-radius:99px;background:#000a;font-size:11px;font-weight:700}.vgm3 .on{outline:2px solid #ffd84a}
-.vga3{position:absolute;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 14px);text-align:center}
-.vgp3{display:inline-block;margin:0 0 8px;padding:6px 12px;border-radius:12px;background:#000b;font-size:12px;line-height:1.4}
-.vga3 .vgbtn.big{margin:8px auto 0;max-width:420px}
-.vga3 .vgrow{max-width:420px;margin:0 auto}
-@@END
-</script>
-
 <script>
-/* VORKASTORE · aplica las MESAS 3D sobre el script de mesas (los emotes quedan igual). */
+/* =====================================================
+   VORKASTORE · Sistema de Mesas - Paso 1
+   Sentarse + Primera Persona (Dominó)
+   PEGAR justo antes de </body>
+===================================================== */
 (() => {
-/* ===== EDITA AQUÍ ===== */
-const TURN_S = 20;   // segundos que tienes para jugar antes de que se tire una ficha / pieza al azar
-/* ======================= */
-const el = document.getElementById('vkmesas'), pt = document.getElementById('vkpatch3');
-if (!el || !pt) { console.warn('VORKA: falta <script type="text/plain" id="vkmesas"> en el script de las mesas.'); return; }
-const orig = el.textContent;
-let src = orig, bad = 0;
-const raw = pt.textContent.split('%%TURN%%').join(String(TURN_S));
-raw.split('\n@@END\n').forEach(b => {
-  b = b.replace(/^\n+/, '');
-  if (b.indexOf('@@OLD\n') !== 0) return;
-  const i = b.indexOf('\n@@NEW\n');
-  if (i < 0) return;
-  const a = b.slice(6, i), n = b.slice(i + 7);
-  if (src.split(a).length !== 2) { bad++; console.warn('VORKA: no coincide →', a.slice(0, 80)); return; }
-  src = src.replace(a, () => n);
-});
-const s = document.createElement('script');
-s.textContent = bad ? orig : src;   /* si algo no coincide, se carga el script de mesas original sin cambios */
-document.body.append(s);
-if (bad) setTimeout(() => alert('VORKASTORE: no se pudieron aplicar las mesas 3D (' + bad + ' cambios no coinciden). Las mesas siguen funcionando como antes.'), 1500);
+  const TABLE = { id: 'domino', name: 'Dominó', x: -4, z: -10.5, seats: 4 };
+
+  let seated = false;
+  let camBackup = null;
+  let hud = null;
+  let lastCheck = 0;
+
+  function getCamera() {
+    return window.TC || window.cam || window.camera || null;
+  }
+
+  function getPlayerPos() {
+    if (window.PL && window.PL.position) return window.PL.position;
+    if (window.player && window.player.position) return window.player.position;
+    if (window.me && window.me.position) return window.me.position;
+    if (window.pos) return window.pos;
+    return null;
+  }
+
+  function createHUD() {
+    if (hud) return;
+    hud = document.createElement('div');
+    hud.id = 'vk-mesa-hud';
+    hud.style.cssText = `
+      position: fixed;
+      left: 50%;
+      bottom: 100px;
+      transform: translateX(-50%);
+      background: rgba(0,0,0,0.82);
+      color: white;
+      padding: 14px 22px;
+      border-radius: 18px;
+      font: 700 15px Montserrat, system-ui, sans-serif;
+      z-index: 99999;
+      text-align: center;
+      display: none;
+      border: 1px solid rgba(255,255,255,0.2);
+      max-width: 90vw;
+      box-shadow: 0 8px 32px rgba(0,0,0,0.5);
+    `;
+    document.body.appendChild(hud);
+  }
+
+  function showHUD(html) {
+    createHUD();
+    hud.innerHTML = html;
+    hud.style.display = 'block';
+  }
+
+  function hideHUD() {
+    if (hud) hud.style.display = 'none';
+  }
+
+  function sit() {
+    const cam = getCamera();
+    if (!cam) {
+      showHUD('No se encontró la cámara.<br>Revisa la consola (F12)');
+      console.warn('[VORKA Mesas] No se encontró la cámara (TC / cam / camera)');
+      return;
+    }
+
+    // Guardar estado actual de la cámara
+    camBackup = {
+      position: cam.position.clone(),
+      quaternion: cam.quaternion.clone()
+    };
+
+    // Posición de primera persona frente a la mesa
+    const angle = 0; // asiento 0 por ahora
+    const radius = 2.4;
+    const sx = TABLE.x + Math.sin(angle) * radius;
+    const sz = TABLE.z + Math.cos(angle) * radius;
+
+    cam.position.set(sx, 2.85, sz);
+    cam.lookAt(TABLE.x, 1.7, TABLE.z);
+
+    seated = true;
+
+    showHUD(`
+      <div style="margin-bottom:6px">🪑 Sentado en <b>${TABLE.name}</b></div>
+      <div style="font-size:13px;opacity:0.8;margin-bottom:12px">Primera persona activa</div>
+      <button id="vk-levantarse" style="
+        padding: 10px 20px;
+        border-radius: 12px;
+        border: none;
+        background: #ff5a1f;
+        color: white;
+        font-weight: 700;
+        font-size: 14px;
+        cursor: pointer;
+      ">Levantarse</button>
+    `);
+
+    const btn = document.getElementById('vk-levantarse');
+    if (btn) btn.onclick = standUp;
+
+    console.log('[VORKA Mesas] Sentado en Dominó');
+  }
+
+  function standUp() {
+    const cam = getCamera();
+    if (cam && camBackup) {
+      cam.position.copy(camBackup.position);
+      cam.quaternion.copy(camBackup.quaternion);
+    }
+    seated = false;
+    camBackup = null;
+    hideHUD();
+    console.log('[VORKA Mesas] Te levantaste');
+  }
+
+  function check() {
+    if (seated) return;
+
+    const pos = getPlayerPos();
+    if (!pos) return;
+
+    const dist = Math.hypot(pos.x - TABLE.x, pos.z - TABLE.z);
+
+    if (dist < 4.5) {
+      showHUD(`
+        <div style="margin-bottom:8px"><b>${TABLE.name}</b></div>
+        <div style="font-size:13px;opacity:0.85;margin-bottom:12px">Estás cerca de la mesa</div>
+        <button id="vk-sentarse" style="
+          padding: 10px 20px;
+          border-radius: 12px;
+          border: none;
+          background: #ff5a1f;
+          color: white;
+          font-weight: 700;
+          font-size: 14px;
+          cursor: pointer;
+        ">Sentarse</button>
+      `);
+      const btn = document.getElementById('vk-sentarse');
+      if (btn) btn.onclick = sit;
+    } else {
+      hideHUD();
+    }
+  }
+
+  function loop() {
+    requestAnimationFrame(loop);
+    const now = performance.now();
+    if (now - lastCheck > 350) {
+      lastCheck = now;
+      check();
+    }
+  }
+
+  // Teclas para levantarse
+  window.addEventListener('keydown', (e) => {
+    if (!seated) return;
+    if (e.key === 'Escape' || e.key.toLowerCase() === 'e') {
+      standUp();
+    }
+  });
+
+  // Esperar a que cargue la Granja
+  function start() {
+    createHUD();
+    loop();
+    console.log('%c[VORKA Mesas] Paso 1 activo', 'color:#ff5a1f;font-weight:bold');
+    console.log('Acércate a la mesa de Dominó (cerca del centro de la plaza)');
+  }
+
+  if (document.readyState === 'complete') {
+    setTimeout(start, 2000);
+  } else {
+    window.addEventListener('load', () => setTimeout(start, 2000));
+  }
 })();
 </script>
 </body>
