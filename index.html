@@ -4035,5 +4035,111 @@ wrap();
 if (!window.VKF) addEventListener('load', wrap);
 })();
 </script>
+  <script>
+/* VORKASTORE · aplica las MESAS 3D (versión reforzada + mesa de ajedrez en la plaza).
+   REEMPLAZA el segundo <script> (el que empieza con "aplica las MESAS 3D").
+   El primer bloque (<script type="text/plain" id="vkpatch3">) se queda EXACTAMENTE igual. */
+(() => {
+/* ===== EDITA AQUÍ ===== */
+const TURN_S = 20;                 // segundos para jugar antes de que se juegue al azar
+const CHESS = { x: 9, z: 11.5 };   // dónde está la mesa de ajedrez (x: derecha, z: hacia el sur). La plaza mide 15 de radio.
+/* ======================= */
+if (window.__vkmesas) return;
+window.__vkmesas = 1;
+const el = document.getElementById('vkmesas'), pt = document.getElementById('vkpatch3');
+if (!el || !pt) { console.warn('VORKA: falta <script type="text/plain" id="vkmesas"> en el script de las mesas.'); return; }
+const nl = s => s.replace(/\r\n?/g, '\n');
+const orig = nl(el.textContent);
+let raw = nl(pt.textContent).split('%%TURN%%').join(String(TURN_S));
+
+/* ---------- Correcciones y mejoras sobre el parche ---------- */
+const FIX = [
+  /* mesa de ajedrez en el sitio que marcaste */
+  ['ajedrez: { x: 6, z: 9.5, n: 2, h: 1.7, half: 1.45 }', 'ajedrez: { x: ' + CHESS.x + ', z: ' + CHESS.z + ', n: 2, h: 1.7, half: 1.45 }'],
+  /* arreglos */
+  ['mv[rnd(mv.length)]', 'mv[Math.floor(Math.random() * mv.length)]'],
+  ["const hide = () => { hideW(); if (dlg) dlg.classList.remove('vg3'); };", "const hide = () => { try { hideW(); } catch (e) { W = null; } try { if (dlg) dlg.classList.remove('vg3'); } catch (e) {} };"],
+  ['API.ok = () => !!(window.THREE && SC && API.rf && API.ren);', 'API.ok = () => { try { return !API.bad && !!(window.THREE && SC && API.rf && API.ren); } catch (e) { return false; } };'],
+  ['API.sync = () => { if (ov && !ov.hidden && X && X.st && API.ok()) show(X); else hide(); };', "API.sync = () => { try { if (ov && !ov.hidden && X && X.st && API.ok()) show(X); else hide(); } catch (e) { console.error('VORKA mesas 3D:', e); API.bad = 1; hide(); } };"],
+  ['  twUpd(); camUpd(dt); avUpd(dt); hudUpd();', '  try {\n  twUpd(); camUpd(dt); avUpd(dt); hudUpd();'],
+  ['  API.rf.call(API.ren, SC, TC);', "  API.rf.call(API.ren, SC, TC);\n  } catch (e) { console.error('VORKA mesas 3D:', e); API.bad = 1; try { hide(); draw(); } catch (e2) {} }"],
+  ["const c = st.board.findIndex(t => t[0] === 6 && t[1] === 6);",
+   "const kk = t => t[0] < t[1] ? t[0] + '' + t[1] : t[1] + '' + t[0];\n      if (st.board.length === 1) W.first = kk(st.board[0]);\n      let c = W.first ? st.board.findIndex(t => kk(t) === W.first) : -1;\n      if (c < 0) c = st.board.findIndex(t => t[0] === 6 && t[1] === 6);\n      if (c < 0) c = 0;"],
+  ["reset() { clearDy(); W.bm = {}; W.rk = []; W.hk = '';", "reset() { clearDy(); W.bm = {}; W.rk = []; W.hk = ''; W.first = null;"],
+  /* ajedrez: la pieza capturada sale deslizándose de la mesa */
+  ['if (W.pm[b]) W.dy.remove(W.pm[b]);', 'if (W.pm[b]) { const dd = W.pm[b]; tw(dd, V(dd.position.x + 1.15, TY + .02, dd.position.z + (dd.position.z < 0 ? -1.6 : 1.6)), .5, .5, () => W.dy.remove(dd), .25); }'],
+  /* ajedrez: casillas a las que se puede mover (azul), capturas (anillo rojo), piezas que pueden moverse (cian) */
+  ['const disc = (i, col) => {', "const disc = (i, col, ring) => { if (ring) { const rg = new THREE.Mesh(new THREE.RingGeometry(.09, .14, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .7, side: THREE.DoubleSide })); rg.rotation.x = -Math.PI / 2; rg.position.copy(P(i)); rg.position.y = TY + .025; W.hl.add(rg); return; }"],
+  ['if (X.sel != null && ms === st.turn) { disc(X.sel, 0xffd84a); CHS.moves(st, ms).filter(m => m.f === X.sel).forEach(m => disc(m.t, 0x2e7bf6)); }',
+   "const my = ms === st.turn && !st.over, mvs = my ? CHS.moves(st, ms) : [];\n      if (my && X.sel == null) { const seen = {}; mvs.forEach(m => { if (!seen[m.f]) { seen[m.f] = 1; disc(m.f, 0x4dd0e1); } }); }\n      if (my && X.sel != null) { disc(X.sel, 0xffd84a); mvs.filter(m => m.f === X.sel).forEach(m => { const cap = st.b[m.t] !== '.' || (st.b[m.f].toLowerCase() === 'p' && (m.f & 7) !== (m.t & 7)); disc(m.t, cap ? 0xff3b3b : 0x2e7bf6, cap); }); }\n      W.pm.forEach((m, i) => { if (m && !m.userData.tw) m.position.y = TY + .02 + (my && X.sel === i ? .12 : 0); });"],
+  /* las marcas laten */
+  ['  if (W.dc) W.dc.forEach(d => { if (d.userData.fly) { d.rotation.x += dt * 14; d.rotation.z += dt * 11; } });',
+   '  if (W.hl && W.hl.children.length) { const o2 = .55 + .2 * Math.sin(W.T * 6); W.hl.children.forEach(h => { h.material.opacity = o2; }); }\n  if (W.dc) W.dc.forEach(d => { if (d.userData.fly) { d.rotation.x += dt * 14; d.rotation.z += dt * 11; } });'],
+  /* las mesas se ven siempre en la plaza y aparece un botón al acercarte */
+  ['return API;', [
+    "const NMS = { ajedrez: ['♟️ Jugar al ajedrez', 'ajedrez'], domino: ['🎲 Jugar dominó', 'domin'], monopolio: ['🎩 Jugar monopolio', 'monopol'] };",
+    'let NB = null;',
+    'API.pre = () => {',
+    '  if (!window.THREE || !SC) return;',
+    '  Object.keys(ST).forEach(k => { const t = TB[k] || (TB[k] = mkTable(k)); if (!t.parent) SC.add(t); });',
+    '  if (!NB && dlg) {',
+    "    NB = document.createElement('button'); NB.className = 'vgnb'; NB.hidden = true; dlg.append(NB);",
+    '    NB.onclick = () => {',
+    "      const k = NB.dataset.g, o = document.querySelector('.vgb button[data-b=gm]'); if (!k) return;",
+    '      if (o) o.click();',
+    "      setTimeout(() => { try { const re = new RegExp(NMS[k][1], 'i'), f = Array.from(ov.querySelectorAll('button')).find(b => re.test(b.textContent)); if (f) f.click(); } catch (e) {} }, 250);",
+    '    };',
+    '  }',
+    '  let g = null;',
+    '  try { const p = findPl(); if (p && dlg && dlg.open && !(ov && !ov.hidden) && !W) { let bd = 5.5; Object.keys(ST).forEach(k => { const d = Math.hypot(p.position.x - ST[k].x, p.position.z - ST[k].z); if (d < bd) { bd = d; g = k; } }); } } catch (e) {}',
+    '  if (NB) { NB.hidden = !g; if (g) { NB.dataset.g = g; NB.textContent = NMS[g][0]; } }',
+    '};',
+    'setInterval(() => { try { API.pre(); } catch (e) {} }, 700);',
+    'return API;'
+  ].join('\n')],
+  ['.vgh3 button{pointer-events:auto}', '.vgh3 button{pointer-events:auto}\n.vgnb{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 132px);z-index:7;padding:12px 18px;border-radius:99px;border:1px solid #6b2c20;background:#000d;color:#fff;font:800 13px Montserrat,sans-serif}\n.vgnb[hidden]{display:none}']
+];
+FIX.forEach(f => {
+  if (raw.split(f[0]).length === 2) raw = raw.replace(f[0], () => f[1]);
+  else console.warn('VORKA: corrección omitida (no coincide) →', f[0].slice(0, 70));
+});
+
+/* ---------- Aplicar los cambios sobre el script de mesas ---------- */
+const rx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const locate = (src, a) => {
+  let n = 0;
+  for (let k = src.indexOf(a); a && k >= 0; k = src.indexOf(a, k + 1)) n++;
+  if (n) return { i: src.indexOf(a), len: a.length, n };
+  const t = a.trim();
+  if (!t) return { n: 0 };
+  const re = new RegExp(rx(t).replace(/\s+/g, '\\s+'), 'g');
+  let m = re.exec(src); const f = m;
+  while (m) { n++; m = re.exec(src); }
+  return f ? { i: f.index, len: f[0].length, n } : { n: 0 };
+};
+const bad = [];
+let src = orig;
+raw.split('\n@@END\n').forEach((b, k) => {
+  b = b.replace(/^\n+/, '');
+  if (b.indexOf('@@OLD\n') !== 0) return;
+  const i = b.indexOf('\n@@NEW\n');
+  if (i < 0) return;
+  const a = b.slice(6, i), n = b.slice(i + 7), p = locate(src, a);
+  if (!p.n) { bad.push('#' + (k + 1) + ' → ' + a.trim().slice(0, 70)); return; }
+  if (p.n > 1) console.warn('VORKA: aparece ' + p.n + ' veces; se cambia la primera →', a.trim().slice(0, 70));
+  src = src.slice(0, p.i) + n + src.slice(p.i + p.len);
+});
+if (!bad.length) { try { new Function(src); } catch (e) { bad.push('Error de sintaxis al aplicar: ' + e.message); } }
+
+const s = document.createElement('script');
+s.textContent = bad.length ? orig : src;   /* si algo falla, se carga el script de mesas original sin cambios */
+document.body.append(s);
+if (bad.length) {
+  window.VKMESAS_ERR = bad;
+  console.warn('VORKA mesas 3D no aplicadas:', bad);
+  setTimeout(() => alert('VORKASTORE: no se pudieron aplicar las mesas 3D.\n\n' + bad.join('\n') + '\n\nLas mesas siguen funcionando como antes.'), 1500);
+}
+})();
+</script>
 </body>
 </html>
