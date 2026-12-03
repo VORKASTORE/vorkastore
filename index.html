@@ -4300,5 +4300,92 @@ wrap();
 if (!window.VKF) addEventListener('load', wrap);
 })();
 </script>
+  <script>
+/* VORKASTORE · MODO NAVIDAD (temporal): nieve, entrada "Feliz Navidad", luces y colores festivos.
+   Para quitarlo: pon ACTIVO = false o borra este bloque. Se apaga solo después del 6 de enero. */
+(() => {
+/* ===== EDITA AQUÍ ===== */
+const ACTIVO = true;
+const HASTA = '2027-01-07T00:00:00';   // fecha en que se apaga solo
+const MENSAJE = '¡Feliz Navidad!';
+const BANNER = '🎄 ¡Feliz Navidad de parte de VORKASTORE! Gracias por estar con nosotros ❄️';
+/* ======================= */
+if (!ACTIVO || Date.now() > new Date(HASTA).getTime() || document.getElementById('xm-css')) return;
+
+const HAT = c => `<svg class="${c}" viewBox="0 0 100 80" aria-hidden="true"><path d="M12 62C20 20 55 4 84 14C74 30 78 48 90 62Z" fill="#e63946"/><rect x="6" y="56" width="92" height="20" rx="10" fill="#fff"/><circle cx="86" cy="12" r="11" fill="#fff"/></svg>`;
+
+document.head.insertAdjacentHTML('beforeend', `<style id="xm-css">
+:root{--ac:#e63946;--xg:#2e9e5b;--xo:#f4c430}
+body::before{background:radial-gradient(620px 440px at 88% -4%,#e6394642,transparent 70%),radial-gradient(520px 520px at -5% 55%,#2e9e5b30,transparent 70%),radial-gradient(520px 420px at 105% 100%,#f4c43026,transparent 70%),radial-gradient(#ffffff15 1px,transparent 1px) 0 0/22px 22px}
+.hero{background:radial-gradient(120% 140% at 90% 0%,#e6394655,transparent 60%),var(--card)}
+.hero small{color:#6ee7a0}
+.brand{position:relative}
+.xm-h{position:absolute;left:-7px;top:-9px;width:30px;transform:rotate(-14deg);pointer-events:none}
+.xm-snow{position:fixed;inset:0;width:100%;height:100%;z-index:1000;pointer-events:none}
+.xm-lights{position:absolute;left:0;right:0;bottom:-13px;height:14px;display:flex;justify-content:space-around;pointer-events:none}
+.xm-lights::before{content:"";position:absolute;left:0;right:0;top:0;height:1px;background:#4a4a52}
+.xm-lights i{width:7px;height:11px;margin-top:1px;border-radius:50% 50% 60% 60%;background:var(--c);box-shadow:0 0 8px var(--c);animation:xmtw 1.6s ease-in-out infinite;animation-delay:var(--d)}
+@keyframes xmtw{50%{opacity:.3}}
+.xm-ban{margin:14px 0 0;padding:14px 16px;border:1px solid #2e9e5b66;border-radius:16px;background:linear-gradient(120deg,#e6394626,#2e9e5b26);font-weight:800;font-size:14px;text-align:center}
+#ld{background:radial-gradient(520px 420px at 50% 36%,#e6394640,transparent 70%),radial-gradient(600px 500px at 15% 95%,#2e9e5b34,transparent 70%),#08080a}
+#ld .xm-lg{position:relative;display:inline-block}
+#ld .xm-lh{position:absolute;left:-14px;top:-26px;width:72px;transform:rotate(-14deg);animation:pop .8s .5s cubic-bezier(.2,.9,.3,1.3) both}
+#ld .xm-fn{margin-top:22px;font-size:clamp(26px,8vw,38px);font-weight:800;line-height:1.1;background:linear-gradient(90deg,#ff6b6b,#ffd166,#6ee7a0);-webkit-background-clip:text;background-clip:text;color:transparent;animation:rise .7s .15s both}
+#ld .xm-fn span{display:inline-block;-webkit-text-fill-color:initial;animation:xmbn 1.4s ease-in-out infinite}
+#ld small{margin-top:14px}
+@keyframes xmbn{50%{transform:translateY(-6px)}}
+@keyframes ring{from{box-shadow:0 0 0 0 #e6394688}to{box-shadow:0 0 0 20px #e6394600}}
+</style>`);
+
+/* ---------- Entrada: Feliz Navidad ---------- */
+const ld = document.getElementById('ld');
+if (ld) {
+  const im = ld.querySelector('img'), sm = ld.querySelector('small');
+  if (im) {
+    const w = document.createElement('span'); w.className = 'xm-lg';
+    im.replaceWith(w); w.append(im); w.insertAdjacentHTML('beforeend', HAT('xm-lh'));
+  }
+  if (sm) sm.insertAdjacentHTML('beforebegin', `<div class="xm-fn">${MENSAJE} <span>🎄</span><span style="animation-delay:.3s">❄️</span></div>`);
+}
+
+/* ---------- Gorro, luces y mensaje ---------- */
+const br = document.querySelector('.brand'); if (br) br.insertAdjacentHTML('afterbegin', HAT('xm-h'));
+const hd = document.querySelector('header');
+if (hd) {
+  const cs = ['#e63946', '#2e9e5b', '#f4c430', '#4aa3ff'];
+  hd.insertAdjacentHTML('beforeend', `<div class="xm-lights" aria-hidden="true">${Array.from({ length: 22 }, (_, i) => `<i style="--c:${cs[i % 4]};--d:${(i % 5) * .3}s"></i>`).join('')}</div>`);
+}
+const nt = document.querySelector('main .notice'), hr = document.querySelector('main .hero');
+if (nt) nt.insertAdjacentHTML('beforebegin', `<div class="xm-ban">${BANNER}</div>`);
+else if (hr) hr.insertAdjacentHTML('afterend', `<div class="xm-ban">${BANNER}</div>`);
+
+/* ---------- Nieve cayendo ---------- */
+if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+const cv = document.createElement('canvas'); cv.className = 'xm-snow'; cv.setAttribute('aria-hidden', 'true'); document.body.append(cv);
+const cx = cv.getContext('2d');
+let W = 0, H = 0, F = [], last = performance.now();
+const mk = top => { const r = 1 + Math.random() * 2.6; return { x: Math.random() * W, y: top ? -10 : Math.random() * H, r, v: .5 + r * .35, s: Math.random() * 6, a: .45 + Math.random() * .5 }; };
+const size = () => {
+  const d = Math.min(devicePixelRatio || 1, 2);
+  W = innerWidth; H = innerHeight; cv.width = W * d; cv.height = H * d; cx.setTransform(d, 0, 0, d, 0, 0);
+  const n = W < 700 ? 70 : 120;
+  while (F.length < n) F.push(mk(false));
+  F.length = n;
+};
+size(); addEventListener('resize', size);
+const loop = now => {
+  const k = Math.min((now - last) / 16.7, 3); last = now;
+  cx.clearRect(0, 0, W, H);
+  for (const f of F) {
+    f.y += f.v * k; f.s += .02 * k; f.x += Math.sin(f.s) * .35 * k + .12 * k;
+    if (f.y > H + 6) Object.assign(f, mk(true));
+    if (f.x > W + 6) f.x = -6;
+    cx.beginPath(); cx.arc(f.x, f.y, f.r, 0, 6.2832); cx.fillStyle = `rgba(255,255,255,${f.a})`; cx.fill();
+  }
+  requestAnimationFrame(loop);
+};
+requestAnimationFrame(loop);
+})();
+</script>
 </body>
 </html>
