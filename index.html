@@ -3410,11 +3410,12 @@ document.body.append(n);
 <script>
 /* VORKASTORE · Granja Vorka 3D: DOMINÓ + AJEDREZ 3D en primera persona + emotes 😀.
    PEGAR justo antes de </body>, DEBAJO del último <script> (el de la granja debe quedar arriba).
-   Si ya pegaste "granja-mesas-emotes", BÓRRALO (este lo reemplaza). No hay que tocar el script de la granja. */
+   REEMPLAZA al bloque anterior de mesas/emotes: borra el viejo <script> completo y pega este. */
 (() => {
 /* ===== EDITA AQUÍ ===== */
 const TURN_MS = 15000;   // tiempo para jugar; si se acaba, se juega una ficha al azar
 const BOT_MS = 1300;     // lo que tardan los bots en jugar
+const CAM_CHESS = { y: 3.7, d: 2.7, pit: -.8 };   // cámara del ajedrez: y = altura (más alto = número mayor), d = distancia a la mesa, pit = inclinación hacia abajo (más negativo = mira más hacia abajo)
 const EMOTES = [['😂', 'Reír'], ['😢', 'Llorar'], ['💃', 'Bailar'], ['👋', 'Saludar'], ['👏', 'Aplaudir'], ['😎', 'Cool'], ['😡', 'Enojo'], ['❤️', 'Amor'], ['🤔', 'Pensar'], ['🎉', 'Celebrar'], ['😴', 'Sueño'], ['🙏', 'Gracias']];
 const TE = [['😂', 'Reír'], ['😡', 'Enojo'], ['😢', 'Triste'], ['👏', 'Aplaudir'], ['😎', 'Cool'], ['🤔', 'Pensar']];   // emotes en la mesa
 /* ======================= */
@@ -4085,14 +4086,15 @@ const update = (t, dt) => {
   });
   SHK *= Math.exp(-dt * 4.5);
   [TG, TC].forEach(H => { H.position.set((Math.random() - .5) * SHK * .1, 0, (Math.random() - .5) * SHK * .1); H.rotation.z = (Math.random() - .5) * SHK * .02; });
-  /* cámara en primera persona */
-  const cs = ms >= 0 ? U[ms] : [.707, .707], rr = ms >= 0 ? R_S : 5.6;
-  turnP += ((ms >= 0 && ms === tts ? -.45 : 0) - turnP) * Math.min(1, dt * 3);
+  /* cámara en primera persona (en el ajedrez va más alta y mira más hacia abajo para ver bien las piezas) */
+  const isCh = !!X && X.game === 'ajedrez';
+  const cs = ms >= 0 ? U[ms] : [.707, .707], rr = ms >= 0 ? (isCh ? CAM_CHESS.d : R_S) : 5.6;
+  turnP += ((ms >= 0 && ms === tts && !isCh ? -.45 : 0) - turnP) * Math.min(1, dt * 3);
   const asp = innerWidth / innerHeight;
   if (asp !== lastAsp) { lastAsp = asp; tcam.aspect = asp; tcam.fov = asp < 1 ? 95 : 65; tcam.updateProjectionMatrix(); }
-  tcam.position.set(cs[0] * rr, (ms >= 0 ? 2.6 : 4.4) + (Math.random() - .5) * SHK * .05, cs[1] * rr);
+  tcam.position.set(cs[0] * rr, (ms >= 0 ? (isCh ? CAM_CHESS.y : 2.6) : 4.4) + (Math.random() - .5) * SHK * .05, cs[1] * rr);
   tcam.rotation.y = Math.atan2(cs[0], cs[1]) + look.yaw;
-  tcam.rotation.x = (ms >= 0 ? -.55 : -.6) + look.pit + turnP;
+  tcam.rotation.x = (ms >= 0 ? (isCh ? CAM_CHESS.pit : -.55) : -.6) + look.pit + turnP;
   if (myPn) {   // mi puño
     const q = t - myPn; FIST.visible = true;
     const y = q < .25 ? lr(-.45, -.05, q / .25) : q < .36 ? lr(-.05, -1, (q - .25) / .11) : lr(-1, -.45, (q - .36) / .5), z = q < .25 ? -.9 : q < .36 ? lr(-.9, -1.4, (q - .25) / .11) : lr(-1.4, -.9, (q - .36) / .5);
