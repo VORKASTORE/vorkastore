@@ -4407,6 +4407,9 @@ const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
 const nfm = n => Number(n).toLocaleString('en-US');
 
 document.head.insertAdjacentHTML('beforeend', `<style>
+.pnl{margin-top:14px;padding:12px 14px;border-radius:12px;border:1px solid var(--line);background:#0c0c0e;color:var(--mu);font-weight:700;font-size:14px}
+.pnl.ok{border-color:#1f6a45;background:#0b1f17;color:#5fe0a0}
+.pnl.no{border-color:#8a2a2a;background:#2a0f14;color:#ff9a9a}
 .evb{position:fixed;left:16px;bottom:140px;z-index:20;padding:12px 16px;border-radius:16px;border:1px solid #8a6a2a;background:#1a1408;color:#fff;font:800 13px Montserrat,sans-serif;cursor:pointer}
 .evb[hidden]{display:none}
 @media(min-width:700px){.evb{bottom:76px}}
@@ -4793,14 +4796,30 @@ const chkOrders = async () => {
   if (RQ.length && !dlgR.open) showNext();
 };
 
-/* Campo opcional "Nombre del jugador" en la ventana de recarga */
+/* Nombre del jugador: se busca solo al pegar el ID (función check-player). Si no está disponible, queda el campo manual. */
 const gameHook = () => {
   const p = g('pid'); if (!p || g('pnm')) return;
-  p.insertAdjacentHTML('afterend', '<label for="pnm">Nombre del jugador (opcional)</label><input id="pnm" maxlength="30" placeholder="Tu nombre en el juego">');
-  p.addEventListener('input', async () => {
+  const lb = document.querySelector('label[for="pid"]');
+  if (lb) lb.insertAdjacentHTML('beforebegin', '<div class="pnl" id="pnl" hidden></div>');
+  p.insertAdjacentHTML('afterend', '<div id="pnw"><label for="pnm">Nombre del jugador (opcional)</label><input id="pnm" maxlength="30" placeholder="Tu nombre en el juego"></div>');
+  const chip = g('pnl'), w = g('pnw'); let tm = null, seq = 0;
+  const reset = () => { clearTimeout(tm); seq++; if (chip) chip.hidden = true; w.hidden = false; g('pnm').value = ''; };
+  const look = () => {
+    clearTimeout(tm);
     const v = p.value.trim();
-    if (v.length >= 6 && !g('pnm').value) { const m = await getPn(); if (m[v]) g('pnm').value = m[v]; }
-  });
+    if (!/^\d{6,15}$/.test(v)) { seq++; chip.hidden = true; w.hidden = false; return; }
+    tm = setTimeout(async () => {
+      const my = ++seq;
+      chip.hidden = false; chip.className = 'pnl'; chip.textContent = 'Buscando jugador…';
+      let res = null;
+      try { const r = await sb.functions.invoke('check-player', { body: { game: (typeof cur !== 'undefined' && cur) ? cur[0] : '', id: v } }); res = r && r.data; } catch {}
+      if (my !== seq) return;
+      if (res && res.ok && res.name) { chip.className = 'pnl ok'; chip.textContent = '👤 ' + res.name; g('pnm').value = res.name; w.hidden = true; }
+      else if (res && res.ok === false && res.notfound) { chip.className = 'pnl no'; chip.textContent = 'No encontramos ese ID. Revísalo.'; w.hidden = false; }
+      else { chip.hidden = true; w.hidden = false; const k = (await getPn())[v]; if (k && !g('pnm').value) g('pnm').value = k; }
+    }, 600);
+  };
+  p.addEventListener('input', look);
   const og = window.order;
   if (typeof og === 'function') window.order = async function () {
     const v = p.value.trim(), n = g('pnm').value.trim();
@@ -4808,7 +4827,7 @@ const gameHook = () => {
     return og.apply(this, arguments);
   };
   const oo = window.openGame;
-  if (typeof oo === 'function') window.openGame = async function () { const r = await oo.apply(this, arguments); g('pnm').value = ''; return r; };
+  if (typeof oo === 'function') window.openGame = async function () { const r = await oo.apply(this, arguments); reset(); return r; };
 };
 
 /* ---------- Arranque ---------- */
