@@ -3408,7 +3408,7 @@ document.body.append(n);
 })();
 </script>
 <script>
-/* VORKASTORE · Granja Vorka 3D: DOMINÓ 3D en primera persona + emotes 😀.
+/* VORKASTORE · Granja Vorka 3D: DOMINÓ + AJEDREZ 3D en primera persona + emotes 😀.
    PEGAR justo antes de </body>, DEBAJO del último <script> (el de la granja debe quedar arriba).
    Si ya pegaste "granja-mesas-emotes", BÓRRALO (este lo reemplaza). No hay que tocar el script de la granja. */
 (() => {
@@ -3471,7 +3471,127 @@ const DOM = {
     return mv.reduce((a, b) => v(b) > v(a) ? b : a);
   }
 };
+/* ---------- Ajedrez ---------- */
+const N8 = [[-2, -1], [-2, 1], [-1, -2], [-1, 2], [1, -2], [1, 2], [2, -1], [2, 1]];
+const K8 = [[-1, -1], [-1, 0], [-1, 1], [0, -1], [0, 1], [1, -1], [1, 0], [1, 1]];
+const DG = [[-1, -1], [-1, 1], [1, -1], [1, 1]], OR = [[-1, 0], [1, 0], [0, -1], [0, 1]];
+const isW = c => c !== '.' && c === c.toUpperCase(), clr = c => isW(c) ? 0 : 1;
+const attacked = (b, s, by) => {
+  const r = s >> 3, c = s & 7, at = (rr, cc) => rr < 0 || rr > 7 || cc < 0 || cc > 7 ? null : b[rr * 8 + cc];
+  const U = x => by ? x : x.toUpperCase(), pr = by ? r - 1 : r + 1;
+  if (at(pr, c - 1) === U('p') || at(pr, c + 1) === U('p')) return true;
+  if (N8.some(([a, d]) => at(r + a, c + d) === U('n')) || K8.some(([a, d]) => at(r + a, c + d) === U('k'))) return true;
+  const ray = (D, A, B) => D.some(([a, d]) => {
+    let rr = r + a, cc = c + d, p;
+    while ((p = at(rr, cc)) === '.') { rr += a; cc += d; }
+    return p === A || p === B;
+  });
+  return ray(DG, U('b'), U('q')) || ray(OR, U('r'), U('q'));
+};
+const CHS = {
+  max: 2, name: 'Ajedrez', ico: '♟️', info: 'Blancas abajo. El bot juega a nivel medio: ideal para entrenar.',
+  init: () => ({ b: ('rnbqkbnr' + 'pppppppp' + '.'.repeat(32) + 'PPPPPPPP' + 'RNBQKBNR').split(''), turn: 0, c: 'KQkq', ep: -1, hm: 0, last: null, over: null, log: [] }),
+  gen(st) {
+    const b = st.b, me = st.turn, out = [];
+    for (let s = 0; s < 64; s++) {
+      const ch = b[s];
+      if (ch === '.' || clr(ch) !== me) continue;
+      const P = ch.toLowerCase(), r = s >> 3, c = s & 7, add = (t, x) => out.push(Object.assign({ f: s, t }, x));
+      const tryT = (rr, cc) => {
+        if (rr < 0 || rr > 7 || cc < 0 || cc > 7) return false;
+        const t = rr * 8 + cc, q = b[t];
+        if (q === '.') { add(t); return true; }
+        if (clr(q) !== me) add(t);
+        return false;
+      };
+      if (P === 'p') {
+        const d = me ? 1 : -1, r1 = r + d;
+        if (r1 < 0 || r1 > 7) continue;
+        const pr = r1 === 0 || r1 === 7, mv = (t, x) => pr ? add(t, { p: 'q' }) : add(t, x);
+        if (b[r1 * 8 + c] === '.') {
+          mv(r1 * 8 + c);
+          if (r === (me ? 1 : 6) && b[(r1 + d) * 8 + c] === '.') add((r1 + d) * 8 + c);
+        }
+        for (const dc of [-1, 1]) {
+          const cc = c + dc;
+          if (cc < 0 || cc > 7) continue;
+          const t = r1 * 8 + cc, q = b[t];
+          if (q !== '.' && clr(q) !== me) mv(t); else if (t === st.ep) add(t, { e: 1 });
+        }
+      } else if (P === 'n' || P === 'k') {
+        (P === 'n' ? N8 : K8).forEach(([dr, dc]) => tryT(r + dr, c + dc));
+        const ks = me ? 4 : 60;
+        if (P === 'k' && s === ks && !attacked(b, s, 1 - me)) {
+          if (st.c.includes(me ? 'k' : 'K') && b[ks + 1] === '.' && b[ks + 2] === '.' && b[ks + 3] === (me ? 'r' : 'R') && !attacked(b, ks + 1, 1 - me) && !attacked(b, ks + 2, 1 - me)) add(ks + 2, { cs: 1 });
+          if (st.c.includes(me ? 'q' : 'Q') && b[ks - 1] === '.' && b[ks - 2] === '.' && b[ks - 3] === '.' && b[ks - 4] === (me ? 'r' : 'R') && !attacked(b, ks - 1, 1 - me) && !attacked(b, ks - 2, 1 - me)) add(ks - 2, { cs: -1 });
+        }
+      } else {
+        (P === 'b' ? DG : P === 'r' ? OR : DG.concat(OR)).forEach(([dr, dc]) => {
+          let rr = r + dr, cc = c + dc;
+          while (tryT(rr, cc)) { rr += dr; cc += dc; }
+        });
+      }
+    }
+    return out;
+  },
+  play(st, m) {
+    const b = st.b.slice(), me = st.turn, ch = b[m.f], cap = b[m.t] !== '.' || !!m.e;
+    let c = st.c, ep = -1;
+    b[m.t] = m.p ? (me ? 'q' : 'Q') : ch; b[m.f] = '.';
+    if (m.e) b[m.t + (me ? -8 : 8)] = '.';
+    if (m.cs) {
+      const row = m.f - (m.f & 7);
+      if (m.cs > 0) { b[row + 5] = b[row + 7]; b[row + 7] = '.'; } else { b[row + 3] = b[row]; b[row] = '.'; }
+    }
+    if (ch.toLowerCase() === 'p' && Math.abs(m.t - m.f) === 16) ep = (m.f + m.t) / 2;
+    const R = { 0: 'q', 7: 'k', 56: 'Q', 63: 'K' };
+    if (ch === 'K') c = c.replace(/[KQ]/g, '');
+    if (ch === 'k') c = c.replace(/[kq]/g, '');
+    [m.f, m.t].forEach(q => { if (R[q]) c = c.replace(R[q], ''); });
+    return { b, turn: 1 - me, c, ep, hm: ch.toLowerCase() === 'p' || cap ? 0 : st.hm + 1, last: [m.f, m.t], over: null, log: [] };
+  },
+  moves(st, s) {
+    if (st.over || s !== st.turn) return [];
+    const me = st.turn;
+    return this.gen(st).filter(m => { const n = this.play(st, m); return !attacked(n.b, n.b.indexOf(me ? 'k' : 'K'), 1 - me); });
+  },
+  go(st, s, m) {
+    const n = this.play(st, m), me = n.turn;
+    if (!this.moves(n, me).length) n.over = attacked(n.b, n.b.indexOf(me ? 'k' : 'K'), 1 - me) ? { w: s, why: 'jaque mate' } : { w: -1, why: 'tablas por ahogado' };
+    else if (n.hm >= 100 || n.b.filter(x => x !== '.').length === 2) n.over = { w: -1, why: 'tablas' };
+    return n;
+  },
+  bot(st, s) {
+    const V = { p: 100, n: 320, b: 330, r: 500, q: 900, k: 0 };
+    const ev = (b, me) => {
+      let v = 0;
+      for (let i = 0; i < 64; i++) {
+        const ch = b[i]; if (ch === '.') continue;
+        const k = ch.toLowerCase(), w = V[k] + (k === 'p' ? (isW(ch) ? 7 - (i >> 3) : i >> 3) * 4 : 0);
+        v += clr(ch) === me ? w : -w;
+      }
+      return v;
+    };
+    let best = null, bv = -1e9;
+    this.moves(st, s).forEach(m => {
+      const n = this.play(st, m), rep = this.moves(n, n.turn);
+      let worst = 1e9;
+      if (!rep.length) worst = attacked(n.b, n.b.indexOf(n.turn ? 'k' : 'K'), 1 - n.turn) ? 1e5 : 0;
+      else rep.forEach(r => { const v = ev(this.play(n, r).b, s); if (v < worst) worst = v; });
+      const v = worst + Math.random() * 12;
+      if (v > bv) { bv = v; best = m; }
+    });
+    return best;
+  }
+};
+
+
 /*ENG-END*/
+const GAMES = {
+  domino: { name: 'Dominó', eng: DOM, max: 4, ts: [0, 1, 2, 3], ord: [0, 1, 2, 3], spec: [] },
+  ajedrez: { name: 'Ajedrez', eng: CHS, max: 2, ts: [0, 2], ord: [0, 2, 1, 3], spec: [1, 3] }   // blancas al sur, negras al norte; los demás miran desde los lados
+};
+const eng = () => GAMES[X.game].eng;
 
 /* ---------- THREE capturado (renderer, escena y cámara de la granja) ---------- */
 let REN = null, R0 = null, SC = null, CM = null, frozen = false, EM = null, hintT = 0, chkT = 0;
@@ -3521,7 +3641,7 @@ const tick = () => {
   }
   if (now - chkT > 2 && !frozen) {
     chkT = now;
-    if (nearTable() && camPos() && now - hintT > 120) { hintT = now; hint('🪑 Estás cerca de la mesa de dominó: toca el botón 🪑 de la izquierda para sentarte.'); }
+    if (nearTable() && camPos() && now - hintT > 120) { hintT = now; hint('🪑 Estás cerca de la mesa de dominó: toca el botón 🪑 de la izquierda para sentarte a jugar dominó o ajedrez.'); }
   }
 };
 const emote = i => {
@@ -3553,51 +3673,69 @@ const roomOf = () => {
   let m = s.match(/Servidor (\d+)/); if (m) return 'pub' + m[1];
   m = s.match(/🔒 (\S+)/); return m ? 'p' + m[1] : null;
 };
-const seatOf = () => { if (!X) return -1; const i = X.st ? X.seats.findIndex(s => s.id === me) : X.humans.findIndex(h => h.id === me); return i > 3 ? -1 : i; };
-const occ = s => X.st ? X.seats[s] : (X.humans[s] ? { id: X.humans[s].id, n: X.humans[s].n } : null);
+const seatOf = () => { if (!X) return -1; const i = X.st ? X.seats.findIndex(s => s.id === me) : X.humans.findIndex(h => h.id === me); return i >= GAMES[X.game].max ? -1 : i; };   // asiento del juego (0..)
+const specs = () => X.humans.filter(h => !X.seats.some(s => s.id === h.id));
+const tseatOf = () => {   // asiento físico en la mesa (para la cámara y los muñecos)
+  if (!X) return -1;
+  const G = GAMES[X.game];
+  if (!X.st) { const i = X.humans.findIndex(h => h.id === me); return i < 0 || i > 3 ? -1 : G.ord[i]; }
+  const e = X.seats.findIndex(s => s.id === me);
+  if (e >= 0) return G.ts[e];
+  const k = specs().findIndex(h => h.id === me);
+  return k >= 0 && k < G.spec.length ? G.spec[k] : -1;
+};
+const occT = ts => {
+  const G = GAMES[X.game];
+  if (!X.st) { const i = G.ord.indexOf(ts); return X.humans[i] ? { id: X.humans[i].id, n: X.humans[i].n } : null; }
+  const e = G.ts.indexOf(ts); if (e >= 0) return X.seats[e];
+  const k = G.spec.indexOf(ts), sp = specs();
+  return k >= 0 && sp[k] ? { id: sp[k].id, n: sp[k].n } : null;
+};
 const bc = () => { if (X && X.ch && X.host && X.st) X.ch.send({ type: 'broadcast', event: 'st', payload: { st: X.st, seats: X.seats, host: me, rem: X.dl ? Math.max(0, X.dl - Date.now()) : 0 } }); };
 const run = () => {
   if (!X) return;
   clearTimeout(X.tm); X.dl = 0;
   if (!X.host || !X.st || X.st.over) return;
-  const t = X.st.turn, s = X.seats[t], mv = DOM.moves(X.st, t);
+  const E = eng(), t = X.st.turn, s = X.seats[t], mv = E.moves(X.st, t);
   if (!mv.length) return;
   const later = (ms, f) => { X.tm = setTimeout(() => { if (X && X.st && !X.st.over && X.st.turn === t) applyMove(t, f()); }, ms); };
-  if (s.bot) later(BOT_MS + rnd(700), () => DOM.bot(X.st, t));
-  else if (mv[0].k === 'x') later(1400, () => mv[0]);
-  else { X.dl = Date.now() + TURN_MS; later(TURN_MS, () => mv[rnd(mv.length)]); }
+  if (s.bot) later(BOT_MS + rnd(700), () => E.bot(X.st, t));
+  else if (X.game === 'domino') {
+    if (mv[0].k === 'x') later(1400, () => mv[0]);
+    else { X.dl = Date.now() + TURN_MS; later(TURN_MS, () => mv[rnd(mv.length)]); }
+  }
 };
 const applyMove = (seat, m) => {
   if (!X || !X.st || X.st.over || seat !== X.st.turn || !m) return false;
-  if (!DOM.moves(X.st, seat).some(q => J(q) === J(m))) return false;
+  if (!eng().moves(X.st, seat).some(q => J(q) === J(m))) return false;
   const old = X.st;
-  X.st = DOM.go(X.st, seat, m); X.pick = null;
+  X.st = eng().go(X.st, seat, m); X.pick = null; X.sel = null;
   run(); bc(); after(old); refresh();
   return true;
 };
 const play = m => {
   if (!X || !X.st) return;
-  X.pick = null;
+  X.pick = null; X.sel = null;
   if (X.host) applyMove(seatOf(), m);
   else if (X.ch) X.ch.send({ type: 'broadcast', event: 'mv', payload: { i: me, m } });
 };
 const start = () => {
   if (!X) return;
-  const hs = X.humans.slice(0, 4);
-  X.seats = [0, 1, 2, 3].map(i => hs[i] ? { id: hs[i].id, n: hs[i].n } : { bot: 1, n: '🤖 ' + BOTN[i] });
-  X.host = true; X.hostId = me; X.st = DOM.init(); X.pick = null;
+  const G = GAMES[X.game], hs = X.humans.slice(0, G.max);
+  X.seats = Array.from({ length: G.max }, (_, i) => hs[i] ? { id: hs[i].id, n: hs[i].n } : { bot: 1, n: '🤖 ' + BOTN[i] });
+  X.host = true; X.hostId = me; X.st = G.eng.init(); X.pick = null; X.sel = null; X.ck = '';
   run(); bc(); beep(660, .15, .1, 990); refresh();
 };
 const after = old => {
   const st = X.st;
-  if (old && st.board.length > old.board.length) beep(520, .06, .18, 300);
+  if (old && (X.game === 'domino' ? st.board.length > old.board.length : J(st.last) !== J(old.last))) beep(520, .06, .18, 300);
   if (!st.over && st.turn === seatOf() && (!old || old.turn !== st.turn)) { beep(880, .12, .12, 1320); if (navigator.vibrate) navigator.vibrate(60); }
 };
 const onState = p => {
   if (!X || !p || !p.st) return;
   if (X.host && p.host !== me) { if (p.host < me) { X.host = false; clearTimeout(X.tm); } else return; }
   const old = X.st;
-  X.st = p.st; X.seats = p.seats; X.hostId = p.host; X.pick = null; X.dl = p.rem > 0 ? Date.now() + p.rem : 0;
+  X.st = p.st; X.seats = p.seats; X.hostId = p.host; X.pick = null; X.sel = null; X.dl = p.rem > 0 ? Date.now() + p.rem : 0;
   if (p.host !== me) X.host = false;
   after(old); refresh();
 };
@@ -3610,16 +3748,16 @@ const sync = () => {
   refresh();
 };
 const leaveSession = () => { if (X) { clearTimeout(X.tm); if (X.ch) { try { sb.removeChannel(X.ch); } catch (e) {} } } X = null; };
-const openSession = () => {
+const openSession = game => {
   leaveSession();
   const room = roomOf();
-  X = { room, seats: [], humans: [], st: null, host: false, pick: null, msg: '', dl: 0, legal: null };
+  X = { game, room, seats: [], humans: [], st: null, host: false, pick: null, sel: null, ck: '', msg: '', dl: 0, legal: null };
   if (room && typeof sb !== 'undefined' && sb) {
-    const ch = X.ch = sb.channel('vkd-' + room, { config: { broadcast: { self: false }, presence: { key: me } } });
+    const ch = X.ch = sb.channel('vkd-' + room + '-' + game, { config: { broadcast: { self: false }, presence: { key: me } } });
     ch.on('presence', { event: 'sync' }, sync)
       .on('broadcast', { event: 'st' }, m => onState(m.payload))
       .on('broadcast', { event: 'mv' }, m => onMove(m.payload))
-      .on('broadcast', { event: 'em' }, m => { const p = m.payload; if (p && p.s !== seatOf()) emoteAt(p.s, p.e); })
+      .on('broadcast', { event: 'em' }, m => { const p = m.payload; if (p && p.s !== tseatOf()) emoteAt(p.s, p.e); })
       .on('broadcast', { event: 'pn' }, m => { const p = m.payload; if (p) punchAt(p.s); })
       .on('broadcast', { event: 'rq' }, () => { if (X && X.host) bc(); })
       .subscribe(s => { if (s === 'SUBSCRIBED' && X && X.ch === ch) { ch.track({ n: myName() }); ch.send({ type: 'broadcast', event: 'rq', payload: {} }); } });
@@ -3633,7 +3771,7 @@ const PATH = {
   R: [[0, 0], [1.25, 0], [1.25, .46], [-1.25, .46], [-1.25, .92], [1.25, .92], [1.25, 1.38], [-1.25, 1.38]],
   L: [[0, 0], [-1.25, 0], [-1.25, -.46], [1.25, -.46], [1.25, -.92], [-1.25, -.92], [-1.25, -1.38], [1.25, -1.38]]
 };
-let TS = null, tcam = null, TG = null, AMB = null, PL = null, LM = null, FIST = null;
+let TS = null, tcam = null, TG = null, TC = null, AMB = null, PL = null, LM = null, FIST = null;
 let AV = [null, null, null, null], BT = {}, RK = [[], [], [], []], loopOn = false, T0 = 0, SHK = 0, turnP = 0, lastAsp = 0, tmT = 0, lastRem = -1;
 let myPn = 0, myHit = true, lastPn = 0;
 const look = { yaw: 0, pit: 0 };
@@ -3710,6 +3848,7 @@ const buildScene = () => {
     const st = new THREE.Mesh(new THREE.CylinderGeometry(.5, .5, .14, 14), M('#7b4a24')); st.position.set(u[0] * R_S, .9, u[1] * R_S); TS.add(st);
     box(TS, .16, .85, .16, u[0] * R_S, .45, u[1] * R_S, '#5a3a1e');
   });
+  buildChess();
   FIST = new THREE.Group(); box(FIST, .2, .2, .26, 0, 0, 0, '#ffd23f'); box(FIST, .2, .05, .06, 0, .08, -.12, '#c99a1a'); FIST.visible = false; tcam.add(FIST);
 };
 const mkAv = (s, o) => {
@@ -3732,9 +3871,9 @@ const mkAv = (s, o) => {
   return { s, g: p, head, F, skull, aL, aR, name: o.n, bot: !!o.bot, em: null, emStart: 0, emEnd: 0, spr: null, pn: 0, hit: true };
 };
 const syncAv = () => {
-  const ms = seatOf();
+  const ms = tseatOf();
   for (let s = 0; s < 4; s++) {
-    const o = X ? occ(s) : null; let a = AV[s];
+    const o = X ? occT(s) : null; let a = AV[s];
     if (a && (!o || a.name !== o.n || a.bot !== !!o.bot)) { TS.remove(a.g); a = AV[s] = null; }
     if (o && !a) a = AV[s] = mkAv(s, o);
     if (a) a.g.visible = s !== ms;
@@ -3775,11 +3914,101 @@ const syncRacks = () => {
     }
   }
 };
+
+/* ---------- Ajedrez 3D (piezas torneadas, tablero de madera) ---------- */
+const SQS = .36, BY = 1.32;
+const PROF = {
+  p: [[0, 0], [.13, 0], [.13, .03], [.09, .06], [.065, .15], [.09, .18], [.09, .2], [.055, .22], [.075, .26], [.085, .3], [.07, .35], [.04, .39], [0, .4]],
+  r: [[0, 0], [.14, 0], [.14, .04], [.1, .07], [.08, .28], [.12, .32], [.12, .44], [.09, .44], [.09, .4], [0, .4]],
+  b: [[0, 0], [.14, 0], [.14, .04], [.1, .07], [.065, .2], [.09, .24], [.09, .27], [.06, .3], [.1, .36], [.1, .42], [.07, .52], [.03, .58], [.04, .6], [0, .62]],
+  q: [[0, 0], [.15, 0], [.15, .04], [.11, .08], [.07, .3], [.1, .34], [.1, .37], [.07, .4], [.13, .52], [.13, .58], [.09, .62], [.1, .66], [.04, .7], [0, .72]],
+  k: [[0, 0], [.15, 0], [.15, .04], [.11, .08], [.07, .32], [.1, .36], [.1, .4], [.07, .43], [.13, .55], [.12, .62], [.08, .66], [0, .68]],
+  n: [[0, 0], [.14, 0], [.14, .04], [.1, .07], [.09, .14], [0, .14]]
+};
+const PG = {}, PMT = {}, KG = {};
+const pgeo = k => PG[k] || (PG[k] = new THREE.LatheGeometry(PROF[k].map(p => new THREE.Vector2(p[0], p[1])), 20));
+const pmat = w => PMT[w] || (PMT[w] = new THREE.MeshPhongMaterial({ color: w ? '#ead3a0' : '#17171c', specular: w ? 0x555555 : 0xaaaaaa, shininess: w ? 45 : 100, side: THREE.DoubleSide }));
+const kbox = (w, h, d) => { const k = w + ',' + h + ',' + d; return KG[k] || (KG[k] = new THREE.BoxGeometry(w, h, d)); };
+const mkPiece = ch => {
+  const w = isW(ch), k = ch.toLowerCase(), g = new THREE.Group(), mt = pmat(w);
+  const add = (geo, x, y, z, rx) => { const m = new THREE.Mesh(geo, mt); m.position.set(x, y, z); if (rx) m.rotation.x = rx; g.add(m); return m; };
+  add(pgeo(k), 0, 0, 0);
+  if (k === 'k') { add(kbox(.04, .16, .04), 0, .74, 0); add(kbox(.12, .04, .04), 0, .76, 0); }
+  if (k === 'n') {
+    add(kbox(.14, .3, .16), 0, .27, 0, .3); add(kbox(.12, .12, .24), 0, .45, .1); add(kbox(.04, .1, .04), -.04, .55, -.01); add(kbox(.04, .1, .04), .04, .55, -.01); add(kbox(.04, .3, .1), 0, .34, -.09, .2);
+    g.rotation.y = w ? Math.PI : 0;
+  }
+  g.userData = { ch, sq: -1 };
+  return g;
+};
+let CP = new Array(64).fill(null), SQM = [], MKR = [];
+const sqPos = i => [((i & 7) - 3.5) * SQS, ((i >> 3) - 3.5) * SQS];
+const buildChess = () => {
+  TC = new THREE.Group(); TC.visible = false; TS.add(TC);
+  box(TC, 3.4, .14, 3.4, 0, 1.18, 0, '#8d6e3f'); box(TC, 3.1, .04, 3.1, 0, 1.27, 0, '#3a2412');
+  [[-1.5, -1.5], [1.5, -1.5], [-1.5, 1.5], [1.5, 1.5]].forEach(a => box(TC, .2, 1.1, .2, a[0], .55, a[1], '#6b4423'));
+  const mg = new THREE.CylinderGeometry(.07, .07, .012, 14), mm = new THREE.MeshBasicMaterial({ color: 0x2e7bf6, transparent: true, opacity: .75 });
+  for (let i = 0; i < 64; i++) {
+    const p = sqPos(i), q = new THREE.Mesh(new THREE.BoxGeometry(SQS - .004, .03, SQS - .004), M('#e9c98f'));
+    q.position.set(p[0], 1.305, p[1]); q.userData.sq = i; TC.add(q); SQM[i] = q;
+    const d = new THREE.Mesh(mg, mm); d.position.set(p[0], BY + .01, p[1]); d.visible = false; TC.add(d); MKR[i] = d;
+  }
+};
+const putP = (i, ch) => {
+  const m = mkPiece(ch), p = sqPos(i);
+  m.userData.sq = i; m.position.set(p[0], BY, p[1]); m.u = { y: 0, vy: 0 }; TC.add(m); CP[i] = m;
+  return m;
+};
+const slide = (m, to, t) => { const p = sqPos(to); m.a = { x0: m.position.x, z0: m.position.z, x1: p[0], z1: p[1], t0: t }; m.userData.sq = to; };
+const clearChess = () => { if (TC) CP.forEach(m => { if (m) TC.remove(m); }); CP = new Array(64).fill(null); if (X) X.ck = ''; };
+const syncChess = () => {
+  const st = X && X.st;
+  if (!st) { clearChess(); return; }
+  const key = st.b.join('') + J(st.last);
+  if (X.ck === key) return;
+  X.ck = key;
+  const t = performance.now() / 1000;
+  if (CP.some(Boolean) && st.last) {
+    const f = st.last[0], to = st.last[1], m = CP[f];
+    if (m) {
+      const cap = CP[to], k = m.userData.ch.toLowerCase();
+      if (cap) TC.remove(cap);
+      if (k === 'p' && (f & 7) !== (to & 7) && !cap) { const q = (f >> 3) * 8 + (to & 7); if (CP[q]) { TC.remove(CP[q]); CP[q] = null; } }
+      if (k === 'k' && Math.abs(to - f) === 2) { const rf = to > f ? f + 3 : f - 4, rt = to > f ? f + 1 : f - 1, rk = CP[rf]; if (rk) { CP[rt] = rk; CP[rf] = null; slide(rk, rt, t); } }
+      CP[f] = null;
+      let pm = m;
+      if (st.b[to] !== m.userData.ch) { TC.remove(m); const p = sqPos(f); pm = putP(to, st.b[to]); pm.position.set(p[0], BY, p[1]); }
+      CP[to] = pm; slide(pm, to, t);
+    }
+  }
+  const ok = st.b.every((c, i) => c === '.' ? !CP[i] : CP[i] && CP[i].userData.ch === c);
+  if (!ok) { CP.forEach(m => { if (m) TC.remove(m); }); CP = new Array(64).fill(null); st.b.forEach((c, i) => { if (c !== '.') putP(i, c); }); }
+};
+const hlChess = () => {
+  if (!SQM.length) return;
+  const st = X && X.st, ms = seatOf(), mv = st && !st.over && ms === st.turn ? CHS.moves(st, ms) : [];
+  const tg = X && X.sel != null ? mv.filter(m => m.f === X.sel).map(m => m.t) : [];
+  for (let i = 0; i < 64; i++) {
+    const dk = ((i >> 3) + (i & 7)) % 2, lm = st && st.last && (st.last[0] === i || st.last[1] === i);
+    SQM[i].material = M(X && X.sel === i ? '#ffd84a' : lm ? (dk ? '#7a9a45' : '#a8c870') : dk ? '#5a3320' : '#e9c98f');
+    MKR[i].visible = tg.includes(i);
+  }
+};
+const tapChess = sq => {
+  const st = X && X.st, ms = seatOf();
+  if (!st || st.over || ms !== st.turn) return;
+  const mv = CHS.moves(st, ms);
+  if (X.sel != null) { const m = mv.find(q => q.f === X.sel && q.t === sq); if (m) return play(m); }
+  X.sel = mv.some(q => q.f === sq) ? sq : null;
+  hlChess();
+};
 const refresh = () => {
   if (!loopOn || !X) return;
   const st = X.st, ms = seatOf();
-  X.legal = st && !st.over && ms === st.turn ? new Set(DOM.moves(st, ms).filter(m => m.k === 'p').map(m => m.i)) : null;
-  syncAv(); syncBoard(); syncRacks(); hud();
+  X.legal = X.game === 'domino' && st && !st.over && ms === st.turn ? new Set(DOM.moves(st, ms).filter(m => m.k === 'p').map(m => m.i)) : null;
+  syncAv();
+  if (X.game === 'domino') { syncBoard(); syncRacks(); } else { syncChess(); hlChess(); }
+  hud();
 };
 const hop = (u, dt) => {
   if (u.y > 0 || u.vy) { u.vy -= 14 * dt; u.y += u.vy * dt; if (u.y <= 0) { u.y = 0; u.vy = Math.abs(u.vy) > 1.2 ? -u.vy * .25 : 0; } }
@@ -3788,6 +4017,7 @@ const impact = () => {
   SHK = 1; beep(90, .3, .5, 40);
   Object.values(BT).forEach(m => { m.u.vy = 1.6 + Math.random() * 1.6; m.u.ox += (Math.random() - .5) * .16; m.u.oz += (Math.random() - .5) * .16; m.u.or += (Math.random() - .5) * .6; });
   RK.forEach(a => a.forEach(o => { o.h.u.vy = 1.4 + Math.random() * 1.4; }));
+  CP.forEach(m => { if (m) m.u.vy = 1.2 + Math.random() * 1.2; });
 };
 const emoteAt = (s, e) => {
   const a = AV[s]; if (!a) return;
@@ -3797,19 +4027,19 @@ const emoteAt = (s, e) => {
   a.spr = spr(x => { x.font = '90px sans-serif'; x.textAlign = 'center'; x.fillText(e, 64, 95); }, 128, 128, 1.2, 1.2);
   a.spr.position.y = 4.2; a.g.add(a.spr);
 };
-const punchAt = s => { const a = AV[s]; if (a && s !== seatOf()) { a.pn = performance.now() / 1000; a.hit = false; } };
+const punchAt = s => { const a = AV[s]; if (a && s !== tseatOf()) { a.pn = performance.now() / 1000; a.hit = false; } };
 
 const update = (t, dt) => {
-  const st = X && X.st, turn = st && !st.over ? st.turn : -1, ms = seatOf();
+  const GG = X ? GAMES[X.game] : null, st = X && X.st, turn = st && !st.over ? st.turn : -1, tts = turn >= 0 ? GG.ts[turn] : -1, ms = tseatOf();
   AV.forEach(a => {
     if (!a) return;
     const s = a.s, u = U[s], th = Math.atan2(-u[0], -u[1]), tt = t - a.emStart, emOn = a.em && t < a.emEnd;
     let by = Math.sin(t * 1.6 + s) * .015, hp = .08, hz = 0, hy = 0, ax = -.95, bx = -.95, red = false, face = 'N';
-    if (turn >= 0 && s !== turn) {   // todos se quedan mirando a quien le toca
-      const vx = (U[turn][0] - u[0]) * R_S, vz = (U[turn][1] - u[1]) * R_S;
+    if (tts >= 0 && s !== tts) {   // todos se quedan mirando a quien le toca
+      const vx = (U[tts][0] - u[0]) * R_S, vz = (U[tts][1] - u[1]) * R_S;
       hy = Math.atan2(vx * Math.cos(th) - vz * Math.sin(th), vx * Math.sin(th) + vz * Math.cos(th));
     }
-    if (s === turn) { hp = .55; bx = -.95 + Math.sin(t * 5) * .3; }   // mira y toca sus fichas
+    if (s === tts) { hp = .55; bx = -.95 + Math.sin(t * 5) * .3; }   // mira y toca sus fichas
     if (emOn) {
       const k = a.em;
       if (k === '😂') { face = 'L'; hp = -.35 + Math.sin(tt * 22) * .12; by += Math.abs(Math.sin(tt * 14)) * .1; ax = bx = -.9 + Math.sin(tt * 20) * .15; }
@@ -3824,7 +4054,7 @@ const update = (t, dt) => {
       if (q < .25) bx = lr(-.95, -2.7, q / .25); else if (q < .36) bx = lr(-2.7, -.55, (q - .25) / .11); else if (q < .9) bx = lr(-.55, -.95, (q - .36) / .54); else a.pn = 0;
       if (!a.hit && q >= .36) { a.hit = true; impact(); }
     }
-    if (st && st.over && st.over.w >= 0 && s % 2 === st.over.w) { by += Math.abs(Math.sin(t * 6)) * .12; ax = bx = -2.8 + Math.sin(t * 10) * .3; }
+    if (st && st.over && st.over.w >= 0 && (X.game === 'domino' ? s % 2 === st.over.w : s === GG.ts[st.over.w])) { by += Math.abs(Math.sin(t * 6)) * .12; ax = bx = -2.8 + Math.sin(t * 10) * .3; }
     a.g.position.set(u[0] * R_S, by, u[1] * R_S);
     a.head.rotation.y += (clamp(hy, -1.3, 1.3) - a.head.rotation.y) * Math.min(1, dt * 6);
     a.head.rotation.x += (hp - a.head.rotation.x) * Math.min(1, dt * 8);
@@ -3842,11 +4072,22 @@ const update = (t, dt) => {
     const j = o.m.userData.j, lift = s === ms && X ? (X.pick === j ? .2 : X.legal && X.legal.has(j) ? .08 : 0) : 0;
     o.h.position.y = o.h.by + o.h.u.y + lift;
   }));
+  CP.forEach(m => {   // piezas de ajedrez: deslizan y saltan
+    if (!m) return;
+    hop(m.u, dt);
+    let x = m.position.x, z = m.position.z, y = BY;
+    if (m.a) {
+      const k = (t - m.a.t0) / .55;
+      if (k >= 1) { x = m.a.x1; z = m.a.z1; m.a = null; }
+      else { const e = k * k * (3 - 2 * k); x = lr(m.a.x0, m.a.x1, e); z = lr(m.a.z0, m.a.z1, e); y += Math.sin(Math.PI * k) * .3; }
+    }
+    m.position.set(x, y + m.u.y, z);
+  });
   SHK *= Math.exp(-dt * 4.5);
-  TG.position.set((Math.random() - .5) * SHK * .1, 0, (Math.random() - .5) * SHK * .1); TG.rotation.z = (Math.random() - .5) * SHK * .02;
+  [TG, TC].forEach(H => { H.position.set((Math.random() - .5) * SHK * .1, 0, (Math.random() - .5) * SHK * .1); H.rotation.z = (Math.random() - .5) * SHK * .02; });
   /* cámara en primera persona */
   const cs = ms >= 0 ? U[ms] : [.707, .707], rr = ms >= 0 ? R_S : 5.6;
-  turnP += ((ms >= 0 && ms === turn ? -.45 : 0) - turnP) * Math.min(1, dt * 3);
+  turnP += ((ms >= 0 && ms === tts ? -.45 : 0) - turnP) * Math.min(1, dt * 3);
   const asp = innerWidth / innerHeight;
   if (asp !== lastAsp) { lastAsp = asp; tcam.aspect = asp; tcam.fov = asp < 1 ? 95 : 65; tcam.updateProjectionMatrix(); }
   tcam.position.set(cs[0] * rr, (ms >= 0 ? 2.6 : 4.4) + (Math.random() - .5) * SHK * .05, cs[1] * rr);
@@ -3865,7 +4106,7 @@ const update = (t, dt) => {
     if (el) {
       const rem = X && X.dl ? Math.max(0, Math.ceil((X.dl - Date.now()) / 1000)) : -1;
       el.hidden = rem < 0; el.textContent = rem; el.className = 'v3tm' + (rem >= 0 && rem <= 5 ? ' red' : '');
-      if (rem !== lastRem) { lastRem = rem; if (rem >= 1 && rem <= 3 && turn === ms) beep(700, .08, .12); }
+      if (rem !== lastRem) { lastRem = rem; if (rem >= 1 && rem <= 3 && tts === ms) beep(700, .08, .12); }
     }
   }
 };
@@ -3878,31 +4119,38 @@ const frame = () => {
 };
 
 /* ---------- HUD y controles ---------- */
+const chkNow = () => { const st = X.st; return !st.over && attacked(st.b, st.b.indexOf(st.turn ? 'k' : 'K'), 1 - st.turn); };
 const statusText = () => {
-  const st = X.st, ms = seatOf();
-  if (!st) return X.msg || `🪑 Mesa de dominó · ${Math.min(X.humans.length, 4)}/4 jugadores`;
-  if (st.over) { const o = st.over; return o.w < 0 ? '🤝 Empate' : `🏆 Gana la pareja ${o.w ? 'B' : 'A'} (${esc(X.seats[o.w].n)} y ${esc(X.seats[o.w + 2].n)}) · ${o.why}`; }
+  const st = X.st, ms = seatOf(), dom = X.game === 'domino';
+  if (!st) return X.msg || `🪑 Mesa de ${GAMES[X.game].name.toLowerCase()} · ${X.humans.length} en la mesa`;
+  if (st.over) {
+    const o = st.over;
+    if (o.w < 0) return dom ? '🤝 Empate' : '🤝 Tablas · ' + o.why;
+    return dom ? `🏆 Gana la pareja ${o.w ? 'B' : 'A'} (${esc(X.seats[o.w].n)} y ${esc(X.seats[o.w + 2].n)}) · ${o.why}` : `🏆 Ganan las ${o.w ? 'negras' : 'blancas'} (${esc(X.seats[o.w].n)}) · ${o.why}`;
+  }
+  if (ms < 0) return '👀 Mirando la partida';
+  if (!dom) return ms === st.turn ? (chkNow() ? '⚠️ ¡Jaque! Es tu turno' : '🟢 ¡Tu turno! Toca una pieza') : `⏳ Juegan las ${st.turn ? 'negras' : 'blancas'}: ${esc(X.seats[st.turn].n)}`;
   return ms === st.turn ? '🟢 ¡Tu turno! Toca una ficha' : '⏳ Juega ' + esc(X.seats[st.turn].n);
 };
 function hud() {
   if (!hv || hv.hidden || !X) return;
-  const st = X.st, ms = seatOf(), first = !X.ch || (X.humans[0] && X.humans[0].id === me);
+  const st = X.st, ms = seatOf(), ts = tseatOf(), G = GAMES[X.game], first = !X.ch || (X.humans[0] && X.humans[0].id === me);
   let bot = '';
-  if (!st) bot = first ? `<button class="v3b big" data-h="start">▶ Empezar${X.humans.length < 4 ? ' (los bots completan la mesa)' : ''}</button>` : '<div class="v3n">Esperando a que el primer jugador empiece…</div>';
+  if (!st) bot = first ? `<button class="v3b big" data-h="start">▶ Empezar${X.humans.length < G.max ? (X.game === 'domino' ? ' (los bots completan la mesa)' : ' (contra un bot)') : ''}</button>` : '<div class="v3n">Esperando a que el primer jugador empiece…</div>';
   else if (st.over) bot = X.host ? '<button class="v3b big" data-h="start">🔁 Revancha</button>' : '';
-  else if (X.pick != null && ms === st.turn) {
+  else if (X.game === 'domino' && X.pick != null && ms === st.turn) {
     const L = st.board[0][0], R = st.board[st.board.length - 1][1];
     bot = '<div class="v3r">' + DOM.moves(st, ms).filter(m => m.i === X.pick).map(m => `<button class="v3b" data-h="side" data-m="${esc(J(m))}">${m.s === 0 ? '◀ Izquierda (' + L + ')' : 'Derecha (' + R + ') ▶'}</button>`).join('') + '</div>';
   }
-  if (ms >= 0 && (st || X.humans.length)) bot += '<div class="v3em">' + TE.map(e => `<button data-h="em" data-e="${e[0]}" aria-label="${e[1]}">${e[0]}</button>`).join('') + '<button data-h="pn" aria-label="Golpear la mesa">👊</button></div>';
+  if (ts >= 0) bot += '<div class="v3em">' + TE.map(e => `<button data-h="em" data-e="${e[0]}" aria-label="${e[1]}">${e[0]}</button>`).join('') + '<button data-h="pn" aria-label="Golpear la mesa">👊</button></div>';
   hv.querySelector('.v3s').innerHTML = statusText();
   hv.querySelector('.v3bot').innerHTML = bot;
 }
-const doEmote = e => { const s = seatOf(); if (s < 0) return; emoteAt(s, e); flash(e); if (X.ch) X.ch.send({ type: 'broadcast', event: 'em', payload: { s, e } }); };
+const doEmote = e => { const s = tseatOf(); if (s < 0) return; emoteAt(s, e); flash(e); if (X.ch) X.ch.send({ type: 'broadcast', event: 'em', payload: { s, e } }); };
 const doPunch = () => {
-  const n = performance.now(); if (n - lastPn < 1200 || seatOf() < 0) return;
+  const n = performance.now(); if (n - lastPn < 1200 || tseatOf() < 0) return;
   lastPn = n; myPn = n / 1000; myHit = false;
-  if (X.ch) X.ch.send({ type: 'broadcast', event: 'pn', payload: { s: seatOf() } });
+  if (X.ch) X.ch.send({ type: 'broadcast', event: 'pn', payload: { s: tseatOf() } });
 };
 const flash = e => { const f = document.createElement('div'); f.className = 'v3f'; f.textContent = e; hv.append(f); setTimeout(() => f.remove(), 1400); };
 const tapRack = j => {
@@ -3916,23 +4164,33 @@ const tapRack = j => {
 let RC = null;
 const pickAt = (cx, cy) => {
   const ms = seatOf();
-  if (ms < 0 || !RK[ms].length) return;
+  if (!X || ms < 0) return;
   const r = g('tyc').getBoundingClientRect();
   RC = RC || new THREE.Raycaster();
   RC.setFromCamera(new THREE.Vector2((cx - r.left) / r.width * 2 - 1, -(cy - r.top) / r.height * 2 + 1), tcam);
-  const hit = RC.intersectObjects(RK[ms].map(o => o.m))[0];
-  if (hit) tapRack(hit.object.userData.j);
+  if (X.game === 'domino') {
+    if (!RK[ms].length) return;
+    const hit = RC.intersectObjects(RK[ms].map(o => o.m))[0];
+    if (hit) tapRack(hit.object.userData.j);
+    return;
+  }
+  for (const h of RC.intersectObjects(CP.filter(Boolean).concat(SQM), true)) {
+    let o = h.object;
+    while (o && o.userData.sq === undefined) o = o.parent;
+    if (o && o.userData.sq >= 0) return tapChess(o.userData.sq);
+  }
 };
-const sit = () => {
-  if (!window.THREE || !REN || !R0) { hint('⚠️ El dominó 3D no pudo iniciar. Recarga la página.'); return; }
+const sit = game => {
+  if (!window.THREE || !REN || !R0) { hint('⚠️ El 3D no pudo iniciar. Recarga la página.'); return; }
   const v = g('tyv'), l = g('tyld');
   if ((v && !v.hidden) || (l && !l.hidden)) return;
-  if (!nearTable()) { hint('🪑 Acércate a la mesa de dominó de la plaza (junto a la fuente) para sentarte.'); return; }
+  if (!nearTable()) { hint('🪑 Acércate a la mesa de la plaza (junto a la fuente) para sentarte.'); return; }
   buildScene();
   const ph = ((Date.now() / 1000) % 1900) / 1900, night = ph > .62 && ph < .96;
   TS.background.set(night ? 0x0a0f2c : 0x8fd3f4); TS.fog.color.set(night ? 0x0a0f2c : 0x8fd3f4);
   AMB.intensity = night ? .4 : .85; PL.intensity = night ? 1.1 : 0; LM.color.set(night ? '#ffe9a0' : '#6d6a60');
-  openSession(); frozen = true; dlg.classList.add('vgm3'); hv.hidden = false; loopOn = true; T0 = performance.now() / 1000;
+  TG.visible = game === 'domino'; TC.visible = game === 'ajedrez';
+  openSession(game); frozen = true; dlg.classList.add('vgm3'); hv.hidden = false; loopOn = true; T0 = performance.now() / 1000;
   look.yaw = look.pit = 0; lastAsp = 0;
   raf0(frame); refresh();
 };
@@ -3942,6 +4200,7 @@ const stand = () => {
   AV.forEach((a, i) => { if (a) { TS.remove(a.g); AV[i] = null; } });
   Object.keys(BT).forEach(id => { TG.remove(BT[id]); delete BT[id]; });
   RK.forEach(a => a.forEach(o => TG.remove(o.h))); RK = [[], [], [], []];
+  clearChess();
   if (FIST) FIST.visible = false;
   if (dlg) dlg.classList.remove('vgm3');
   if (hv) { hv.hidden = true; hv.querySelectorAll('.v3f').forEach(f => f.remove()); }
@@ -3953,6 +4212,7 @@ const CSS = `
 .vgb button{width:40px;height:40px;border-radius:50%;border:1px solid #ffffff55;background:#000b;font-size:19px;cursor:pointer;touch-action:manipulation}
 .vge{position:absolute;left:58px;top:calc(env(safe-area-inset-top) + 232px);z-index:5;display:grid;grid-template-columns:repeat(4,56px);gap:6px;padding:8px;border-radius:16px;background:#000d;border:1px solid #ffffff44}
 .vge[hidden]{display:none}
+.vgg{grid-template-columns:repeat(2,72px)}
 .vge button{display:flex;flex-direction:column;align-items:center;padding:4px 0;border-radius:12px;border:1px solid #ffffff22;background:#1a1a1e;color:#fff;font-size:22px;cursor:pointer;touch-action:manipulation}
 .vge small{font:700 8px Montserrat,sans-serif;color:#cfcfd6}
 .vgm3>*:not(#tyc):not(.v3){visibility:hidden}
@@ -3980,15 +4240,18 @@ const install = () => {
   if (!d || d.querySelector('.vgb')) return;
   dlg = d;
   if (!g('vgcss')) document.head.insertAdjacentHTML('beforeend', `<style id="vgcss">${CSS}</style>`);
-  d.insertAdjacentHTML('beforeend', `<div class="vgb"><button data-b="em" aria-label="Emotes">😀</button><button data-b="gm" aria-label="Sentarme a jugar dominó">🪑</button></div>
+  d.insertAdjacentHTML('beforeend', `<div class="vgb"><button data-b="em" aria-label="Emotes">😀</button><button data-b="gm" aria-label="Sentarme a jugar">🪑</button></div>
 <div class="vge" hidden>${EMOTES.map((e, i) => `<button data-e="${i}">${e[0]}<small>${e[1]}</small></button>`).join('')}</div>
+<div class="vge vgg" hidden><button data-g="domino">🎲<small>Dominó</small></button><button data-g="ajedrez">♟️<small>Ajedrez</small></button></div>
 <div class="v3" hidden><div class="v3top"><button class="v3x" data-h="leave">⬅ Levantarme</button><div class="v3s"></div><b class="v3tm" id="v3tm" hidden></b></div><div class="v3bot"></div></div>`);
   hv = d.querySelector('.v3');
   const pn = d.querySelector('.vge');
+  const gp = d.querySelector('.vgg');
   d.querySelector('.vgb').addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
-    if (b.dataset.b === 'em') pn.hidden = !pn.hidden; else { pn.hidden = true; sit(); }
+    if (b.dataset.b === 'em') { pn.hidden = !pn.hidden; gp.hidden = true; } else { pn.hidden = true; gp.hidden = !gp.hidden; }
   });
+  gp.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { gp.hidden = true; sit(b.dataset.g); } });
   pn.addEventListener('click', e => { const b = e.target.closest('button'); if (b) { pn.hidden = true; emote(+b.dataset.e); } });
   hv.addEventListener('click', e => {
     const b = e.target.closest('button'); if (!b) return;
@@ -4033,112 +4296,6 @@ const wrap = () => {
 };
 wrap();
 if (!window.VKF) addEventListener('load', wrap);
-})();
-</script>
-  <script>
-/* VORKASTORE · aplica las MESAS 3D (versión reforzada + mesa de ajedrez en la plaza).
-   REEMPLAZA el segundo <script> (el que empieza con "aplica las MESAS 3D").
-   El primer bloque (<script type="text/plain" id="vkpatch3">) se queda EXACTAMENTE igual. */
-(() => {
-/* ===== EDITA AQUÍ ===== */
-const TURN_S = 20;                 // segundos para jugar antes de que se juegue al azar
-const CHESS = { x: 9, z: 11.5 };   // dónde está la mesa de ajedrez (x: derecha, z: hacia el sur). La plaza mide 15 de radio.
-/* ======================= */
-if (window.__vkmesas) return;
-window.__vkmesas = 1;
-const el = document.getElementById('vkmesas'), pt = document.getElementById('vkpatch3');
-if (!el || !pt) { console.warn('VORKA: falta <script type="text/plain" id="vkmesas"> en el script de las mesas.'); return; }
-const nl = s => s.replace(/\r\n?/g, '\n');
-const orig = nl(el.textContent);
-let raw = nl(pt.textContent).split('%%TURN%%').join(String(TURN_S));
-
-/* ---------- Correcciones y mejoras sobre el parche ---------- */
-const FIX = [
-  /* mesa de ajedrez en el sitio que marcaste */
-  ['ajedrez: { x: 6, z: 9.5, n: 2, h: 1.7, half: 1.45 }', 'ajedrez: { x: ' + CHESS.x + ', z: ' + CHESS.z + ', n: 2, h: 1.7, half: 1.45 }'],
-  /* arreglos */
-  ['mv[rnd(mv.length)]', 'mv[Math.floor(Math.random() * mv.length)]'],
-  ["const hide = () => { hideW(); if (dlg) dlg.classList.remove('vg3'); };", "const hide = () => { try { hideW(); } catch (e) { W = null; } try { if (dlg) dlg.classList.remove('vg3'); } catch (e) {} };"],
-  ['API.ok = () => !!(window.THREE && SC && API.rf && API.ren);', 'API.ok = () => { try { return !API.bad && !!(window.THREE && SC && API.rf && API.ren); } catch (e) { return false; } };'],
-  ['API.sync = () => { if (ov && !ov.hidden && X && X.st && API.ok()) show(X); else hide(); };', "API.sync = () => { try { if (ov && !ov.hidden && X && X.st && API.ok()) show(X); else hide(); } catch (e) { console.error('VORKA mesas 3D:', e); API.bad = 1; hide(); } };"],
-  ['  twUpd(); camUpd(dt); avUpd(dt); hudUpd();', '  try {\n  twUpd(); camUpd(dt); avUpd(dt); hudUpd();'],
-  ['  API.rf.call(API.ren, SC, TC);', "  API.rf.call(API.ren, SC, TC);\n  } catch (e) { console.error('VORKA mesas 3D:', e); API.bad = 1; try { hide(); draw(); } catch (e2) {} }"],
-  ["const c = st.board.findIndex(t => t[0] === 6 && t[1] === 6);",
-   "const kk = t => t[0] < t[1] ? t[0] + '' + t[1] : t[1] + '' + t[0];\n      if (st.board.length === 1) W.first = kk(st.board[0]);\n      let c = W.first ? st.board.findIndex(t => kk(t) === W.first) : -1;\n      if (c < 0) c = st.board.findIndex(t => t[0] === 6 && t[1] === 6);\n      if (c < 0) c = 0;"],
-  ["reset() { clearDy(); W.bm = {}; W.rk = []; W.hk = '';", "reset() { clearDy(); W.bm = {}; W.rk = []; W.hk = ''; W.first = null;"],
-  /* ajedrez: la pieza capturada sale deslizándose de la mesa */
-  ['if (W.pm[b]) W.dy.remove(W.pm[b]);', 'if (W.pm[b]) { const dd = W.pm[b]; tw(dd, V(dd.position.x + 1.15, TY + .02, dd.position.z + (dd.position.z < 0 ? -1.6 : 1.6)), .5, .5, () => W.dy.remove(dd), .25); }'],
-  /* ajedrez: casillas a las que se puede mover (azul), capturas (anillo rojo), piezas que pueden moverse (cian) */
-  ['const disc = (i, col) => {', "const disc = (i, col, ring) => { if (ring) { const rg = new THREE.Mesh(new THREE.RingGeometry(.09, .14, 24), new THREE.MeshBasicMaterial({ color: col, transparent: true, opacity: .7, side: THREE.DoubleSide })); rg.rotation.x = -Math.PI / 2; rg.position.copy(P(i)); rg.position.y = TY + .025; W.hl.add(rg); return; }"],
-  ['if (X.sel != null && ms === st.turn) { disc(X.sel, 0xffd84a); CHS.moves(st, ms).filter(m => m.f === X.sel).forEach(m => disc(m.t, 0x2e7bf6)); }',
-   "const my = ms === st.turn && !st.over, mvs = my ? CHS.moves(st, ms) : [];\n      if (my && X.sel == null) { const seen = {}; mvs.forEach(m => { if (!seen[m.f]) { seen[m.f] = 1; disc(m.f, 0x4dd0e1); } }); }\n      if (my && X.sel != null) { disc(X.sel, 0xffd84a); mvs.filter(m => m.f === X.sel).forEach(m => { const cap = st.b[m.t] !== '.' || (st.b[m.f].toLowerCase() === 'p' && (m.f & 7) !== (m.t & 7)); disc(m.t, cap ? 0xff3b3b : 0x2e7bf6, cap); }); }\n      W.pm.forEach((m, i) => { if (m && !m.userData.tw) m.position.y = TY + .02 + (my && X.sel === i ? .12 : 0); });"],
-  /* las marcas laten */
-  ['  if (W.dc) W.dc.forEach(d => { if (d.userData.fly) { d.rotation.x += dt * 14; d.rotation.z += dt * 11; } });',
-   '  if (W.hl && W.hl.children.length) { const o2 = .55 + .2 * Math.sin(W.T * 6); W.hl.children.forEach(h => { h.material.opacity = o2; }); }\n  if (W.dc) W.dc.forEach(d => { if (d.userData.fly) { d.rotation.x += dt * 14; d.rotation.z += dt * 11; } });'],
-  /* las mesas se ven siempre en la plaza y aparece un botón al acercarte */
-  ['return API;', [
-    "const NMS = { ajedrez: ['♟️ Jugar al ajedrez', 'ajedrez'], domino: ['🎲 Jugar dominó', 'domin'], monopolio: ['🎩 Jugar monopolio', 'monopol'] };",
-    'let NB = null;',
-    'API.pre = () => {',
-    '  if (!window.THREE || !SC) return;',
-    '  Object.keys(ST).forEach(k => { const t = TB[k] || (TB[k] = mkTable(k)); if (!t.parent) SC.add(t); });',
-    '  if (!NB && dlg) {',
-    "    NB = document.createElement('button'); NB.className = 'vgnb'; NB.hidden = true; dlg.append(NB);",
-    '    NB.onclick = () => {',
-    "      const k = NB.dataset.g, o = document.querySelector('.vgb button[data-b=gm]'); if (!k) return;",
-    '      if (o) o.click();',
-    "      setTimeout(() => { try { const re = new RegExp(NMS[k][1], 'i'), f = Array.from(ov.querySelectorAll('button')).find(b => re.test(b.textContent)); if (f) f.click(); } catch (e) {} }, 250);",
-    '    };',
-    '  }',
-    '  let g = null;',
-    '  try { const p = findPl(); if (p && dlg && dlg.open && !(ov && !ov.hidden) && !W) { let bd = 5.5; Object.keys(ST).forEach(k => { const d = Math.hypot(p.position.x - ST[k].x, p.position.z - ST[k].z); if (d < bd) { bd = d; g = k; } }); } } catch (e) {}',
-    '  if (NB) { NB.hidden = !g; if (g) { NB.dataset.g = g; NB.textContent = NMS[g][0]; } }',
-    '};',
-    'setInterval(() => { try { API.pre(); } catch (e) {} }, 700);',
-    'return API;'
-  ].join('\n')],
-  ['.vgh3 button{pointer-events:auto}', '.vgh3 button{pointer-events:auto}\n.vgnb{position:absolute;left:50%;transform:translateX(-50%);bottom:calc(env(safe-area-inset-bottom) + 132px);z-index:7;padding:12px 18px;border-radius:99px;border:1px solid #6b2c20;background:#000d;color:#fff;font:800 13px Montserrat,sans-serif}\n.vgnb[hidden]{display:none}']
-];
-FIX.forEach(f => {
-  if (raw.split(f[0]).length === 2) raw = raw.replace(f[0], () => f[1]);
-  else console.warn('VORKA: corrección omitida (no coincide) →', f[0].slice(0, 70));
-});
-
-/* ---------- Aplicar los cambios sobre el script de mesas ---------- */
-const rx = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-const locate = (src, a) => {
-  let n = 0;
-  for (let k = src.indexOf(a); a && k >= 0; k = src.indexOf(a, k + 1)) n++;
-  if (n) return { i: src.indexOf(a), len: a.length, n };
-  const t = a.trim();
-  if (!t) return { n: 0 };
-  const re = new RegExp(rx(t).replace(/\s+/g, '\\s+'), 'g');
-  let m = re.exec(src); const f = m;
-  while (m) { n++; m = re.exec(src); }
-  return f ? { i: f.index, len: f[0].length, n } : { n: 0 };
-};
-const bad = [];
-let src = orig;
-raw.split('\n@@END\n').forEach((b, k) => {
-  b = b.replace(/^\n+/, '');
-  if (b.indexOf('@@OLD\n') !== 0) return;
-  const i = b.indexOf('\n@@NEW\n');
-  if (i < 0) return;
-  const a = b.slice(6, i), n = b.slice(i + 7), p = locate(src, a);
-  if (!p.n) { bad.push('#' + (k + 1) + ' → ' + a.trim().slice(0, 70)); return; }
-  if (p.n > 1) console.warn('VORKA: aparece ' + p.n + ' veces; se cambia la primera →', a.trim().slice(0, 70));
-  src = src.slice(0, p.i) + n + src.slice(p.i + p.len);
-});
-if (!bad.length) { try { new Function(src); } catch (e) { bad.push('Error de sintaxis al aplicar: ' + e.message); } }
-
-const s = document.createElement('script');
-s.textContent = bad.length ? orig : src;   /* si algo falla, se carga el script de mesas original sin cambios */
-document.body.append(s);
-if (bad.length) {
-  window.VKMESAS_ERR = bad;
-  console.warn('VORKA mesas 3D no aplicadas:', bad);
-  setTimeout(() => alert('VORKASTORE: no se pudieron aplicar las mesas 3D.\n\n' + bad.join('\n') + '\n\nLas mesas siguen funcionando como antes.'), 1500);
-}
 })();
 </script>
 </body>
