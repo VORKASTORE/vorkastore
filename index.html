@@ -4387,5 +4387,375 @@ const loop = now => {
 requestAnimationFrame(loop);
 })();
 </script>
+  <script>
+/* VORKASTORE · EVENTOS + COMPROBANTES
+   1) Panel de eventos (solo para el correo admin) y ventana del evento con cuenta atrás.
+   2) Comprobante de pedido (jugador, ID, total) al completarse o cancelarse.
+   Antes: ejecuta eventos-sql en Supabase. */
+(() => {
+/* ===== EDITA AQUÍ ===== */
+const ADMIN_EMAIL = 'xosito988x@gmail.com';
+const MARCA = 'VORKASTORE';
+const HORAS_EN_VIVO = 3;     // el evento se sigue mostrando "EN VIVO" estas horas después de empezar
+/* ======================= */
+
+const g = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const sess = async () => { try { return sb ? (await sb.auth.getSession()).data.session : null; } catch { return null; } };
+const num = v => { const x = parseFloat(String(v ?? '').replace(',', '.')); return x >= 0 ? x : 0; };
+const cap = s => s.charAt(0).toUpperCase() + s.slice(1);
+const nfm = n => Number(n).toLocaleString('en-US');
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+.evb{position:fixed;left:16px;bottom:140px;z-index:20;padding:12px 16px;border-radius:16px;border:1px solid #8a6a2a;background:#1a1408;color:#fff;font:800 13px Montserrat,sans-serif;cursor:pointer}
+.evb[hidden]{display:none}
+@media(min-width:700px){.evb{bottom:76px}}
+.evcard{display:flex;align-items:center;gap:14px;margin:16px 0 0;padding:16px;border:1px solid #8a6a2a;border-radius:20px;background:linear-gradient(160deg,#241a08,#0c0c0e 70%)}
+.evcard[hidden]{display:none}
+.evcard>span{font-size:34px}
+.evcard>div{flex:1;min-width:0}
+.evcard b{display:block}
+.evcard small{display:block;color:var(--mu);font-size:13px}
+dialog.evd2{width:min(480px,94vw);max-height:92vh;padding:0;border-radius:30px;border:2px solid #8a6a2a;background:#080b14;color:#fff;overflow:auto}
+.evh{position:relative;padding:22px 18px 16px;background:linear-gradient(160deg,#1c2b4d,#2a1d0c);background-size:cover;background-position:center}
+.evx{position:absolute;top:14px;right:14px;width:42px;height:42px;border-radius:50%;border:1px solid #ffffff55;background:#0009;color:#fff;font:800 16px Montserrat,sans-serif;cursor:pointer}
+.evp{display:inline-block;max-width:calc(100% - 60px);padding:6px 12px;border:1px solid #8a6a2a;background:#0008;color:#f4c430;font:800 11px Montserrat,sans-serif;letter-spacing:.2em}
+.evt{margin-top:12px;line-height:1;font-weight:800}
+.evt span{display:block;font-size:30px}
+.evt b{display:block;margin-top:4px;font-size:clamp(40px,12vw,56px);background:linear-gradient(180deg,#ffe08a,#e08a1e);-webkit-background-clip:text;background-clip:text;color:transparent}
+.evd{display:flex;flex-wrap:wrap;justify-content:space-between;gap:8px 14px;margin-top:14px;padding:12px 14px;border:1px solid #ffffff2a;background:#0009;font-weight:700;font-size:15px}
+.evd small{color:var(--mu);font-weight:600}
+.evc{display:grid;grid-template-columns:repeat(4,1fr);gap:8px;padding:12px 14px 0}
+.evc div{padding:10px 4px;text-align:center;border:1px solid #1f3a73;background:linear-gradient(160deg,#10224a,#0a1226)}
+.evc b{display:block;font-size:26px;line-height:1.1}
+.evc small{color:var(--mu);font-size:11px;font-weight:700;letter-spacing:.1em}
+.evk{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:20px 14px 0;font-weight:800;letter-spacing:.2em;font-size:13px}
+.evk em{font-style:normal;letter-spacing:0;color:var(--mu);font-size:13px}
+.evk em b{color:#f4c430;font-size:16px}
+.evpod{display:grid;grid-template-columns:1fr 1.25fr 1fr;gap:10px;align-items:end;margin:8px 14px 0;text-align:center}
+.evpod .g{display:block;font-size:40px;filter:drop-shadow(0 0 12px #3b82f6)}
+.evpod .p1 .g{font-size:58px}
+.evpod .n{display:block;font-size:30px;font-weight:800;line-height:1.1;color:#f4c430}
+.evpod .u{display:block;color:var(--mu);font-size:12px}
+.evpod .b{display:grid;place-items:center;margin-top:8px;border:1px solid #5b6275;border-radius:10px 10px 0 0;font-size:32px;font-weight:800}
+.evpod .p1 .b{height:84px;background:linear-gradient(#5a4515,#1a1408);color:#f4c430;border-color:#8a6a2a}
+.evpod .p2 .b{height:60px;background:linear-gradient(#3a3f4d,#12141a);color:#cfd4e0}
+.evpod .p3 .b{height:44px;background:linear-gradient(#5a3a22,#1a110a);color:#c98a55;border-color:#7a4a28}
+.evsp{display:flex;align-items:center;gap:14px;margin:14px;padding:14px;border:1px solid #7a3a18;background:linear-gradient(120deg,#3a1e0a,#2a0f10)}
+.evsp i{flex:none;display:grid;place-items:center;width:48px;height:48px;border-radius:12px;background:linear-gradient(160deg,#ff9a3c,#c0501a);font-style:normal;font-size:24px}
+.evsp div{flex:1;min-width:0}
+.evsp small{display:block;color:#f4c430;font-weight:800;letter-spacing:.2em;font-size:10px}
+.evsp b{display:block;font-size:20px}
+.evsp span{color:var(--mu);font-size:13px}
+.evsp strong{font-size:26px}
+.evst{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:8px 14px 0}
+.evst div{padding:12px 6px;text-align:center;border:1px solid #ffffff1f;background:#ffffff0a;font-weight:700;font-size:13px}
+.evst i{display:grid;place-items:center;width:40px;height:40px;margin:0 auto 8px;border-radius:8px;background:#e0a526;font-style:normal;font-size:20px}
+.evgo{display:block;margin:14px 14px 0;padding:18px;text-align:center;background:linear-gradient(180deg,#62cf7c,#3a8a4c);color:#05200e;font:800 17px Montserrat,sans-serif}
+.evn{margin:10px 14px 0;text-align:center;color:var(--mu);font-size:13px}
+.evlater{display:block;width:100%;margin:6px 0 16px;padding:10px;background:none;border:0;color:var(--mu);font:700 15px Montserrat,sans-serif;cursor:pointer}
+dialog.evp2{width:min(520px,95vw);max-height:92vh;padding:18px;border-radius:24px;border:1px solid #8a6a2a;background:#111113;color:#fff}
+.evph{display:flex;align-items:center;gap:10px}
+.evph h2{flex:1;margin:0;font-size:22px}
+.evpx{width:40px;height:40px;border-radius:50%;border:1px solid #ffffff55;background:#000b;color:#fff;cursor:pointer}
+.evsec{margin-top:20px;color:var(--ac);font-weight:800;letter-spacing:.18em;font-size:11px}
+.evrow{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.evbt{display:block;width:100%;margin-top:12px;padding:14px;border-radius:14px;border:1px solid var(--line);background:#1a1a1e;color:#fff;font:800 14px Montserrat,sans-serif;cursor:pointer}
+.evbt.p{background:var(--ac);border-color:var(--ac)}
+.evmsg{min-height:18px;margin-top:10px;font-size:13px;color:var(--mu);text-align:center}
+dialog.rcp{width:min(460px,95vw);max-height:94vh;padding:0;border:0;border-radius:28px;background:#070a12;color:#fff;overflow:auto}
+.rch{display:flex;align-items:center;gap:14px;padding:16px 18px;font-size:22px;font-weight:800}
+.rch button{width:40px;height:40px;border-radius:50%;border:0;background:none;color:#fff;font-size:24px;cursor:pointer}
+.rct{margin:0 14px;border-radius:26px;background:#05070d;border:1px solid #1b2236;overflow:hidden}
+.rhe{padding:26px 16px 22px;text-align:center;background:radial-gradient(120% 120% at 50% 0%,#e6394633,transparent 70%),#0b0f1c;border-bottom:2px dashed #1b2236}
+.rhe b{display:block;font-size:30px;line-height:1.15}
+.rhe span{color:var(--mu);font-size:16px}
+.rbd{padding:16px}
+.rst{padding:14px 16px;border-radius:20px;border:1px solid;font-size:16px}
+.rst small{display:block;font-size:16px;margin-bottom:4px}
+.rst.ok{border-color:#1f6a45;background:#0b1f17;color:#d6ffe9}.rst.ok small{color:#5fe0a0}
+.rst.no{border-color:#8a2a2a;background:#2a0f14;color:#ffe4e4}.rst.no small{color:#ff7a7a}
+.rst.wt{border-color:#8a6a2a;background:#241a08;color:#fff0cf}.rst.wt small{color:#f4c430}
+.rcc{display:flex;align-items:center;gap:14px;margin-top:14px;padding:14px;border:1px solid #232b45;border-radius:20px;background:#04060b}
+.rcc>i{flex:none;display:grid;place-items:center;width:54px;height:54px;border-radius:16px;background:linear-gradient(160deg,#cfd6e6,#8a93a8);color:#334;font-style:normal;font-size:26px}
+.rcc>div{flex:1;min-width:0}
+.rcc small{display:block;color:var(--mu);font-weight:800;letter-spacing:.22em;font-size:12px}
+.rcc b{display:block;font-size:24px;word-break:break-word}
+.rcc em{font-style:normal;color:var(--mu);font-size:18px;letter-spacing:.06em}
+.rcc button{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid #2a4a9a;background:#0a1430;color:#7f9cf5;font-size:18px;cursor:pointer}
+.rtt{font-size:34px!important}
+.rgr{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
+.rgr div{padding:14px;border:1px solid #232b45;border-radius:18px;background:#000}
+.rgr small{display:block;color:var(--mu);font-size:14px}
+.rgr b{display:block;margin-top:4px;font-size:16px}
+.rbc{display:flex;align-items:center;gap:14px;padding:16px;border-top:2px dashed #1b2236}
+.rbc svg{flex:none;width:96px;height:44px;fill:#fff}
+.rbc div{flex:1;min-width:0}
+.rbc small{display:block;color:var(--mu);font-weight:800;letter-spacing:.18em;font-size:11px}
+.rbc b{display:block;font-size:20px;letter-spacing:.08em;word-break:break-all}
+.rbc button{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid #2a4a9a;background:#0a1430;color:#7f9cf5;font-size:18px;cursor:pointer}
+.rvf{padding:0 16px 18px;text-align:center;font-size:15px}
+.rvf small{display:block;margin-top:4px;color:var(--mu);font-size:14px}
+.rac{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px 14px 0}
+.rac button,.rre{padding:16px;border-radius:99px;border:1px solid #2a4a9a;background:#0a1430;color:#7f9cf5;font:800 16px Montserrat,sans-serif;cursor:pointer}
+.rac button:first-child{background:linear-gradient(180deg,#3b82f6,#2457e6);border-color:#3b82f6;color:#fff}
+.rre{display:block;width:calc(100% - 28px);margin:12px 14px 0}
+.rhp{display:block;margin:16px auto 20px;color:var(--mu);font-size:15px;text-align:center}
+</style>`);
+
+/* ---------- Hora de Cuba ---------- */
+const offAt = ms => {
+  const p = new Intl.DateTimeFormat('en-US', { timeZone: 'America/Havana', hourCycle: 'h23', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit', second: '2-digit' })
+    .formatToParts(new Date(ms)).reduce((a, x) => (a[x.type] = x.value, a), {});
+  return (Date.UTC(+p.year, +p.month - 1, +p.day, +p.hour, +p.minute, +p.second) - Math.floor(ms / 1000) * 1000) / 60000;
+};
+const toUtc = s => {
+  const m = String(s || '').match(/^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})/);
+  if (!m) return NaN;
+  const guess = Date.UTC(+m[1], +m[2] - 1, +m[3], +m[4], +m[5]);
+  return guess - offAt(guess - offAt(guess) * 60000) * 60000;
+};
+const fechaTxt = s => {
+  const m = String(s).match(/^(\d{4})-(\d{2})-(\d{2})/); if (!m) return '';
+  const d = new Date(Date.UTC(+m[1], +m[2] - 1, +m[3]));
+  return cap(d.toLocaleDateString('es', { weekday: 'long', timeZone: 'UTC' })) + ' ' + (+m[3]) + ' de ' + d.toLocaleDateString('es', { month: 'long', timeZone: 'UTC' });
+};
+const horaTxt = s => {
+  const m = String(s).match(/T(\d{2}):(\d{2})/); if (!m) return '';
+  let h = +m[1]; const ap = h >= 12 ? 'PM' : 'AM'; h = h % 12 || 12;
+  return h + ':' + m[2] + ' ' + ap;
+};
+
+/* ================= EVENTO ================= */
+const DEF = { activo: false, presenta: MARCA + ' PRESENTA', t1: 'Torneo de', t2: 'Free Fire', fecha: '', p1: 572, p2: 341, p3: 110, unidad: 'diamantes', esp_t: 'Más kills', esp_d: 'El que más elimine', esp_n: 341, pasos: ['Únete al grupo', 'Recibe ID y clave', 'Juega y gana'], link: '', boton: 'Unirme al grupo del torneo', nota: 'El ID de las salas y las contraseñas se comparten en el grupo del torneo.', img: '' };
+let EV = null, evT = null, evShown = false;
+
+const dlgE = document.createElement('dialog'); dlgE.className = 'evd2'; document.body.append(dlgE);
+dlgE.addEventListener('close', () => clearInterval(evT));
+const dlgP = document.createElement('dialog'); dlgP.className = 'evp2'; document.body.append(dlgP);
+
+const evLive = d => { const t = toUtc(d.fecha); return d && d.activo && isFinite(t) && Date.now() < t + HORAS_EN_VIVO * 3600000; };
+
+const evOpen = (d, preview) => {
+  d = Object.assign({}, DEF, d || {}); if (!Array.isArray(d.pasos)) d.pasos = DEF.pasos;
+  const total = num(d.p1) + num(d.p2) + num(d.p3) + num(d.esp_n), t = toUtc(d.fecha);
+  const bg = /^https?:\/\//.test(d.img) ? `style="background-image:linear-gradient(180deg,#0006,#080b14f0),url('${esc(d.img)}')"` : '';
+  const pod = (c, n) => `<div class="${c}"><span class="g">💎</span><span class="n">${nfm(n)}</span><span class="u">${esc(d.unidad)}</span><div class="b">${c.slice(1)}</div></div>`;
+  dlgE.innerHTML = `<div class="evh" ${bg}><button class="evx" onclick="VKE.x()" aria-label="Cerrar">✕</button>
+<span class="evp">● ${esc(d.presenta)}</span>
+<div class="evt"><span>${esc(d.t1)}</span><b>${esc(d.t2)}</b></div>
+${isFinite(t) ? `<div class="evd"><span>📅 ${esc(fechaTxt(d.fecha))}</span><span>🕒 ${esc(horaTxt(d.fecha))} <small>Cuba</small></span></div>` : ''}</div>
+${isFinite(t) ? `<div class="evc"><div><b id="evD">00</b><small>DÍAS</small></div><div><b id="evH">00</b><small>HORAS</small></div><div><b id="evM">00</b><small>MIN</small></div><div><b id="evS">00</b><small>SEG</small></div></div>` : ''}
+<div class="evk"><span>PREMIOS</span><em><b>${nfm(total)}</b> ${esc(d.unidad)} en juego</em></div>
+<div class="evpod">${pod('p2', num(d.p2))}${pod('p1', num(d.p1))}${pod('p3', num(d.p3))}</div>
+${d.esp_t ? `<div class="evsp"><i>💀</i><div><small>PREMIO ESPECIAL</small><b>${esc(d.esp_t)}</b><span>${esc(d.esp_d)}</span></div><strong>💎 ${nfm(num(d.esp_n))}</strong></div>` : ''}
+<div class="evk"><span>CÓMO PARTICIPAR</span></div>
+<div class="evst">${['👥', '🔑', '🏆'].map((ic, i) => `<div><i>${ic}</i>${esc(d.pasos[i] || '')}</div>`).join('')}</div>
+<a class="evgo" href="${esc(d.link || WHATSAPP)}" target="_blank" rel="noopener">💬 ${esc(d.boton)}</a>
+<p class="evn">${esc(d.nota)}</p>
+<button class="evlater" onclick="VKE.later()">${preview ? 'Cerrar vista previa' : 'Ahora no'}</button>`;
+  if (!dlgE.open) dlgE.showModal();
+  dlgE.scrollTop = 0;
+  clearInterval(evT);
+  if (isFinite(t)) {
+    const tick = () => {
+      let s = Math.max(0, Math.floor((t - Date.now()) / 1000));
+      const v = [Math.floor(s / 86400), Math.floor(s % 86400 / 3600), Math.floor(s % 3600 / 60), s % 60];
+      ['evD', 'evH', 'evM', 'evS'].forEach((id, i) => { const e = g(id); if (e) e.textContent = String(v[i]).padStart(2, '0'); });
+    };
+    tick(); evT = setInterval(tick, 1000);
+  }
+};
+
+const card = g('evcard') || (() => {
+  const h = g('juegos');
+  if (h) h.insertAdjacentHTML('beforebegin', '<div class="evcard" id="evcard" hidden></div>');
+  return g('evcard');
+})();
+const paintCard = () => {
+  if (!card) return;
+  if (!EV || !evLive(EV)) { card.hidden = true; return; }
+  card.innerHTML = `<span>🏆</span><div><b>${esc(EV.t1)} ${esc(EV.t2)}</b><small>${esc(fechaTxt(EV.fecha))} · ${esc(horaTxt(EV.fecha))} (Cuba)</small></div><button class="btn p" onclick="VKE.open()">Ver evento</button>`;
+  card.hidden = false;
+};
+const loadEv = async () => {
+  if (!sb) return;
+  try {
+    const { data } = await sb.from('site_event').select('data,updated_at').eq('id', 1).maybeSingle();
+    EV = data && data.data && Object.keys(data.data).length ? Object.assign({}, data.data, { _k: data.updated_at }) : null;
+  } catch { EV = null; }
+  paintCard();
+};
+const hiddenRecently = () => { try { const h = JSON.parse(localStorage.getItem('vk_ev_hide')); return h && EV && h.k === EV._k && Date.now() - h.t < 12 * 3600000; } catch { return false; } };
+const tryShow = async () => {
+  if (evShown || !EV || !evLive(EV) || hiddenRecently()) return;
+  const s = await sess(); if (!s) return;
+  if (document.querySelector('dialog[open]')) { setTimeout(tryShow, 4000); return; }
+  evShown = true; evOpen(EV);
+};
+
+/* ---------- Editor (solo admin) ---------- */
+document.body.insertAdjacentHTML('beforeend', '<button class="evb" id="evb" hidden>🏆 Eventos</button>');
+const field = (id, l, v, ex) => `<label for="ee_${id}">${l}</label><input id="ee_${id}" value="${esc(v)}" ${ex || ''}>`;
+const evEdit = () => {
+  const d = Object.assign({}, DEF, EV || {}); if (!Array.isArray(d.pasos)) d.pasos = DEF.pasos;
+  dlgP.innerHTML = `<div class="evph"><h2>🏆 Editar evento</h2><button class="evpx" onclick="VKE.px()" aria-label="Cerrar">✕</button></div>
+<label style="display:flex;align-items:center;gap:10px;color:var(--tx);margin-top:16px"><input type="checkbox" id="ee_act" style="width:auto" ${d.activo ? 'checked' : ''}> Evento activo (visible para todos)</label>
+<div class="evsec">TÍTULO</div>
+${field('pre', 'Texto de arriba', d.presenta)}
+<div class="evrow"><div>${field('t1', 'Línea 1', d.t1)}</div><div>${field('t2', 'Línea 2 (dorada)', d.t2)}</div></div>
+<div class="evsec">FECHA Y HORA (hora de Cuba)</div>
+<label for="ee_fe">Fecha y hora del evento</label><input id="ee_fe" type="datetime-local" value="${esc(d.fecha)}">
+<div class="evsec">PREMIOS</div>
+<div class="evrow"><div>${field('u', 'Unidad', d.unidad)}</div><div>${field('p1', '1.er lugar', d.p1, 'inputmode="decimal"')}</div></div>
+<div class="evrow"><div>${field('p2', '2.º lugar', d.p2, 'inputmode="decimal"')}</div><div>${field('p3', '3.er lugar', d.p3, 'inputmode="decimal"')}</div></div>
+<div class="evsec">PREMIO ESPECIAL (déjalo vacío para quitarlo)</div>
+${field('et', 'Título', d.esp_t)}${field('ed', 'Descripción', d.esp_d)}${field('en', 'Cantidad', d.esp_n, 'inputmode="decimal"')}
+<div class="evsec">CÓMO PARTICIPAR</div>
+${field('s1', 'Paso 1', d.pasos[0])}${field('s2', 'Paso 2', d.pasos[1])}${field('s3', 'Paso 3', d.pasos[2])}
+<div class="evsec">GRUPO Y NOTA</div>
+${field('li', 'Enlace del grupo de WhatsApp (vacío = tu soporte)', d.link, 'inputmode="url" placeholder="https://chat.whatsapp.com/..."')}
+${field('bo', 'Texto del botón', d.boton)}${field('no', 'Nota de abajo', d.nota)}
+${field('im', 'Imagen de fondo (enlace, opcional)', d.img, 'inputmode="url" placeholder="https://..."')}
+<div class="evmsg" id="evmsg"></div>
+<button class="evbt p" onclick="VKE.save()">Guardar evento</button>
+<button class="evbt" onclick="VKE.prev()">👁️ Vista previa</button>`;
+  if (!dlgP.open) dlgP.showModal();
+  dlgP.scrollTop = 0;
+};
+const collect = () => ({
+  activo: g('ee_act').checked, presenta: g('ee_pre').value.trim(), t1: g('ee_t1').value.trim(), t2: g('ee_t2').value.trim(),
+  fecha: g('ee_fe').value, unidad: g('ee_u').value.trim() || 'diamantes', p1: num(g('ee_p1').value), p2: num(g('ee_p2').value), p3: num(g('ee_p3').value),
+  esp_t: g('ee_et').value.trim(), esp_d: g('ee_ed').value.trim(), esp_n: num(g('ee_en').value),
+  pasos: [g('ee_s1').value.trim(), g('ee_s2').value.trim(), g('ee_s3').value.trim()],
+  link: g('ee_li').value.trim(), boton: g('ee_bo').value.trim() || DEF.boton, nota: g('ee_no').value.trim(), img: g('ee_im').value.trim()
+});
+const checkAdmin = async () => {
+  const s = await sess();
+  g('evb').hidden = !(s && String(s.user.email || '').toLowerCase() === ADMIN_EMAIL);
+};
+g('evb').addEventListener('click', evEdit);
+
+window.VKE = {
+  open: () => { if (EV) evOpen(EV); },
+  x: () => dlgE.close(),
+  later: () => {
+    if (EV && EV._k && !dlgP.open) { try { localStorage.setItem('vk_ev_hide', JSON.stringify({ k: EV._k, t: Date.now() })); } catch {} }
+    dlgE.close();
+  },
+  px: () => dlgP.close(),
+  prev: () => evOpen(collect(), true),
+  save: async () => {
+    const m = g('evmsg'), d = collect();
+    if (d.activo && !d.fecha) { m.textContent = 'Elige la fecha y hora del evento.'; return; }
+    m.textContent = 'Guardando…';
+    const { error } = await sb.from('site_event').upsert({ id: 1, data: d, updated_at: new Date().toISOString() });
+    if (error) { m.textContent = /relation|does not exist|schema/i.test(error.message) ? 'Falta crear la tabla: ejecuta eventos-sql en Supabase.' : /policy|permission|denied/i.test(error.message) ? 'Tu cuenta no tiene permiso para editar eventos.' : 'No se pudo guardar: ' + error.message; return; }
+    await loadEv(); evShown = false; localStorage.removeItem('vk_ev_hide');
+    m.textContent = '✅ Evento guardado.';
+  }
+};
+
+/* ================= COMPROBANTE ================= */
+const FIN_OK = ['completed', 'delivered'], FIN_NO = ['refunded', 'cancelled', 'canceled', 'rejected', 'failed'], FIN = FIN_OK.concat(FIN_NO);
+const dlgR = document.createElement('dialog'); dlgR.className = 'rcp'; document.body.append(dlgR);
+let PKM = null, RC = null; const RQ = [];
+const pkgMap = async () => {
+  if (PKM) return PKM; PKM = {};
+  try { const { data } = await sb.from('packages').select('id,name'); (data || []).forEach(p => { PKM[String(p.id)] = p.name; }); } catch {}
+  return PKM;
+};
+const pick = (o, re) => { const k = Object.keys(o).find(k => re.test(k) && o[k] != null && o[k] !== ''); return k ? o[k] : null; };
+const gname = s => (typeof GAMES !== 'undefined' && (GAMES.find(x => x[0] === s) || [])[1]) || s || 'Recarga';
+const bars = id => {
+  let s = ((+id || 1) * 2654435761) >>> 0, x = 0, out = '';
+  for (let i = 0; i < 44; i++) { s = (s * 1664525 + 1013904223) >>> 0; const w = 1 + (s >>> 28) % 3; if (i % 2 === 0) out += `<rect x="${x}" y="0" width="${w}" height="40"/>`; x += w + 1; }
+  return `<svg viewBox="0 0 ${x} 40" preserveAspectRatio="none" aria-hidden="true">${out}</svg>`;
+};
+const rcOpen = async o => {
+  const m = await pkgMap();
+  const pk = o.package_id ?? o.package ?? o.package_slug ?? pick(o, /^package/i);
+  const pkName = o.package_name || m[String(pk)] || (typeof pk === 'string' && isNaN(pk) ? pk : null) || (gname(o.game_slug) + ' · ' + fmt(o.amount) + ' USDT');
+  const pid = pick(o, /player|jugador|account|game_id/i), nick = pick(o, /nick|player_name|username/i);
+  const st = FIN_OK.includes(o.status) ? ['ok', 'Pedido completado', 'Completado', 'Tu recarga fue entregada al ID indicado.']
+    : FIN_NO.includes(o.status) ? ['no', 'Pedido cancelado', 'Cancelado', o.status === 'refunded' ? 'El pedido fue rechazado y el importe volvió a tu saldo.' : 'Este pedido fue cancelado.']
+    : ['wt', 'Pedido en proceso', 'En proceso', 'Estamos preparando tu recarga. Te avisaremos cuando esté lista.'];
+  const when = o.created_at ? new Date(o.created_at).toLocaleString('es', { day: '2-digit', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit', hour12: false }).replace(',', ' ·') : '';
+  const ord = 'VK' + String(o.id).padStart(6, '0');
+  RC = { o, ord, pkName, pid, nick, st, when };
+  dlgR.innerHTML = `<div class="rch"><button onclick="VKR.x()" aria-label="Volver">←</button>Comprobante</div>
+<div class="rct"><div class="rhe"><b>${esc(pkName)}</b><span>${st[1]}</span></div>
+<div class="rbd"><div class="rst ${st[0]}"><small>${st[2]}</small>${st[3]}</div>
+<div class="rcc"><i>👤</i><div><small>CUENTA DE DESTINO</small><b>${esc(nick || 'Jugador')}</b><em>ID ${esc(pid || '—')}</em></div>${pid ? '<button onclick="VKR.cp(\'id\')" aria-label="Copiar ID">⧉</button>' : ''}</div>
+<div class="rcc"><i style="background:linear-gradient(160deg,#26a17b,#0f6b50);color:#fff;font-weight:800">₮</i><div><small>TOTAL PAGADO</small><b class="rtt">${fmt(o.amount)} USDT</b></div></div>
+<div class="rgr"><div><small>Fecha</small><b>${esc(when)}</b></div><div><small>Método</small><b>Saldo · USDT</b></div></div></div>
+<div class="rbc">${bars(o.id)}<div><small>N° DE ORDEN · VK-2026</small><b>${ord}</b></div><button onclick="VKR.cp('ord')" aria-label="Copiar orden">⧉</button></div>
+<div class="rvf">🛡️ Comprobante verificado por ${MARCA}<small>Conserva este comprobante como respaldo de tu compra</small></div></div>
+<div class="rac"><button onclick="VKR.sh()">Compartir</button><button onclick="VKR.cd()">Copiar datos</button></div>
+<button class="rre" onclick="VKR.re()">↻ Volver a pedir</button>
+<a class="rhp" href="${esc(WHATSAPP)}?text=${encodeURIComponent('Hola, tengo un problema con mi pedido ' + ord + ' (' + pkName + ')')}" target="_blank" rel="noopener">🎧 ¿Algún problema con este pedido?</a>`;
+  if (!dlgR.open) dlgR.showModal();
+  dlgR.scrollTop = 0;
+};
+const rcText = () => { const r = RC; return `${MARCA} · Comprobante\nPedido ${r.ord} · ${r.st[2]}\n${r.pkName}\nJugador: ${r.nick || '—'} · ID ${r.pid || '—'}\nTotal: ${fmt(r.o.amount)} USDT\nFecha: ${r.when}`; };
+const flash = (b, t) => { if (!b) return; const o = b.textContent; b.textContent = t; setTimeout(() => { b.textContent = o; }, 1500); };
+const showNext = () => { const o = RQ.shift(); if (o) rcOpen(o); };
+dlgR.addEventListener('close', () => setTimeout(showNext, 400));
+
+window.VKR = {
+  x: () => dlgR.close(),
+  cp: async k => { const t = k === 'id' ? RC.pid : RC.ord; try { await navigator.clipboard.writeText(String(t)); } catch {} flash(event && event.target, '✓'); },
+  cd: async () => { try { await navigator.clipboard.writeText(rcText()); flash(event && event.target, 'Copiado ✓'); } catch { flash(event && event.target, 'No se pudo'); } },
+  sh: async () => { try { if (navigator.share) await navigator.share({ title: MARCA + ' · Comprobante', text: rcText() }); else { await navigator.clipboard.writeText(rcText()); flash(event && event.target, 'Copiado ✓'); } } catch {} },
+  re: () => { const s = RC && RC.o.game_slug; dlgR.close(); document.querySelectorAll('dialog[open]').forEach(d => d.close()); if (s && typeof openGame === 'function') setTimeout(() => openGame(s), 450); }
+};
+
+/* Abrir el comprobante desde Pedidos */
+const hook = () => {
+  const d = document.querySelector('dialog.gm'); if (!d) return false;
+  new MutationObserver(() => {
+    d.querySelectorAll('.gn').forEach(c => {
+      if (c.dataset.rc) return;
+      const b = c.querySelector('b'), mt = b && (b.textContent || '').match(/^🎮\s*#(\d+)/);
+      if (!mt) return;
+      c.dataset.rc = mt[1]; c.style.cursor = 'pointer';
+      c.insertAdjacentHTML('beforeend', '<div style="margin-top:8px;color:var(--ac);font-weight:800;font-size:12px">🧾 Ver comprobante →</div>');
+    });
+  }).observe(d, { childList: true, subtree: true });
+  return true;
+};
+document.addEventListener('click', async e => {
+  const c = e.target.closest && e.target.closest('.gn[data-rc]');
+  if (!c) return;
+  const { data } = await sb.from('orders').select('*').eq('id', +c.dataset.rc).maybeSingle();
+  if (data) rcOpen(data);
+});
+
+/* Aviso automático cuando un pedido se completa o se cancela */
+const chkOrders = async () => {
+  const s = await sess(); if (!s) return;
+  const uid = s.user.id, key = 'vk_rc_seen_' + uid;
+  const { data, error } = await sb.from('orders').select('*').eq('user_id', uid).order('id', { ascending: false }).limit(30);
+  if (error || !data) return;
+  let seen; try { seen = JSON.parse(localStorage.getItem(key)); } catch {}
+  const first = !Array.isArray(seen); if (first) seen = [];
+  const nw = data.filter(o => FIN.includes(o.status) && !seen.includes(o.id));
+  try { localStorage.setItem(key, JSON.stringify(first && !nw.length ? [] : seen.concat(nw.map(o => o.id)).slice(-300))); } catch {}
+  if (!first) nw.reverse().forEach(o => RQ.push(o));
+  if (RQ.length && !dlgR.open) showNext();
+};
+
+/* ---------- Arranque ---------- */
+const boot = () => {
+  hook();
+  const run = () => { checkAdmin(); loadEv().then(() => setTimeout(tryShow, 600)); chkOrders(); };
+  setTimeout(run, 3500);
+  if (sb) sb.auth.onAuthStateChange(() => setTimeout(() => { checkAdmin(); loadEv().then(() => setTimeout(tryShow, 1500)); chkOrders(); }, 1200));
+  setInterval(() => { if (!document.hidden) chkOrders(); }, 30000);
+  document.addEventListener('visibilitychange', () => { if (!document.hidden) chkOrders(); });
+};
+if (document.readyState === 'loading') addEventListener('DOMContentLoaded', boot); else boot();
+})();
+</script>
 </body>
 </html>
