@@ -4463,42 +4463,44 @@ dialog.evp2{width:min(520px,95vw);max-height:92vh;padding:18px;border-radius:24p
 .evbt{display:block;width:100%;margin-top:12px;padding:14px;border-radius:14px;border:1px solid var(--line);background:#1a1a1e;color:#fff;font:800 14px Montserrat,sans-serif;cursor:pointer}
 .evbt.p{background:var(--ac);border-color:var(--ac)}
 .evmsg{min-height:18px;margin-top:10px;font-size:13px;color:var(--mu);text-align:center}
-dialog.rcp{width:min(460px,95vw);max-height:94vh;padding:0;border:0;border-radius:28px;background:#070a12;color:#fff;overflow:auto}
+.evpv{display:block;width:100%;max-height:170px;object-fit:cover;margin-top:6px;border-radius:14px;border:1px solid #ffffff22}
+.evpv[hidden]{display:none}
+dialog.rcp{width:min(460px,95vw);max-height:94vh;padding:0;border:1px solid #6b2c20;border-radius:28px;background:radial-gradient(120% 40% at 50% 0%,#e6394626,transparent 70%),#0a0a0b;color:#fff;overflow:auto}
 .rch{display:flex;align-items:center;gap:14px;padding:16px 18px;font-size:22px;font-weight:800}
 .rch button{width:40px;height:40px;border-radius:50%;border:0;background:none;color:#fff;font-size:24px;cursor:pointer}
-.rct{margin:0 14px;border-radius:26px;background:#05070d;border:1px solid #1b2236;overflow:hidden}
-.rhe{padding:26px 16px 22px;text-align:center;background:radial-gradient(120% 120% at 50% 0%,#e6394633,transparent 70%),#0b0f1c;border-bottom:2px dashed #1b2236}
+.rct{margin:0 14px;border-radius:26px;background:#0e0e10;border:1px solid var(--line);overflow:hidden}
+.rhe{padding:26px 16px 22px;text-align:center;background:radial-gradient(120% 120% at 50% 0%,#c8442a40,transparent 70%),linear-gradient(160deg,#2b1210,#0c0c0e 75%);border-bottom:2px dashed #3a2a24}
 .rhe b{display:block;font-size:30px;line-height:1.15}
-.rhe span{color:var(--mu);font-size:16px}
+.rhe span{color:#ffb9a0;font-size:16px}
 .rbd{padding:16px}
 .rst{padding:14px 16px;border-radius:20px;border:1px solid;font-size:16px}
 .rst small{display:block;font-size:16px;margin-bottom:4px}
 .rst.ok{border-color:#1f6a45;background:#0b1f17;color:#d6ffe9}.rst.ok small{color:#5fe0a0}
 .rst.no{border-color:#8a2a2a;background:#2a0f14;color:#ffe4e4}.rst.no small{color:#ff7a7a}
 .rst.wt{border-color:#8a6a2a;background:#241a08;color:#fff0cf}.rst.wt small{color:#f4c430}
-.rcc{display:flex;align-items:center;gap:14px;margin-top:14px;padding:14px;border:1px solid #232b45;border-radius:20px;background:#04060b}
-.rcc>i{flex:none;display:grid;place-items:center;width:54px;height:54px;border-radius:16px;background:linear-gradient(160deg,#cfd6e6,#8a93a8);color:#334;font-style:normal;font-size:26px}
+.rcc{display:flex;align-items:center;gap:14px;margin-top:14px;padding:14px;border:1px solid var(--line);border-radius:20px;background:#0a0a0b}
+.rcc>i{flex:none;display:grid;place-items:center;width:54px;height:54px;border-radius:16px;background:linear-gradient(160deg,var(--ac),#8a2a1a);color:#fff;font-style:normal;font-size:26px}
 .rcc>div{flex:1;min-width:0}
 .rcc small{display:block;color:var(--mu);font-weight:800;letter-spacing:.22em;font-size:12px}
 .rcc b{display:block;font-size:24px;word-break:break-word}
 .rcc em{font-style:normal;color:var(--mu);font-size:18px;letter-spacing:.06em}
-.rcc button{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid #2a4a9a;background:#0a1430;color:#7f9cf5;font-size:18px;cursor:pointer}
+.rcc button,.rbc button{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid #6b2c20;background:#2b1210;color:#ffb9a0;font-size:18px;cursor:pointer}
+.rnm{display:block;margin-top:6px;color:#ffb9a0;font-weight:800;font-size:13px;text-decoration:underline;cursor:pointer}
 .rtt{font-size:34px!important}
 .rgr{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-top:14px}
-.rgr div{padding:14px;border:1px solid #232b45;border-radius:18px;background:#000}
+.rgr div{padding:14px;border:1px solid var(--line);border-radius:18px;background:#0a0a0b}
 .rgr small{display:block;color:var(--mu);font-size:14px}
 .rgr b{display:block;margin-top:4px;font-size:16px}
-.rbc{display:flex;align-items:center;gap:14px;padding:16px;border-top:2px dashed #1b2236}
+.rbc{display:flex;align-items:center;gap:14px;padding:16px;border-top:2px dashed #3a2a24}
 .rbc svg{flex:none;width:96px;height:44px;fill:#fff}
 .rbc div{flex:1;min-width:0}
 .rbc small{display:block;color:var(--mu);font-weight:800;letter-spacing:.18em;font-size:11px}
 .rbc b{display:block;font-size:20px;letter-spacing:.08em;word-break:break-all}
-.rbc button{flex:none;width:44px;height:44px;border-radius:12px;border:1px solid #2a4a9a;background:#0a1430;color:#7f9cf5;font-size:18px;cursor:pointer}
 .rvf{padding:0 16px 18px;text-align:center;font-size:15px}
 .rvf small{display:block;margin-top:4px;color:var(--mu);font-size:14px}
 .rac{display:grid;grid-template-columns:1fr 1fr;gap:12px;padding:16px 14px 0}
-.rac button,.rre{padding:16px;border-radius:99px;border:1px solid #2a4a9a;background:#0a1430;color:#7f9cf5;font:800 16px Montserrat,sans-serif;cursor:pointer}
-.rac button:first-child{background:linear-gradient(180deg,#3b82f6,#2457e6);border-color:#3b82f6;color:#fff}
+.rac button,.rre{padding:16px;border-radius:99px;border:1px solid #6b2c20;background:#1a100d;color:#ffb9a0;font:800 16px Montserrat,sans-serif;cursor:pointer}
+.rac button:first-child{background:var(--ac);border-color:var(--ac);color:#fff}
 .rre{display:block;width:calc(100% - 28px);margin:12px 14px 0}
 .rhp{display:block;margin:16px auto 20px;color:var(--mu);font-size:15px;text-align:center}
 </style>`);
@@ -4539,7 +4541,7 @@ const evLive = d => { const t = toUtc(d.fecha); return d && d.activo && isFinite
 const evOpen = (d, preview) => {
   d = Object.assign({}, DEF, d || {}); if (!Array.isArray(d.pasos)) d.pasos = DEF.pasos;
   const total = num(d.p1) + num(d.p2) + num(d.p3) + num(d.esp_n), t = toUtc(d.fecha);
-  const bg = /^https?:\/\//.test(d.img) ? `style="background-image:linear-gradient(180deg,#0006,#080b14f0),url('${esc(d.img)}')"` : '';
+  const bg = /^(https?:\/\/|data:image\/)/.test(d.img) ? `style="background-image:linear-gradient(180deg,#0006,#080b14f0),url('${esc(d.img)}')"` : '';
   const pod = (c, n) => `<div class="${c}"><span class="g">💎</span><span class="n">${nfm(n)}</span><span class="u">${esc(d.unidad)}</span><div class="b">${c.slice(1)}</div></div>`;
   dlgE.innerHTML = `<div class="evh" ${bg}><button class="evx" onclick="VKE.x()" aria-label="Cerrar">✕</button>
 <span class="evp">● ${esc(d.presenta)}</span>
@@ -4597,8 +4599,10 @@ const tryShow = async () => {
 /* ---------- Editor (solo admin) ---------- */
 document.body.insertAdjacentHTML('beforeend', '<button class="evb" id="evb" hidden>🏆 Eventos</button>');
 const field = (id, l, v, ex) => `<label for="ee_${id}">${l}</label><input id="ee_${id}" value="${esc(v)}" ${ex || ''}>`;
+let imgSel = null;
 const evEdit = () => {
   const d = Object.assign({}, DEF, EV || {}); if (!Array.isArray(d.pasos)) d.pasos = DEF.pasos;
+  imgSel = d.img && !/^https?:/.test(d.img) ? d.img : null;
   dlgP.innerHTML = `<div class="evph"><h2>🏆 Editar evento</h2><button class="evpx" onclick="VKE.px()" aria-label="Cerrar">✕</button></div>
 <label style="display:flex;align-items:center;gap:10px;color:var(--tx);margin-top:16px"><input type="checkbox" id="ee_act" style="width:auto" ${d.activo ? 'checked' : ''}> Evento activo (visible para todos)</label>
 <div class="evsec">TÍTULO</div>
@@ -4616,7 +4620,11 @@ ${field('s1', 'Paso 1', d.pasos[0])}${field('s2', 'Paso 2', d.pasos[1])}${field(
 <div class="evsec">GRUPO Y NOTA</div>
 ${field('li', 'Enlace del grupo de WhatsApp (vacío = tu soporte)', d.link, 'inputmode="url" placeholder="https://chat.whatsapp.com/..."')}
 ${field('bo', 'Texto del botón', d.boton)}${field('no', 'Nota de abajo', d.nota)}
-${field('im', 'Imagen de fondo (enlace, opcional)', d.img, 'inputmode="url" placeholder="https://..."')}
+<div class="evsec">PORTADA DEL EVENTO</div>
+<img id="ee_pv" class="evpv" alt="" ${d.img ? `src="${esc(d.img)}"` : 'hidden'}>
+<input id="ee_file" type="file" accept="image/*" hidden onchange="VKE.pick(this)">
+<div class="evrow"><button class="evbt" onclick="document.getElementById('ee_file').click()">📷 Elegir foto</button><button class="evbt" onclick="VKE.noimg()">Quitar foto</button></div>
+${field('im', 'O pega un enlace de imagen (opcional)', /^https?:/.test(d.img) ? d.img : '', 'inputmode="url" placeholder="https://..." oninput="VKE.url(this.value)"')}
 <div class="evmsg" id="evmsg"></div>
 <button class="evbt p" onclick="VKE.save()">Guardar evento</button>
 <button class="evbt" onclick="VKE.prev()">👁️ Vista previa</button>`;
@@ -4628,7 +4636,23 @@ const collect = () => ({
   fecha: g('ee_fe').value, unidad: g('ee_u').value.trim() || 'diamantes', p1: num(g('ee_p1').value), p2: num(g('ee_p2').value), p3: num(g('ee_p3').value),
   esp_t: g('ee_et').value.trim(), esp_d: g('ee_ed').value.trim(), esp_n: num(g('ee_en').value),
   pasos: [g('ee_s1').value.trim(), g('ee_s2').value.trim(), g('ee_s3').value.trim()],
-  link: g('ee_li').value.trim(), boton: g('ee_bo').value.trim() || DEF.boton, nota: g('ee_no').value.trim(), img: g('ee_im').value.trim()
+  link: g('ee_li').value.trim(), boton: g('ee_bo').value.trim() || DEF.boton, nota: g('ee_no').value.trim(), img: imgSel || g('ee_im').value.trim()
+});
+const shrinkImg = f => new Promise((ok, no) => {
+  const im = new Image(), url = URL.createObjectURL(f);
+  im.onload = () => {
+    URL.revokeObjectURL(url);
+    let k = Math.min(1, 900 / Math.max(im.width, 1), 1200 / Math.max(im.height, 1)), out = '';
+    for (let n = 0; n < 4; n++) {
+      const c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+      c.getContext('2d').drawImage(im, 0, 0, c.width, c.height);
+      for (const q of [.78, .66, .54, .42]) { out = c.toDataURL('image/jpeg', q); if (out.length < 170000) return ok(out); }
+      k *= .75;
+    }
+    ok(out);
+  };
+  im.onerror = () => no(new Error('img'));
+  im.src = url;
 });
 const checkAdmin = async () => {
   const s = await sess();
@@ -4644,6 +4668,19 @@ window.VKE = {
     dlgE.close();
   },
   px: () => dlgP.close(),
+  pick: async el => {
+    const f = el.files && el.files[0], m = g('evmsg'); if (!f) return;
+    if (!/^image\//.test(f.type)) { m.textContent = 'Elige una imagen.'; return; }
+    m.textContent = 'Procesando foto…';
+    try {
+      imgSel = await shrinkImg(f); g('ee_im').value = '';
+      const p = g('ee_pv'); p.src = imgSel; p.hidden = false;
+      m.textContent = '✅ Foto lista (' + Math.round(imgSel.length * .75 / 1024) + ' KB). Toca Guardar evento.';
+    } catch { m.textContent = 'No se pudo leer la foto.'; }
+    el.value = '';
+  },
+  noimg: () => { imgSel = null; g('ee_im').value = ''; const p = g('ee_pv'); p.hidden = true; p.removeAttribute('src'); g('evmsg').textContent = 'Foto quitada. Toca Guardar evento.'; },
+  url: v => { imgSel = null; const p = g('ee_pv'); if (/^https?:\/\//.test(v)) { p.src = v; p.hidden = false; } else p.hidden = true; },
   prev: () => evOpen(collect(), true),
   save: async () => {
     const m = g('evmsg'), d = collect();
@@ -4672,11 +4709,17 @@ const bars = id => {
   for (let i = 0; i < 44; i++) { s = (s * 1664525 + 1013904223) >>> 0; const w = 1 + (s >>> 28) % 3; if (i % 2 === 0) out += `<rect x="${x}" y="0" width="${w}" height="40"/>`; x += w + 1; }
   return `<svg viewBox="0 0 ${x} 40" preserveAspectRatio="none" aria-hidden="true">${out}</svg>`;
 };
+const getPn = async () => { const s = await sess(); return (s && s.user.user_metadata && s.user.user_metadata.pn) || {}; };
+const savePn = async (id, name) => {
+  const pn = Object.assign({}, await getPn()); delete pn[id]; pn[id] = String(name).slice(0, 30);
+  const ks = Object.keys(pn); while (ks.length > 30) delete pn[ks.shift()];
+  try { await sb.auth.updateUser({ data: { pn } }); } catch {}
+};
 const rcOpen = async o => {
   const m = await pkgMap();
   const pk = o.package_id ?? o.package ?? o.package_slug ?? pick(o, /^package/i);
   const pkName = o.package_name || m[String(pk)] || (typeof pk === 'string' && isNaN(pk) ? pk : null) || (gname(o.game_slug) + ' · ' + fmt(o.amount) + ' USDT');
-  const pid = pick(o, /player|jugador|account|game_id/i), nick = pick(o, /nick|player_name|username/i);
+  const pid = pick(o, /player|jugador|account|game_id/i), nick = pick(o, /nick|player_name|username/i) || (pid ? (await getPn())[String(pid)] : null) || null;
   const st = FIN_OK.includes(o.status) ? ['ok', 'Pedido completado', 'Completado', 'Tu recarga fue entregada al ID indicado.']
     : FIN_NO.includes(o.status) ? ['no', 'Pedido cancelado', 'Cancelado', o.status === 'refunded' ? 'El pedido fue rechazado y el importe volvió a tu saldo.' : 'Este pedido fue cancelado.']
     : ['wt', 'Pedido en proceso', 'En proceso', 'Estamos preparando tu recarga. Te avisaremos cuando esté lista.'];
@@ -4686,7 +4729,7 @@ const rcOpen = async o => {
   dlgR.innerHTML = `<div class="rch"><button onclick="VKR.x()" aria-label="Volver">←</button>Comprobante</div>
 <div class="rct"><div class="rhe"><b>${esc(pkName)}</b><span>${st[1]}</span></div>
 <div class="rbd"><div class="rst ${st[0]}"><small>${st[2]}</small>${st[3]}</div>
-<div class="rcc"><i>👤</i><div><small>CUENTA DE DESTINO</small><b>${esc(nick || 'Jugador')}</b><em>ID ${esc(pid || '—')}</em></div>${pid ? '<button onclick="VKR.cp(\'id\')" aria-label="Copiar ID">⧉</button>' : ''}</div>
+<div class="rcc"><i>👤</i><div><small>CUENTA DE DESTINO</small><b>${esc(nick || 'Jugador')}</b><em>ID ${esc(pid || '—')}</em>${!nick && pid ? '<a class="rnm" onclick="VKR.nm()">✏️ Poner nombre del jugador</a>' : ''}</div>${pid ? '<button onclick="VKR.cp(\'id\')" aria-label="Copiar ID">⧉</button>' : ''}</div>
 <div class="rcc"><i style="background:linear-gradient(160deg,#26a17b,#0f6b50);color:#fff;font-weight:800">₮</i><div><small>TOTAL PAGADO</small><b class="rtt">${fmt(o.amount)} USDT</b></div></div>
 <div class="rgr"><div><small>Fecha</small><b>${esc(when)}</b></div><div><small>Método</small><b>Saldo · USDT</b></div></div></div>
 <div class="rbc">${bars(o.id)}<div><small>N° DE ORDEN · VK-2026</small><b>${ord}</b></div><button onclick="VKR.cp('ord')" aria-label="Copiar orden">⧉</button></div>
@@ -4704,6 +4747,11 @@ dlgR.addEventListener('close', () => setTimeout(showNext, 400));
 
 window.VKR = {
   x: () => dlgR.close(),
+  nm: async () => {
+    const n = (prompt('Nombre del jugador en el juego:') || '').trim().slice(0, 30);
+    if (!n || !RC || !RC.pid) return;
+    await savePn(String(RC.pid), n); rcOpen(RC.o);
+  },
   cp: async k => { const t = k === 'id' ? RC.pid : RC.ord; try { await navigator.clipboard.writeText(String(t)); } catch {} flash(event && event.target, '✓'); },
   cd: async () => { try { await navigator.clipboard.writeText(rcText()); flash(event && event.target, 'Copiado ✓'); } catch { flash(event && event.target, 'No se pudo'); } },
   sh: async () => { try { if (navigator.share) await navigator.share({ title: MARCA + ' · Comprobante', text: rcText() }); else { await navigator.clipboard.writeText(rcText()); flash(event && event.target, 'Copiado ✓'); } } catch {} },
@@ -4745,9 +4793,27 @@ const chkOrders = async () => {
   if (RQ.length && !dlgR.open) showNext();
 };
 
+/* Campo opcional "Nombre del jugador" en la ventana de recarga */
+const gameHook = () => {
+  const p = g('pid'); if (!p || g('pnm')) return;
+  p.insertAdjacentHTML('afterend', '<label for="pnm">Nombre del jugador (opcional)</label><input id="pnm" maxlength="30" placeholder="Tu nombre en el juego">');
+  p.addEventListener('input', async () => {
+    const v = p.value.trim();
+    if (v.length >= 6 && !g('pnm').value) { const m = await getPn(); if (m[v]) g('pnm').value = m[v]; }
+  });
+  const og = window.order;
+  if (typeof og === 'function') window.order = async function () {
+    const v = p.value.trim(), n = g('pnm').value.trim();
+    if (v && n) await savePn(v, n);
+    return og.apply(this, arguments);
+  };
+  const oo = window.openGame;
+  if (typeof oo === 'function') window.openGame = async function () { const r = await oo.apply(this, arguments); g('pnm').value = ''; return r; };
+};
+
 /* ---------- Arranque ---------- */
 const boot = () => {
-  hook();
+  hook(); gameHook();
   const run = () => { checkAdmin(); loadEv().then(() => setTimeout(tryShow, 600)); chkOrders(); };
   setTimeout(run, 3500);
   if (sb) sb.auth.onAuthStateChange(() => setTimeout(() => { checkAdmin(); loadEv().then(() => setTimeout(tryShow, 1500)); chkOrders(); }, 1200));
