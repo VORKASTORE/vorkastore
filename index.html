@@ -4842,5 +4842,326 @@ const boot = () => {
 if (document.readyState === 'loading') addEventListener('DOMContentLoaded', boot); else boot();
 })();
 </script>
+  <script>
+/* VORKASTORE · COCINERO DEL PUERCO ASADO + OBJETOS 3D (dominó y ajedrez).
+   PEGAR al final, DEBAJO de los otros <script> (después del de dominó/ajedrez). No toca el código de tus otros bloques.
+   Qué hace: al fondo hay un puerco asándose; cada CYCLE segundos el cocinero camina a la mesa, le da un objeto
+   (Tumbao, Criollos, La Llave, Shaka, Havana Club o Cristal) a un jugador al azar y ese jugador lo bebe/fuma.
+   Todos lo ven (va sincronizado por el reloj, sin mensajes extra). Efectos: mareo/borroso (alcohol), tos (cigarro), acelerado (café/Shaka). */
+(() => {
+/* ===== EDITA AQUÍ ===== */
+const ACTIVO = true;
+const CYCLE = 60;      // cada cuántos segundos viene el cocinero
+const WALK = 2.4;      // velocidad al caminar
+const USE = 7;         // segundos que dura beber / fumar
+const EFFECT = 40;     // segundos que dura el mareo / la tos
+const GX = .5, GZ = -8.3;   // dónde se para el cocinero junto a la parrilla
+/* ======================= */
+if (!ACTIVO || window.__vxck) return; window.__vxck = 1;
+/* ---- modelos 3D ---- */
+const T=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');f(x,w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t};
+const M=(o)=>new THREE.MeshStandardMaterial(Object.assign({roughness:.6},o));
+const ctr=(x,s,px,y,f,font,col)=>{x.font=font;x.fillStyle=col;x.textAlign='center';x.fillText(s,px,y)};
+
+// 1 Tumbao
+function tumbao(){
+ const tex=T(512,1024,(x,w,h)=>{x.fillStyle='#f6f1e0';x.fillRect(0,0,w,h);x.fillStyle='#e8dfc2';for(let i=0;i<w;i+=48)x.fillRect(i,0,12,h);
+  x.fillStyle='#c08a2b';x.fillRect(30,170,452,90);ctr(x,'T·U·M·B·A·O',0,0,256,226,'bold 50px Georgia','#fff');
+  ctr(x,'Ron',0,0,256,380,'italic bold 54px Georgia','#222');ctr(x,'Silver',0,0,256,500,'italic 110px cursive','#222');ctr(x,'Dry',0,0,256,610,'italic 110px cursive','#222');
+  x.fillStyle='#c08a2b';x.beginPath();x.arc(256,790,90,0,7);x.fill();x.fillStyle='#f6f1e0';x.fillRect(215,730,36,110);x.fillRect(262,730,36,110);
+  x.textAlign='left';ctr(x,'200 mL',0,0,40,985,'bold 38px sans-serif','#222');x.textAlign='right';x.fillStyle='#222';x.font='28px sans-serif';x.fillText('36% Alc.Vol.',480,985)});
+ const side=M({color:0xf6f1e0}),f=M({map:tex});
+ const m=new THREE.Mesh(new THREE.BoxGeometry(1.1,2.2,.65),[side,side,side,side,f,f]);m.position.y=1.1;return m}
+
+// 2 Criollos
+function criollos(){
+ const tex=T(512,700,(x,w,h)=>{x.fillStyle='#fff';x.fillRect(0,0,w,h);x.strokeStyle='#1b2f8f';x.lineWidth=6;for(let i=60;i<w-40;i+=40){x.beginPath();x.moveTo(i,40);x.lineTo(i,600);x.stroke()}
+  x.lineWidth=14;x.strokeRect(30,30,452,570);x.fillStyle='#1b2f8f';x.fillRect(30,600,452,70);
+  ctr(x,'',0,0,256,650,'bold 26px sans-serif','#fff');x.fillText('100% TABACO NEGRO CUBANO',256,650);
+  x.fillStyle='#fff';x.fillRect(60,230,392,260);x.lineWidth=8;x.strokeStyle='#1b2f8f';x.strokeRect(60,230,392,260);
+  x.font='bold 22px sans-serif';x.fillStyle='#1b2f8f';x.fillText('Cigarrillos Negros',256,262);
+  x.font='bold 150px Georgia';x.fillStyle='#d8262c';x.strokeStyle='#1b2f8f';x.lineWidth=8;x.strokeText('20',256,390);x.fillText('20',256,390);
+  x.font='bold 90px Georgia';x.strokeText('Criollos',256,470);x.fillText('Criollos',256,470);
+  x.fillStyle='#d8262c';x.fillRect(190,50,132,100);x.fillStyle='#fff';x.font='bold 20px sans-serif';x.fillText('TUREI',256,110)});
+ const side=M({color:0xffffff}),gold=M({color:0xc9a43a,metalness:.5,roughness:.4}),f=M({map:tex});
+ const m=new THREE.Mesh(new THREE.BoxGeometry(1.5,2.05,.5),[side,side,gold,side,f,f]);m.position.y=1.025;return m}
+
+// 3 Cafe La Llave
+function llave(){
+ const tex=T(1024,640,(x,w,h)=>{x.fillStyle='#1d6b3b';x.fillRect(0,0,w,h);x.strokeStyle='#e9d9a0';x.lineWidth=8;x.strokeRect(20,20,w-40,h-40);
+  ctr(x,'',0,0,512,150,'bold 30px sans-serif','#e9d9a0');x.fillText('TOSTADOS ESPECIALMENTE PARA EL GUSTO LATINO',512,70);
+  x.font='bold 110px Georgia';x.fillStyle='#fff';x.fillText('CAFE',280,230);x.fillText('LA LLAVE',512,340);
+  x.fillStyle='#fff';x.beginPath();x.ellipse(780,200,130,90,0,0,7);x.fill();x.fillStyle='#6b3a1a';x.beginPath();x.ellipse(780,190,90,55,0,0,7);x.fill();x.fillStyle='#fff';x.beginPath();x.ellipse(780,300,150,35,0,0,7);x.fill();
+  x.fillStyle='#d8262c';x.fillRect(120,420,500,100);x.fillStyle='#fff';x.font='bold 84px sans-serif';x.fillText('ESPRESSO',370,500);
+  x.fillStyle='#e9d9a0';x.font='26px sans-serif';x.fillText('NET WT. 10 OZ. (284 GRAMS)',512,590)});
+ const side=M({color:0x1d6b3b}),f=M({map:tex});
+ const m=new THREE.Mesh(new THREE.BoxGeometry(2.2,1.35,.6),[side,side,side,side,f,f]);m.position.y=.675;return m}
+
+// cans
+function can(r,h,draw){
+ const tex=T(1024,768,(x,w,hh)=>{draw(x,w,hh)});tex.wrapS=THREE.RepeatWrapping;tex.offset.x=.5;
+ const si=M({color:0xcfd4da,metalness:.8,roughness:.3});
+ const m=new THREE.Mesh(new THREE.CylinderGeometry(r,r*.92,h,48),[M({map:tex,metalness:.35,roughness:.4}),si,si]);m.position.y=h/2;return m}
+function shaka(){return can(.5,2.4,(x,w,h)=>{x.fillStyle='#0c0f14';x.fillRect(0,0,w,h);x.fillStyle='#2aa7ee';x.fillRect(0,0,w,40);x.fillRect(0,h-40,w,40);x.fillRect(0,60,w,8);x.fillRect(0,h-68,w,8);
+  const cx=512;ctr(x,'',0,0,cx,150,'bold 60px sans-serif','#2aa7ee');x.fillText('W',cx-90,140);
+  x.font='bold 82px Impact,sans-serif';x.fillStyle='#fff';x.fillText('SHAKA',cx,230);x.font='bold 34px sans-serif';x.fillText('MIXER',cx,275);
+  x.fillStyle='#2aa7ee';for(let i=0;i<18;i++){const a=i/18*6.283;x.beginPath();x.moveTo(cx+Math.cos(a-.15)*95,430+Math.sin(a-.15)*95);x.lineTo(cx+Math.cos(a)*165,430+Math.sin(a)*165);x.lineTo(cx+Math.cos(a+.15)*95,430+Math.sin(a+.15)*95);x.fill()}
+  x.beginPath();x.arc(cx,430,100,0,7);x.fill();x.fillStyle='#0c0f14';x.beginPath();x.arc(cx,440,68,0,7);x.fill();x.fillStyle='#2aa7ee';x.fillRect(cx-45,415,25,8);x.fillRect(cx+20,415,25,8);x.fillRect(cx-12,440,24,30);
+  x.fillStyle='#fff';x.fillRect(cx-170,580,340,50);x.fillStyle='#111';x.font='bold 28px Georgia';x.fillText('ENERGY·VOL·KA',cx,616);
+  x.fillStyle='#2aa7ee';x.font='bold 24px sans-serif';x.fillText('WARRIOR',cx,672)})}
+function cristal(){return can(.55,2.2,(x,w,h)=>{x.fillStyle='#1c8a3a';x.fillRect(0,0,w,h);x.fillStyle='#d9dde2';x.fillRect(0,0,w,50);x.fillRect(0,h-50,w,50);
+  const cx=512;x.fillStyle='#fff';x.font='bold 26px sans-serif';x.textAlign='center';x.fillText('CERVEZA',cx,150);
+  x.strokeStyle='#0d5a24';x.lineWidth=14;x.beginPath();x.moveTo(cx-60,500);x.quadraticCurveTo(cx-40,360,cx-70,260);x.stroke();
+  x.fillStyle='#0d5a24';for(let i=0;i<7;i++){const a=-2.7+i*.75;x.beginPath();x.moveTo(cx-70,260);x.quadraticCurveTo(cx-70+Math.cos(a)*60,260+Math.sin(a)*60-30,cx-70+Math.cos(a)*120,260+Math.sin(a)*120+20);x.lineTo(cx-70+Math.cos(a)*60,260+Math.sin(a)*60);x.fill()}
+  x.save();x.translate(cx,430);x.rotate(-.18);x.fillStyle='#d8262c';x.fillRect(-230,-45,460,90);x.fillStyle='#fff';x.font='bold 82px Georgia';x.fillText('CRISTAL',0,28);x.restore();
+  x.fillStyle='#fff';x.font='22px sans-serif';x.fillText('LA PREFERIDA DE CUBA',cx,560);x.fillText('alc. 4.8% vol.',cx,620)})}
+
+// 5 Havana Club
+function havana(){
+ const g=new THREE.Group();
+ const p=[[0,0],[.5,0],[.56,.08],[.56,1.9],[.5,2.25],[.22,2.7],[.19,2.8],[.19,3.2],[0,3.2]].map(a=>new THREE.Vector2(a[0],a[1]));
+ g.add(new THREE.Mesh(new THREE.LatheGeometry(p,48),new THREE.MeshPhysicalMaterial({color:0xe9f2ee,transparent:true,opacity:.4,roughness:.05,side:THREE.DoubleSide})));
+ const lt=T(1024,420,(x,w,h)=>{x.fillStyle='#f1d33a';x.fillRect(0,0,w,h);x.strokeStyle='#a8851a';x.lineWidth=6;x.strokeRect(6,6,w-12,h-12);
+  const cx=512;x.fillStyle='#d8262c';x.beginPath();x.arc(cx,130,95,0,7);x.fill();x.fillStyle='#111';x.fillRect(cx-8,70,16,90);x.beginPath();x.arc(cx,72,14,0,7);x.fill();
+  ctr(x,'',0,0,cx,250,'bold 70px Georgia','#222');x.fillText('Havana',cx-110,250);x.fillText('Club',cx+170,250);
+  x.font='bold 42px Georgia';x.fillText('Añejo 3 Años',cx,320);x.fillStyle='#d8262c';x.fillRect(cx-170,345,340,45);x.fillStyle='#fff';x.font='bold 26px sans-serif';x.fillText('EL RON DE CUBA',cx,378)});
+ lt.wrapS=THREE.RepeatWrapping;lt.offset.x=.5;
+ const l=new THREE.Mesh(new THREE.CylinderGeometry(.575,.575,.95,48,1,true),M({map:lt}));l.position.y=1.0;g.add(l);
+ const cap=new THREE.Mesh(new THREE.CylinderGeometry(.21,.21,.3,32),M({color:0xc9a43a,metalness:.7,roughness:.35}));cap.position.y=3.3;g.add(cap);
+ const n=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.15,32),M({color:0xf1d33a}));n.position.y=2.78;g.add(n);
+ return g}
+
+
+
+const U = [[0, 1], [-1, 0], [0, -1], [1, 0]];
+const lr = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k)), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
+const MCa = {}, LM = c => MCa[c] || (MCa[c] = new THREE.MeshLambertMaterial({ color: c }));
+const bx = (p, w, h, d, x, y, z, c, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m || LM(c)); o.position.set(x, y, z); p.add(o); return o; };
+const cig = () => {
+  const g = new THREE.Group();
+  [[.2, '#e0a96d', .3], [.6, '#f5f5f5', -.1]].forEach(a => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, a[0], 8), LM(a[1])); m.position.y = a[2]; g.add(m); });
+  const t = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .06, 8), new THREE.MeshBasicMaterial({ color: '#ff5a1f' })); t.position.y = -.43; g.add(t);
+  return g;
+};
+const cup = () => {
+  const g = new THREE.Group();
+  const a = new THREE.Mesh(new THREE.CylinderGeometry(.2, .15, .3, 14), LM('#f4f4f4')), b = new THREE.Mesh(new THREE.CylinderGeometry(.17, .17, .02, 14), LM('#4a2a14'));
+  b.position.y = .15; const h = new THREE.Mesh(new THREE.BoxGeometry(.12, .14, .04), LM('#f4f4f4')); h.position.set(.24, 0, 0);
+  g.add(a, b, h); return g;
+};
+/* s = escala del objeto en la mano · alt = lo que se usa de verdad (cigarro/taza) */
+const IT = [
+  { n: 'Tumbao Silver Dry', e: '🥃', b: tumbao, s: .17, al: .45 },
+  { n: 'Cigarros Criollos', e: '🚬', b: criollos, s: .17, al: 0, sm: 1, alt: cig, as: 1, cs: .5 },
+  { n: 'Café La Llave', e: '☕', b: llave, s: .14, al: 0, hy: 1, alt: cup, as: 1.3, cs: .9 },
+  { n: 'Shaka Energy Vodka', e: '⚡', b: shaka, s: .16, al: .5, hy: .8 },
+  { n: 'Havana Club 3 Años', e: '🍾', b: havana, s: .14, al: .7 },
+  { n: 'Cerveza Cristal', e: '🍺', b: cristal, s: .16, al: .3 }
+];
+const CO = [2.3, 3.9, 5.6, 11, 18, 27];   // momentos de tos después de empezar a fumar
+const rng = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
+let ST = null, PLAN = {}, IM = {}, MY = -1, AVS = [], last = performance.now() / 1000, lastHook = 0, AX = null;
+
+/* ---------- piezas ---------- */
+const smTex = () => { const c = document.createElement('canvas'); c.width = c.height = 64; const x = c.getContext('2d'), g = x.createRadialGradient(32, 32, 2, 32, 32, 30); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(1, 'rgba(255,255,255,0)'); x.fillStyle = g; x.fillRect(0, 0, 64, 64); return new THREE.CanvasTexture(c); };
+const lab = t => {
+  const c = document.createElement('canvas'); c.width = 320; c.height = 64; const x = c.getContext('2d');
+  x.fillStyle = 'rgba(0,0,0,.65)'; x.fillRect(0, 0, 320, 64); x.fillStyle = '#fff'; x.font = '700 28px sans-serif'; x.textAlign = 'center'; x.fillText(t, 160, 42);
+  const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false })); s.scale.set(3.2, .64, 1); return s;
+};
+const bubble = (par, t, sec, y) => { const sp = lab(t); sp.position.y = y || 4.6; par.add(sp); ST.bub.push({ sp, par, end: performance.now() / 1000 + sec }); };
+const puff = (x, y, z, big) => {
+  const p = ST.SM.find(q => q.l <= 0); if (!p) return;
+  p.l = p.life = big ? 3.2 : 1.6; p.big = big; p.s.position.set(x, y, z); p.v = [(Math.random() - .5) * .15, big ? .5 : .35, (Math.random() - .5) * .15]; p.s.visible = true;
+};
+const mkCook = () => {
+  const g = new THREE.Group(), head = new THREE.Group();
+  bx(g, 1, 1.2, .6, 0, 1.55, -.1, '#f4f4f4'); bx(g, .9, .8, .05, 0, 1.4, .22, '#b3392b');
+  head.position.set(0, 2.5, -.1); g.add(head);
+  bx(head, .8, .8, .8, 0, 0, 0, '#e0a96d'); bx(head, .14, .14, .05, -.2, .06, .41, '#111'); bx(head, .14, .14, .05, .2, .06, .41, '#111'); bx(head, .5, .07, .05, 0, -.22, .41, '#5a2a1a');
+  bx(head, .95, .45, .95, 0, .62, 0, '#ffffff'); bx(head, .75, .3, .75, 0, 1, 0, '#ffffff');
+  const arm = x => { const p = new THREE.Group(); p.position.set(x, 2.05, -.1); bx(p, .42, 1.1, .42, 0, -.5, 0, '#f4f4f4'); bx(p, .4, .28, .4, 0, -1.1, 0, '#e0a96d'); g.add(p); return p; };
+  const leg = x => { const p = new THREE.Group(); p.position.set(x, 1, -.1); bx(p, .42, 1, .45, 0, -.5, 0, '#3b3b44'); g.add(p); return p; };
+  return { g, head, aL: arm(-.75), aR: arm(.75), lL: leg(-.25), lR: leg(.25) };
+};
+const init = S => {
+  const G = new THREE.Group(); G.position.set(GX, 0, GZ - 1.3); S.add(G);
+  bx(G, 3.6, .35, 1.6, 0, .18, 0, '#6f6a62');
+  const fire = [-1.1, -.4, .4, 1.1].map(x => bx(G, .45, .5, .45, x, .55, 0, 0, new THREE.MeshBasicMaterial({ color: '#ff7a1a' })));
+  bx(G, .14, 1.7, .14, -1.9, 1, 0, '#4a4038'); bx(G, .14, 1.7, .14, 1.9, 1, 0, '#4a4038');
+  const spit = new THREE.Group(); spit.position.y = 1.55; G.add(spit);
+  bx(spit, 3.9, .07, .07, 0, 0, 0, '#2b2b2b'); bx(spit, 1.7, .8, .8, 0, 0, 0, '#b86a2e'); bx(spit, .6, .6, .6, 1.15, .05, 0, '#a95f28'); bx(spit, .25, .3, .35, 1.5, -.02, 0, '#e3a07a');
+  bx(spit, .15, .25, .2, 1.2, .4, .2, '#a95f28'); bx(spit, .15, .25, .2, 1.2, .4, -.2, '#a95f28');
+  [[-.55, .3], [-.55, -.3], [.55, .3], [.55, -.3]].forEach(a => bx(spit, .2, .55, .2, a[0], -.6, a[1], '#9a5622'));
+  const lt = new THREE.PointLight(0xff8a3c, 1.1, 9); lt.position.set(GX, 1.4, GZ - 1.1); S.add(lt);
+  const cook = mkCook(); cook.g.position.set(GX, 0, GZ); cook.g.rotation.y = Math.PI; S.add(cook.g);
+  const tx = smTex(), SM = [];
+  for (let i = 0; i < 16; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, opacity: 0, depthWrite: false, color: '#dddddd' })); s.visible = false; S.add(s); SM.push({ s, l: 0, life: 1, v: [0, 0, 0], big: 0 }); }
+  let toast = null;
+  const host = document.querySelector('.v3');
+  if (host) {
+    toast = document.createElement('div');
+    toast.style.cssText = 'position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 62px);text-align:center;color:#fff;font:800 14px Montserrat,sans-serif;background:#000b;padding:8px 12px;border-radius:14px;opacity:0;transition:opacity .3s;pointer-events:none';
+    host.append(toast);
+  }
+  return { S, grill: G, spit, fire, cook, SM, bub: [], on: false, toast, f: '', kickT: -9, sm: 0, gs: 0, dz: null, tt: 0 };
+};
+const say = t => { if (!ST.toast) return; ST.toast.textContent = t; ST.toast.style.opacity = 1; clearTimeout(ST.tt); ST.tt = setTimeout(() => { ST.toast.style.opacity = 0; }, 3600); };
+const cof = () => {
+  try {
+    AX = AX || new (window.AudioContext || window.webkitAudioContext)();
+    const n = AX.sampleRate * .14 | 0, b = AX.createBuffer(1, n, AX.sampleRate), d = b.getChannelData(0);
+    for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
+    [0, .2].forEach(o => { const s = AX.createBufferSource(), f = AX.createBiquadFilter(), g = AX.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = 700; g.gain.value = .5; s.connect(f); f.connect(g); g.connect(AX.destination); s.start(AX.currentTime + o); });
+  } catch (e) {}
+};
+
+/* ---------- plan del ciclo (igual para todos: depende solo del reloj) ---------- */
+const plan = c => {
+  if (PLAN[c]) return PLAN[c];
+  const r = rng(c * 7919 + 101), item = r() * 6 | 0, perm = [0, 1, 2, 3];
+  for (let i = 3; i > 0; i--) { const j = r() * (i + 1) | 0; [perm[i], perm[j]] = [perm[j], perm[i]]; }
+  const seat = perm.find(s => s === MY || AVS[s]);
+  if (seat === undefined) return null;
+  const u = U[seat], P = [u[1], -u[0]], st = [u[0] * 2.3 + P[0] * 1.6, u[1] * 2.3 + P[1] * 1.6];
+  const a0 = Math.atan2(GZ, GX), a1 = Math.atan2(st[1], st[0]), d = wrap(a1 - a0), n = Math.max(1, Math.ceil(Math.abs(d) / .45)), pts = [[GX, GZ]];
+  for (let i = 0; i <= n; i++) { const a = a0 + d * i / n; pts.push([Math.cos(a) * 5.4, Math.sin(a) * 5.4]); }
+  pts.push(st);
+  const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
+  const L = cum[cum.length - 1], w = L / WALK, t0 = 6, tArr = t0 + w, tGive = tArr + 1.4, tU = tGive + .6, tB = tArr + 2.8;
+  return PLAN[c] = { seat, item, pts, cum, L, t0, tArr, tGive, tU, tB, tE: tB + w, start: c * CYCLE, lp: null };
+};
+const at = (p, d) => {
+  d = cl(d, 0, p.L);
+  for (let i = 1; i < p.pts.length; i++) if (d <= p.cum[i] || i === p.pts.length - 1) {
+    const a = p.pts[i - 1], b = p.pts[i], l = p.cum[i] - p.cum[i - 1] || 1, k = cl((d - p.cum[i - 1]) / l, 0, 1);
+    return [lr(a[0], b[0], k), lr(a[1], b[1], k), (b[0] - a[0]) / l, (b[1] - a[1]) / l];
+  }
+};
+const proto = i => {
+  if (proto[i]) return proto[i];
+  const o = IT[i].b(), bb = new THREE.Box3().setFromObject(o); o.position.y -= (bb.min.y + bb.max.y) / 2;
+  o.traverse(m => { [].concat(m.material || []).forEach(q => { if (q.metalness !== undefined) q.metalness = Math.min(q.metalness, .15); }); });
+  const w = new THREE.Group(); w.add(o); return proto[i] = w;
+};
+const items = p => IM[p.start] || (IM[p.start] = (() => {
+  const I = IT[p.item], b = proto(p.item).clone(true), a = I.alt ? I.alt() : null;
+  b.visible = false; if (a) a.visible = false; return { base: b, alt: a, s: I.s, as: I.as, cs: I.cs };
+})());
+const part = a => a.userData.vx || (a.userData.vx = { head: a.children.find(o => o.isGroup && Math.abs(o.position.y - 2.5) < .01), aR: a.children.find(o => o.isGroup && Math.abs(o.position.y - 2.05) < .01 && o.position.x > .5) });
+const hold = (o, arm, im, alt) => { if (o.parent !== arm) arm.add(o); o.position.set(0, -1.35, .12); o.rotation.set(.9, 0, 0); o.scale.setScalar(alt ? im.as : im.s); };
+const fp = (o, C, l, im, alt) => {
+  if (o.parent !== C) C.add(o);
+  o.position.set(lr(.42, .03, l), lr(-.55, -.22, l), lr(-.95, -.5, l)); o.rotation.set(lr(.3, 1.15, l), 0, lr(-.15, 0, l)); o.scale.setScalar(alt ? im.cs : im.s);
+};
+
+/* ---------- cada cuadro (se llama justo antes de dibujar la escena de la mesa) ---------- */
+const frame = (S, C) => {
+  const now = performance.now() / 1000, TT = Date.now() / 1000, dt = Math.min(.05, now - last); last = now; lastHook = now;
+  if (!ST || ST.S !== S) ST = init(S);
+  if (!ST.on) { ST.on = true; PLAN = {}; }
+  const px = C.position.x, pz = C.position.z, mm = Math.hypot(px, pz); MY = -1;
+  if (mm > 1) U.forEach((u, i) => { if ((u[0] * px + u[1] * pz) / mm > .95) MY = i; });
+  AVS = U.map((u, s) => s === MY ? null : S.children.find(o => o.isGroup && o !== ST.cook.g && o !== ST.grill && o.children.length >= 8 && Math.abs(o.position.x - u[0] * 2.5) < .06 && Math.abs(o.position.z - u[1] * 2.5) < .06));
+  /* parrilla */
+  ST.spit.rotation.x = now * .9; ST.fire.forEach((f, i) => { f.scale.y = .8 + .45 * Math.sin(now * 9 + i * 2); });
+  ST.gs += dt; if (ST.gs > .5) { ST.gs = 0; puff(GX + (Math.random() - .5) * .8, 1.9, GZ - 1.3, 1); }
+  /* cocinero */
+  const K = ST.cook, p = plan(Math.floor(TT / CYCLE)), ph = p ? TT - p.start : -1;
+  let x = GX, z = GZ, yaw = Math.PI, mv = 0;
+  if (p) {
+    if (ph >= p.t0 && ph < p.tArr) { const q = at(p, (ph - p.t0) * WALK); x = q[0]; z = q[1]; yaw = Math.atan2(q[2], q[3]); mv = 1; }
+    else if (ph >= p.tArr && ph < p.tB) { const q = p.pts[p.pts.length - 1], a = U[p.seat]; x = q[0]; z = q[1]; yaw = Math.atan2(a[0] * 2.5 - x, a[1] * 2.5 - z); }
+    else if (ph >= p.tB && ph < p.tE) { const q = at(p, p.L - (ph - p.tB) * WALK); x = q[0]; z = q[1]; yaw = Math.atan2(-q[2], -q[3]); mv = 1; }
+  }
+  const carry = p && ph >= p.t0 - .5 && ph < p.tGive, sw = mv ? Math.sin(now * 8) * .7 : 0;
+  K.g.position.set(x, Math.abs(sw) * .05, z); K.g.rotation.y = yaw;
+  K.lL.rotation.x = sw; K.lR.rotation.x = -sw; K.aL.rotation.x = mv ? -sw : -.3;
+  K.aR.rotation.x = carry ? (ph >= p.tArr ? -1.6 : -1.15) : mv ? sw : (p && ph >= p.tArr && ph < p.tB ? -.3 : -.9 + Math.sin(now * 3) * .5);
+  /* objeto, bebida / cigarro */
+  let lift = 0, eff = 0, curA = null;
+  if (p) {
+    const I = IT[p.item], im = items(p), u = (ph - p.tU) / USE, a = AVS[p.seat];
+    if (p.lp == null) { p.lp = ph; if (ph > p.tGive + 2) p.m1 = p.lb = 1; if (ph > p.tU + 3) p.m2 = 1; }
+    lift = u < 0 || u > 1 ? 0 : u < .15 ? u / .15 : u > .85 ? (1 - u) / .15 : 1;
+    if (lift > 0) lift *= 1 - .12 * (.5 + .5 * Math.sin(u * 20));
+    eff = ph < p.tU ? 0 : cl(1 - (ph - p.tU) / EFFECT, 0, 1);
+    const use = ph >= p.tU && im.alt, o = use ? im.alt : im.base, oo = use ? im.base : im.alt;
+    if (oo) oo.visible = false;
+    let mode = null;
+    if (ph >= p.t0 - .5 && ph < p.tGive) mode = 'k';
+    else if (ph >= p.tGive && ph < p.tU + USE + .4) mode = p.seat === MY ? 'c' : a ? 'a' : 'k';
+    o.visible = !!mode;
+    if (mode === 'k') hold(o, K.aR, im, use); else if (mode === 'a') hold(o, part(a).aR, im, use); else if (mode === 'c') fp(o, C, lift, im, use);
+    if (p.seat === MY) {
+      if (ph >= p.tGive && !p.m1) { p.m1 = 1; say('👨‍🍳 El cocinero te trajo: ' + I.e + ' ' + I.n); }
+      if (ph >= p.tU + .5 && !p.m2) { p.m2 = 1; say([I.al ? '🥴 ¡Te pegó! Todo da vueltas…' : '', I.sm ? '😮‍💨 El humo te da tos…' : '', I.hy ? '⚡ ¡Vas acelerado!' : ''].filter(Boolean).join(' ')); }
+    } else if (a && ph >= p.tGive && !p.lb) { p.lb = 1; bubble(a, I.e + ' ' + I.n, USE + 1); }
+    if (I.sm && ph >= p.tU) {
+      const t1 = ph - p.tU, t0 = p.lp - p.tU;
+      CO.forEach(c => { if (t0 < c && t1 >= c) { if (p.seat === MY) { cof(); ST.kickT = now; } else if (a) bubble(a, '*cof cof* 😮‍💨', 1.4, 4.1); } });
+    }
+    p.lp = ph;
+    if (a && p.seat !== MY) {   // lo que ven los demás en el avatar
+      const v = part(a), dr = I.al * eff, kv = I.sm && ph >= p.tU ? Math.max(...CO.map(c => ph - p.tU >= c ? Math.exp(-(ph - p.tU - c) * 5) : 0)) : 0;
+      curA = a; a.rotation.z = Math.sin(now * 1.4 + p.seat) * .14 * dr;
+      v.head.rotation.z += Math.sin(now * 2.1) * .25 * dr;
+      if (lift > 0) { v.aR.rotation.x = -.95 - 1.4 * lift; v.head.rotation.x = -.4 * lift; }
+      if (kv > .02) v.head.rotation.x = Math.sin(now * 40) * .3 * kv;
+      if (I.hy) a.position.y += Math.abs(Math.sin(now * 25)) * .03 * eff;
+    }
+    if (I.sm && lift > .5) {   // humo del cigarro
+      ST.sm += dt;
+      if (ST.sm > .14) {
+        ST.sm = 0; let w = null;
+        if (p.seat === MY) w = C.localToWorld(new THREE.Vector3(.04, -.3, -.5));
+        else if (a) w = part(a).aR.localToWorld(new THREE.Vector3(0, -1.62, -.22));
+        if (w) puff(w.x, w.y, w.z, 0);
+      }
+    }
+  }
+  if (ST.dz && ST.dz !== curA) ST.dz.rotation.z = 0;
+  ST.dz = curA;
+  /* mi cámara: mira al cocinero cuando llega, y se marea / tose / se acelera */
+  let d = 0, h = 0, wl = 0;
+  if (p && p.seat === MY) { const I = IT[p.item]; d = I.al * eff; h = (I.hy || 0) * eff; wl = cl((ph - (p.tArr - .5)) / .8, 0, 1) * cl((p.tGive + 1.4 - ph) / .8, 0, 1); }
+  const kick = Math.exp(-(now - ST.kickT) * 5);
+  if (wl > 0) { const off = cl(wrap(Math.atan2(-(K.g.position.x - px), -(K.g.position.z - pz)) - C.rotation.y), -1.35, 1.35); C.rotation.y += off * wl; C.rotation.x = lr(C.rotation.x, -.12, wl); }
+  C.rotation.z = Math.sin(now * .9) * .1 * d;
+  C.rotation.y += Math.sin(now * .55) * .14 * d;
+  C.rotation.x += Math.sin(now * .8 + 1) * .05 * d + .1 * kick;
+  C.position.y -= .07 * kick;
+  if (h > .02) { C.position.x += (Math.random() - .5) * .025 * h; C.position.y += (Math.random() - .5) * .025 * h; }
+  const f = (d > .05 ? `blur(${(d * 2.6).toFixed(1)}px) ` : '') + (h > .05 ? `saturate(${(1 + h * .5).toFixed(2)}) contrast(1.1)` : '');
+  if (f !== ST.f) { ST.f = f; const cv = document.getElementById('tyc'); if (cv) cv.style.filter = f; }
+  /* humo y burbujas */
+  ST.SM.forEach(q => {
+    if (q.l <= 0) return; q.l -= dt;
+    if (q.l <= 0) { q.s.visible = false; return; }
+    const k = 1 - q.l / q.life;
+    q.s.position.x += q.v[0] * dt; q.s.position.y += q.v[1] * dt; q.s.position.z += q.v[2] * dt;
+    q.s.scale.setScalar((q.big ? .6 : .18) + k * (q.big ? 1.4 : .5)); q.s.material.opacity = (1 - k) * (q.big ? .35 : .45);
+  });
+  ST.bub = ST.bub.filter(b => { const left = b.end - now; if (left <= 0) { b.par.remove(b.sp); return false; } b.sp.material.opacity = cl(left / .5, 0, 1); return true; });
+};
+const reset = () => {
+  if (!ST) return; ST.on = false;
+  const cv = document.getElementById('tyc'); if (cv) cv.style.filter = ''; ST.f = '';
+  Object.values(IM).forEach(m => [m.base, m.alt].forEach(o => { if (o && o.parent) o.parent.remove(o); })); IM = {};
+  ST.bub.forEach(b => b.par.remove(b.sp)); ST.bub = [];
+  if (ST.dz) { ST.dz.rotation.z = 0; ST.dz = null; }
+  ST.kickT = -9; if (ST.toast) ST.toast.style.opacity = 0;
+};
+const inst = setInterval(() => {
+  if (!window.THREE || !THREE.Scene) return;
+  clearInterval(inst);
+  THREE.Scene.prototype.onBeforeRender = function (r, s, c) {   // solo actúa en la escena de la mesa (cámara con orden YXZ + luz puntual)
+    if (c && c.rotation.order === 'YXZ' && s.children.includes(c) && s.children.some(o => o.isPointLight)) { try { frame(s, c); } catch (e) { console.warn('cocinero', e); } }
+  };
+}, 300);
+setInterval(() => { if (ST && ST.on && performance.now() / 1000 - lastHook > 1.2) reset(); }, 1000);
+})();
+</script>
 </body>
 </html>
