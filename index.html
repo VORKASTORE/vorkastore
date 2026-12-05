@@ -4843,25 +4843,32 @@ if (document.readyState === 'loading') addEventListener('DOMContentLoaded', boot
 })();
 </script>
   <script>
-/* VORKASTORE · COCINERO DEL PUERCO ASADO + OBJETOS 3D (dominó y ajedrez).
-   PEGAR al final, DEBAJO de los otros <script> (después del de dominó/ajedrez). No toca el código de tus otros bloques.
-   Qué hace: al fondo hay un puerco asándose; cada CYCLE segundos el cocinero camina a la mesa, le da un objeto
-   (Tumbao, Criollos, La Llave, Shaka, Havana Club o Cristal) a un jugador al azar y ese jugador lo bebe/fuma.
-   Todos lo ven (va sincronizado por el reloj, sin mensajes extra). Efectos: mareo/borroso (alcohol), tos (cigarro), acelerado (café/Shaka). */
+/* VORKASTORE · COCINERO DEL PUERCO ASADO v2 (dominó y ajedrez).
+   REEMPLAZA TODO el bloque <script> anterior del cocinero por este (pégalo igual, debajo de los otros <script>).
+   Nuevo: animación completa de fumar / beber / café, cocinero más vivo, BUFFS y DEBUFFS, tos = se cae una ficha.
+   Para tu juego de dominó/ajedrez dejo estos ganchos (opcionales):
+     window.VXFX  -> {activo, item, buff, debuff, impulsivo, mareo, restante}  (se actualiza cada cuadro)
+     evento 'vx-efecto'     -> empezó el efecto en MI jugador
+     evento 'vx-impulsivo'  -> cada IMPT segundos mientras estoy "eligiendo sin pensar" (haz una jugada al azar aquí)
+     evento 'vx-tos'        -> tosí (detail.mia = true si fui yo). Aquí se cae una ficha de verdad en tu dominó. */
 (() => {
 /* ===== EDITA AQUÍ ===== */
 const ACTIVO = true;
 const CYCLE = 60;      // cada cuántos segundos viene el cocinero
 const WALK = 2.4;      // velocidad al caminar
-const USE = 7;         // segundos que dura beber / fumar
-const EFFECT = 40;     // segundos que dura el mareo / la tos
+const USE = 9;         // segundos que dura beber / fumar
+const EFFECT = 40;     // segundos que dura el buff + el mareo / la tos
 const GX = .5, GZ = -8.3;   // dónde se para el cocinero junto a la parrilla
+const SIPS = 3;        // cuántos tragos / caladas da
+const TILT = 1;        // si la botella se inclina al revés al beber, cámbialo a -1
+const IMPT = 5;        // cada cuántos segundos "eliges sin pensar" mientras dura el efecto
 /* ======================= */
 if (!ACTIVO || window.__vxck) return; window.__vxck = 1;
+const FX = window.VXFX = { activo: false, item: '', buff: '', debuff: '', impulsivo: false, mareo: 0, restante: 0, pulso: 0 };
 /* ---- modelos 3D ---- */
 const T=(w,h,f)=>{const c=document.createElement('canvas');c.width=w;c.height=h;const x=c.getContext('2d');f(x,w,h);const t=new THREE.CanvasTexture(c);t.anisotropy=4;return t};
 const M=(o)=>new THREE.MeshStandardMaterial(Object.assign({roughness:.6},o));
-const ctr=(x,s,px,y,f,font,col)=>{x.font=font;x.fillStyle=col;x.textAlign='center';x.fillText(s,px,y)};
+const ctr=(x,s,a,b,px,y,font,col)=>{x.font=font;x.fillStyle=col;x.textAlign='center';x.fillText(s,px,y)};
 
 // 1 Tumbao
 function tumbao(){
@@ -4869,7 +4876,7 @@ function tumbao(){
   x.fillStyle='#c08a2b';x.fillRect(30,170,452,90);ctr(x,'T·U·M·B·A·O',0,0,256,226,'bold 50px Georgia','#fff');
   ctr(x,'Ron',0,0,256,380,'italic bold 54px Georgia','#222');ctr(x,'Silver',0,0,256,500,'italic 110px cursive','#222');ctr(x,'Dry',0,0,256,610,'italic 110px cursive','#222');
   x.fillStyle='#c08a2b';x.beginPath();x.arc(256,790,90,0,7);x.fill();x.fillStyle='#f6f1e0';x.fillRect(215,730,36,110);x.fillRect(262,730,36,110);
-  x.textAlign='left';ctr(x,'200 mL',0,0,40,985,'bold 38px sans-serif','#222');x.textAlign='right';x.fillStyle='#222';x.font='28px sans-serif';x.fillText('36% Alc.Vol.',480,985)});
+  x.textAlign='left';x.font='bold 38px sans-serif';x.fillStyle='#222';x.fillText('200 mL',40,985);x.textAlign='right';x.font='28px sans-serif';x.fillText('36% Alc.Vol.',480,985)});
  const side=M({color:0xf6f1e0}),f=M({map:tex});
  const m=new THREE.Mesh(new THREE.BoxGeometry(1.1,2.2,.65),[side,side,side,side,f,f]);m.position.y=1.1;return m}
 
@@ -4931,10 +4938,9 @@ function havana(){
  const n=new THREE.Mesh(new THREE.CylinderGeometry(.2,.2,.15,32),M({color:0xf1d33a}));n.position.y=2.78;g.add(n);
  return g}
 
-
-
 const U = [[0, 1], [-1, 0], [0, -1], [1, 0]];
 const lr = (a, b, k) => a + (b - a) * Math.max(0, Math.min(1, k)), cl = (v, a, b) => Math.max(a, Math.min(b, v));
+const ez = k => { k = cl(k, 0, 1); return k * k * (3 - 2 * k); };
 const wrap = a => Math.atan2(Math.sin(a), Math.cos(a));
 const MCa = {}, LM = c => MCa[c] || (MCa[c] = new THREE.MeshLambertMaterial({ color: c }));
 const bx = (p, w, h, d, x, y, z, c, m) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m || LM(c)); o.position.set(x, y, z); p.add(o); return o; };
@@ -4942,6 +4948,7 @@ const cig = () => {
   const g = new THREE.Group();
   [[.2, '#e0a96d', .3], [.6, '#f5f5f5', -.1]].forEach(a => { const m = new THREE.Mesh(new THREE.CylinderGeometry(.045, .045, a[0], 8), LM(a[1])); m.position.y = a[2]; g.add(m); });
   const t = new THREE.Mesh(new THREE.CylinderGeometry(.04, .04, .06, 8), new THREE.MeshBasicMaterial({ color: '#ff5a1f' })); t.position.y = -.43; g.add(t);
+  g.userData.tip = t;
   return g;
 };
 const cup = () => {
@@ -4950,14 +4957,15 @@ const cup = () => {
   b.position.y = .15; const h = new THREE.Mesh(new THREE.BoxGeometry(.12, .14, .04), LM('#f4f4f4')); h.position.set(.24, 0, 0);
   g.add(a, b, h); return g;
 };
-/* s = escala del objeto en la mano · alt = lo que se usa de verdad (cigarro/taza) */
+/* s = escala en la mano · alt = lo que se usa de verdad (cigarro/taza) · bf = buff · db = debuff · bc = color del brillo
+   fov = zoom (negativo = enfoca) · hd = cuánto echa la cabeza atrás · imp = te hace elegir sin pensar */
 const IT = [
-  { n: 'Tumbao Silver Dry', e: '🥃', b: tumbao, s: .17, al: .45 },
-  { n: 'Cigarros Criollos', e: '🚬', b: criollos, s: .17, al: 0, sm: 1, alt: cig, as: 1, cs: .5 },
-  { n: 'Café La Llave', e: '☕', b: llave, s: .14, al: 0, hy: 1, alt: cup, as: 1.3, cs: .9 },
-  { n: 'Shaka Energy Vodka', e: '⚡', b: shaka, s: .16, al: .5, hy: .8 },
-  { n: 'Havana Club 3 Años', e: '🍾', b: havana, s: .14, al: .7 },
-  { n: 'Cerveza Cristal', e: '🍺', b: cristal, s: .16, al: .3 }
+  { n: 'Tumbao Silver Dry', e: '🥃', b: tumbao, s: .17, al: .45, hd: .45, imp: 1, bf: '😎 Valentía', db: '🥴 Mareo y eliges sin pensar', bc: '255,190,60' },
+  { n: 'Cigarros Criollos', e: '🚬', b: criollos, s: .17, al: 0, sm: 1, alt: cig, as: 1, cs: .5, hd: .08, bf: '🧊 Sangre fría', db: '😮‍💨 Tos: se te cae una ficha', bc: '150,200,255' },
+  { n: 'Café La Llave', e: '☕', b: llave, s: .14, al: 0, hy: .6, alt: cup, as: 1.3, cs: .9, hd: .2, fov: -7, bf: '🎯 Foco total', db: '🫨 Manos temblorosas', bc: '120,255,160' },
+  { n: 'Shaka Energy Vodka', e: '⚡', b: shaka, s: .16, al: .5, hy: .8, hd: .5, imp: 1, fov: 5, bf: '⚡ Turbo', db: '🥴 Mareo y eliges sin pensar', bc: '60,170,255' },
+  { n: 'Havana Club 3 Años', e: '🍾', b: havana, s: .14, al: .7, hd: .55, imp: 1, bf: '😎 Valentía', db: '🥴 Mareo fuerte y eliges sin pensar', bc: '255,150,60' },
+  { n: 'Cerveza Cristal', e: '🍺', b: cristal, s: .16, al: .3, hd: .45, imp: 1, bf: '😌 Relajado', db: '🥴 Mareo leve y eliges sin pensar', bc: '255,230,120' }
 ];
 const CO = [2.3, 3.9, 5.6, 11, 18, 27];   // momentos de tos después de empezar a fumar
 const rng = a => () => { a |= 0; a = a + 0x6D2B79F5 | 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; };
@@ -4971,12 +4979,34 @@ const lab = t => {
   const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: new THREE.CanvasTexture(c), transparent: true, depthTest: false })); s.scale.set(3.2, .64, 1); return s;
 };
 const bubble = (par, t, sec, y) => { const sp = lab(t); sp.position.y = y || 4.6; par.add(sp); ST.bub.push({ sp, par, end: performance.now() / 1000 + sec }); };
-const puff = (x, y, z, big) => {
-  const p = ST.SM.find(q => q.l <= 0); if (!p) return;
-  p.l = p.life = big ? 3.2 : 1.6; p.big = big; p.s.position.set(x, y, z); p.v = [(Math.random() - .5) * .15, big ? .5 : .35, (Math.random() - .5) * .15]; p.s.visible = true;
+/* tipos de partícula: 0 humo del cigarro · 1 humo de la parrilla · 2 vapor del café · 3 brasa · 4 bocanada */
+const PK = [
+  { l: 1.6, vy: .35, vr: .15, a: .18, b: .5, o: .45, c: '#dddddd' },
+  { l: 3.2, vy: .5, vr: .15, a: .6, b: 2, o: .35, c: '#dddddd' },
+  { l: 1.8, vy: .45, vr: .08, a: .12, b: .4, o: .5, c: '#ffffff' },
+  { l: 1, vy: .9, vr: .4, a: .12, b: .04, o: .9, c: '#ff9a3c' },
+  { l: 2.4, vy: .3, vr: .2, a: .25, b: .9, o: .5, c: '#e8e8e8' }
+];
+const puff = (x, y, z, k, dx, dz) => {
+  const p = ST.SM.find(q => q.l <= 0); if (!p) return; const K = PK[k || 0];
+  p.k = K; p.l = p.life = K.l; p.s.position.set(x, y, z);
+  p.v = [(Math.random() - .5) * K.vr + (dx || 0), K.vy, (Math.random() - .5) * K.vr + (dz || 0)];
+  p.s.material.color.set(K.c); p.s.visible = true;
+};
+const exhale = (w, u, n) => { for (let i = 0; i < n; i++) puff(w.x + (Math.random() - .5) * .1, w.y + (Math.random() - .5) * .1, w.z + (Math.random() - .5) * .1, 4, -u[0] * .5 * (1 + i * .3), -u[1] * .5 * (1 + i * .3)); };
+const mkTile = () => {
+  const g = new THREE.Group();
+  bx(g, .5, .1, 1, 0, 0, 0, '#f4f1e6'); bx(g, .48, .02, .04, 0, .055, 0, '#222');
+  [[-.1, .25], [.1, .25], [0, .25], [-.1, -.25], [.1, -.25]].forEach(a => bx(g, .08, .03, .08, a[0], .06, a[1], '#111'));
+  return g;
+};
+const drop = (x, y, z, vx, vz) => {   // ficha que se cae
+  const g = mkTile(); g.position.set(x, y, z); ST.S.add(g);
+  ST.tl.push({ g, vx, vz, vy: 1.4, t: 0, sx: (Math.random() - .5) * 12, sz: (Math.random() - .5) * 12 });
 };
 const mkCook = () => {
   const g = new THREE.Group(), head = new THREE.Group();
+  g.rotation.order = 'YXZ';
   bx(g, 1, 1.2, .6, 0, 1.55, -.1, '#f4f4f4'); bx(g, .9, .8, .05, 0, 1.4, .22, '#b3392b');
   head.position.set(0, 2.5, -.1); g.add(head);
   bx(head, .8, .8, .8, 0, 0, 0, '#e0a96d'); bx(head, .14, .14, .05, -.2, .06, .41, '#111'); bx(head, .14, .14, .05, .2, .06, .41, '#111'); bx(head, .5, .07, .05, 0, -.22, .41, '#5a2a1a');
@@ -4997,15 +5027,26 @@ const init = S => {
   const lt = new THREE.PointLight(0xff8a3c, 1.1, 9); lt.position.set(GX, 1.4, GZ - 1.1); S.add(lt);
   const cook = mkCook(); cook.g.position.set(GX, 0, GZ); cook.g.rotation.y = Math.PI; S.add(cook.g);
   const tx = smTex(), SM = [];
-  for (let i = 0; i < 16; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, opacity: 0, depthWrite: false, color: '#dddddd' })); s.visible = false; S.add(s); SM.push({ s, l: 0, life: 1, v: [0, 0, 0], big: 0 }); }
-  let toast = null;
+  for (let i = 0; i < 30; i++) { const s = new THREE.Sprite(new THREE.SpriteMaterial({ map: tx, transparent: true, opacity: 0, depthWrite: false, color: '#dddddd' })); s.visible = false; S.add(s); SM.push({ s, l: 0, life: 1, v: [0, 0, 0], k: PK[0] }); }
+  /* mano en primera persona (se pega a la cámara solo cuando bebes / fumas) */
+  const hand = new THREE.Group(); bx(hand, .2, .2, .3, 0, 0, 0, '#e0a96d'); bx(hand, .22, .22, .9, 0, 0, .6, '#f4f4f4'); hand.visible = false;
+  let toast = null, hud = null, ht = null, hb = null, hbi = null, ov = null;
   const host = document.querySelector('.v3');
   if (host) {
     toast = document.createElement('div');
     toast.style.cssText = 'position:absolute;left:12px;right:12px;top:calc(env(safe-area-inset-top) + 62px);text-align:center;color:#fff;font:800 14px Montserrat,sans-serif;background:#000b;padding:8px 12px;border-radius:14px;opacity:0;transition:opacity .3s;pointer-events:none';
     host.append(toast);
+    ov = document.createElement('div');
+    ov.style.cssText = 'position:absolute;inset:0;pointer-events:none;opacity:0;transition:opacity .4s';
+    host.append(ov);
+    hud = document.createElement('div');
+    hud.style.cssText = 'position:absolute;left:12px;top:calc(env(safe-area-inset-top) + 112px);color:#fff;font:800 12px Montserrat,sans-serif;background:#000a;padding:7px 10px;border-radius:12px;opacity:0;transition:opacity .3s;pointer-events:none;line-height:1.5;max-width:75%';
+    ht = document.createElement('div'); hb = document.createElement('div');
+    hb.style.cssText = 'margin-top:5px;height:6px;border-radius:4px;background:#fff3;overflow:hidden;display:none';
+    hbi = document.createElement('div'); hbi.style.cssText = 'height:100%;width:100%;background:#ff5a5a;transition:width .2s linear';
+    hb.append(hbi); hud.append(ht, hb); host.append(hud);
   }
-  return { S, grill: G, spit, fire, cook, SM, bub: [], on: false, toast, f: '', kickT: -9, sm: 0, gs: 0, dz: null, tt: 0 };
+  return { S, grill: G, spit, fire, lt, cook, SM, bub: [], tl: [], hand, on: false, toast, hud, ht, hb, hbi, ov, oc: '', oo: -1, f: '', kickT: -9, sm: 0, gs: 0, es: 0, hu: 0, fo: 0, C: null, dz: null, tt: 0 };
 };
 const say = t => { if (!ST.toast) return; ST.toast.textContent = t; ST.toast.style.opacity = 1; clearTimeout(ST.tt); ST.tt = setTimeout(() => { ST.toast.style.opacity = 0; }, 3600); };
 const cof = () => {
@@ -5014,6 +5055,15 @@ const cof = () => {
     const n = AX.sampleRate * .14 | 0, b = AX.createBuffer(1, n, AX.sampleRate), d = b.getChannelData(0);
     for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / n, 2);
     [0, .2].forEach(o => { const s = AX.createBufferSource(), f = AX.createBiquadFilter(), g = AX.createGain(); s.buffer = b; f.type = 'bandpass'; f.frequency.value = 700; g.gain.value = .5; s.connect(f); f.connect(g); g.connect(AX.destination); s.start(AX.currentTime + o); });
+  } catch (e) {}
+};
+const gulp = () => {   // trago
+  try {
+    AX = AX || new (window.AudioContext || window.webkitAudioContext)();
+    const o = AX.createOscillator(), g = AX.createGain(), t = AX.currentTime;
+    o.type = 'sine'; o.frequency.setValueAtTime(230, t); o.frequency.exponentialRampToValueAtTime(90, t + .14);
+    g.gain.setValueAtTime(.25, t); g.gain.exponentialRampToValueAtTime(.001, t + .16);
+    o.connect(g); g.connect(AX.destination); o.start(t); o.stop(t + .18);
   } catch (e) {}
 };
 
@@ -5029,7 +5079,7 @@ const plan = c => {
   for (let i = 0; i <= n; i++) { const a = a0 + d * i / n; pts.push([Math.cos(a) * 5.4, Math.sin(a) * 5.4]); }
   pts.push(st);
   const cum = [0]; for (let i = 1; i < pts.length; i++) cum.push(cum[i - 1] + Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]));
-  const L = cum[cum.length - 1], w = L / WALK, t0 = 6, tArr = t0 + w, tGive = tArr + 1.4, tU = tGive + .6, tB = tArr + 2.8;
+  const L = cum[cum.length - 1], w = L / WALK, t0 = 6, tArr = t0 + w, tGive = tArr + 1.4, tU = tGive + .6, tB = tArr + 3.6;
   return PLAN[c] = { seat, item, pts, cum, L, t0, tArr, tGive, tU, tB, tE: tB + w, start: c * CYCLE, lp: null };
 };
 const at = (p, d) => {
@@ -5050,10 +5100,16 @@ const items = p => IM[p.start] || (IM[p.start] = (() => {
   b.visible = false; if (a) a.visible = false; return { base: b, alt: a, s: I.s, as: I.as, cs: I.cs };
 })());
 const part = a => a.userData.vx || (a.userData.vx = { head: a.children.find(o => o.isGroup && Math.abs(o.position.y - 2.5) < .01), aR: a.children.find(o => o.isGroup && Math.abs(o.position.y - 2.05) < .01 && o.position.x > .5) });
-const hold = (o, arm, im, alt) => { if (o.parent !== arm) arm.add(o); o.position.set(0, -1.35, .12); o.rotation.set(.9, 0, 0); o.scale.setScalar(alt ? im.as : im.s); };
-const fp = (o, C, l, im, alt) => {
+/* tl = cuánto se inclina el objeto al dar un trago */
+const hold = (o, arm, im, alt, tl) => { if (o.parent !== arm) arm.add(o); o.position.set(0, -1.35, .12); o.rotation.set(.9 + TILT * tl, 0, 0); o.scale.setScalar(alt ? im.as : im.s); };
+const fp = (o, C, l, im, alt, sk, tl) => {
   if (o.parent !== C) C.add(o);
-  o.position.set(lr(.42, .03, l), lr(-.55, -.22, l), lr(-.95, -.5, l)); o.rotation.set(lr(.3, 1.15, l), 0, lr(-.15, 0, l)); o.scale.setScalar(alt ? im.cs : im.s);
+  o.position.set(lr(.42, .03, l) - .02 * sk, lr(-.55, -.22, l) + .1 * sk, lr(-.95, -.5, l) + .12 * sk);
+  o.rotation.set(lr(.3, 1.15, l) + TILT * tl * sk, 0, lr(-.15, 0, l)); o.scale.setScalar(alt ? im.cs : im.s);
+};
+const rel = a => {   // suelta al avatar (vuelve a su pose normal)
+  a.rotation.z = 0; if (a.userData.vy0 != null) { a.position.y = a.userData.vy0; a.userData.vy0 = null; }
+  const v = part(a); if (v.head) { v.head.rotation.x = 0; v.head.rotation.z = 0; } if (v.aR) v.aR.rotation.x = -.95;
 };
 
 /* ---------- cada cuadro (se llama justo antes de dibujar la escena de la mesa) ---------- */
@@ -5061,87 +5117,158 @@ const frame = (S, C) => {
   const now = performance.now() / 1000, TT = Date.now() / 1000, dt = Math.min(.05, now - last); last = now; lastHook = now;
   if (!ST || ST.S !== S) ST = init(S);
   if (!ST.on) { ST.on = true; PLAN = {}; }
+  ST.C = C; ST.hand.visible = false;
   const px = C.position.x, pz = C.position.z, mm = Math.hypot(px, pz); MY = -1;
   if (mm > 1) U.forEach((u, i) => { if ((u[0] * px + u[1] * pz) / mm > .95) MY = i; });
   AVS = U.map((u, s) => s === MY ? null : S.children.find(o => o.isGroup && o !== ST.cook.g && o !== ST.grill && o.children.length >= 8 && Math.abs(o.position.x - u[0] * 2.5) < .06 && Math.abs(o.position.z - u[1] * 2.5) < .06));
   /* parrilla */
   ST.spit.rotation.x = now * .9; ST.fire.forEach((f, i) => { f.scale.y = .8 + .45 * Math.sin(now * 9 + i * 2); });
+  ST.lt.intensity = 1.1 + .35 * Math.sin(now * 11) + .15 * Math.sin(now * 23);
   ST.gs += dt; if (ST.gs > .5) { ST.gs = 0; puff(GX + (Math.random() - .5) * .8, 1.9, GZ - 1.3, 1); }
+  ST.es += dt; if (ST.es > .3) { ST.es = 0; puff(GX + (Math.random() - .5) * 1.6, .9, GZ - 1.3 + (Math.random() - .5) * .6, 3); }
   /* cocinero */
-  const K = ST.cook, p = plan(Math.floor(TT / CYCLE)), ph = p ? TT - p.start : -1;
-  let x = GX, z = GZ, yaw = Math.PI, mv = 0;
+  const K = ST.cook, p = plan(Math.floor(TT / CYCLE)), ph = p ? TT - p.start : -1, tF = p ? p.tU + USE * .6 : 0;
+  let x = GX, z = GZ, yaw = Math.PI, mv = 0, hop = 0, lean = 0, wave = 0;
   if (p) {
     if (ph >= p.t0 && ph < p.tArr) { const q = at(p, (ph - p.t0) * WALK); x = q[0]; z = q[1]; yaw = Math.atan2(q[2], q[3]); mv = 1; }
-    else if (ph >= p.tArr && ph < p.tB) { const q = p.pts[p.pts.length - 1], a = U[p.seat]; x = q[0]; z = q[1]; yaw = Math.atan2(a[0] * 2.5 - x, a[1] * 2.5 - z); }
+    else if (ph >= p.tArr && ph < p.tB) {
+      const q = p.pts[p.pts.length - 1], a = U[p.seat]; x = q[0]; z = q[1]; yaw = Math.atan2(a[0] * 2.5 - x, a[1] * 2.5 - z);
+      hop = ph < p.tArr + .5 ? Math.abs(Math.sin((ph - p.tArr) / .5 * Math.PI)) * .3 : 0;   // saltito al llegar
+      lean = .28 * Math.sin(cl((ph - (p.tGive - .5)) / 1.4, 0, 1) * Math.PI);                  // reverencia al entregar
+      wave = ph > p.tGive + .7 ? 1 : 0;                                                         // se despide
+    }
     else if (ph >= p.tB && ph < p.tE) { const q = at(p, p.L - (ph - p.tB) * WALK); x = q[0]; z = q[1]; yaw = Math.atan2(-q[2], -q[3]); mv = 1; }
   }
-  const carry = p && ph >= p.t0 - .5 && ph < p.tGive, sw = mv ? Math.sin(now * 8) * .7 : 0;
-  K.g.position.set(x, Math.abs(sw) * .05, z); K.g.rotation.y = yaw;
-  K.lL.rotation.x = sw; K.lR.rotation.x = -sw; K.aL.rotation.x = mv ? -sw : -.3;
-  K.aR.rotation.x = carry ? (ph >= p.tArr ? -1.6 : -1.15) : mv ? sw : (p && ph >= p.tArr && ph < p.tB ? -.3 : -.9 + Math.sin(now * 3) * .5);
+  const carry = !!(p && ph >= p.t0 - .5 && ph < p.tGive), sw = mv ? Math.sin(now * 8) * .7 : 0, atT = !!(p && ph >= p.tArr && ph < p.tB), idle = !mv && !carry && !atT;
+  K.g.position.set(x, Math.abs(sw) * .08 + hop + (idle ? Math.abs(Math.sin(now * 2)) * .03 : 0), z); K.g.rotation.set(lean, yaw, 0);
+  K.lL.rotation.x = sw; K.lR.rotation.x = -sw;
+  K.aR.rotation.x = carry ? (ph >= p.tArr ? -1.6 : -1.15) : mv ? sw : (atT ? -.3 : -.9 + Math.sin(now * 3) * .5);
+  K.aL.rotation.x = carry && ph < p.tArr ? -.9 : mv ? -sw : wave ? 0 : idle ? -.5 + Math.cos(now * 3) * .25 : -.3;
+  K.aL.rotation.z = wave ? -2.5 + Math.sin(now * 10) * .35 : 0;
+  K.head.rotation.y = idle ? Math.sin(now * .8) * .5 : 0; K.head.rotation.z = mv ? Math.sin(now * 4) * .06 : 0; K.head.rotation.x = mv ? Math.sin(now * 8) * .04 : 0;
   /* objeto, bebida / cigarro */
-  let lift = 0, eff = 0, curA = null;
+  let lift = 0, eff = 0, ef2 = 0, sk = 0, curA = null, I = null, mode = null;
   if (p) {
-    const I = IT[p.item], im = items(p), u = (ph - p.tU) / USE, a = AVS[p.seat];
-    if (p.lp == null) { p.lp = ph; if (ph > p.tGive + 2) p.m1 = p.lb = 1; if (ph > p.tU + 3) p.m2 = 1; }
-    lift = u < 0 || u > 1 ? 0 : u < .15 ? u / .15 : u > .85 ? (1 - u) / .15 : 1;
-    if (lift > 0) lift *= 1 - .12 * (.5 + .5 * Math.sin(u * 20));
-    eff = ph < p.tU ? 0 : cl(1 - (ph - p.tU) / EFFECT, 0, 1);
-    const use = ph >= p.tU && im.alt, o = use ? im.alt : im.base, oo = use ? im.base : im.alt;
+    I = IT[p.item]; const im = items(p), u = (ph - p.tU) / USE, a = AVS[p.seat], mine = p.seat === MY;
+    if (p.lp == null) {
+      p.lp = ph; p.ci = 0; p.ik = Math.max(0, Math.floor((ph - tF) / IMPT));
+      if (ph > p.tGive + 2) p.m1 = p.lb = p.s1 = p.s2 = 1; if (ph > tF + 1) p.m2 = p.fx = 1; if (ph > p.tU + USE) p.ex = 1;
+    }
+    const rise = .16, fall = .86;
+    lift = u < 0 || u > 1 ? 0 : u < rise ? ez(u / rise) : u > fall ? ez((1 - u) / (1 - fall)) : 1;
+    const ud = cl((u - rise) / (fall - rise), 0, 1);
+    sk = lift > .99 ? .5 - .5 * Math.cos(ud * SIPS * 6.2832) : 0;          // 0→1→0 por cada trago / calada
+    eff = ph < tF ? 0 : cl(1 - (ph - tF) / EFFECT, 0, 1); ef2 = eff * cl((ph - tF) / 2, 0, 1);
+    const use = ph >= p.tU && im.alt, o = use ? im.alt : im.base, oo = use ? im.base : im.alt, tl = I.sm ? 0 : use ? .7 : .9;
     if (oo) oo.visible = false;
-    let mode = null;
     if (ph >= p.t0 - .5 && ph < p.tGive) mode = 'k';
-    else if (ph >= p.tGive && ph < p.tU + USE + .4) mode = p.seat === MY ? 'c' : a ? 'a' : 'k';
+    else if (ph >= p.tGive && ph < p.tU + USE + .4) mode = mine ? 'c' : a ? 'a' : 'k';
     o.visible = !!mode;
-    if (mode === 'k') hold(o, K.aR, im, use); else if (mode === 'a') hold(o, part(a).aR, im, use); else if (mode === 'c') fp(o, C, lift, im, use);
-    if (p.seat === MY) {
+    if (mode === 'k') hold(o, K.aR, im, use, 0); else if (mode === 'a') hold(o, part(a).aR, im, use, tl * sk); else if (mode === 'c') {
+      fp(o, C, lift, im, use, sk, tl);
+      if (ST.hand.parent !== C) C.add(ST.hand);
+      ST.hand.visible = true; ST.hand.position.set(o.position.x + .05, o.position.y - .2, o.position.z + .24); ST.hand.rotation.set(o.rotation.x * .3 - .15, 0, -.1);
+    }
+    /* mensajes y burbujas */
+    if (ph >= p.t0 && ph < p.t0 + 3 && !p.s1) { p.s1 = 1; bubble(K.g, '🍖 ¡Ya voy con ' + I.e + '!', 2.6); }
+    if (ph >= p.tGive && ph < p.tGive + 3 && !p.s2) { p.s2 = 1; bubble(K.g, '¡Buen provecho! 😄', 2.4); }
+    if (mine) {
       if (ph >= p.tGive && !p.m1) { p.m1 = 1; say('👨‍🍳 El cocinero te trajo: ' + I.e + ' ' + I.n); }
-      if (ph >= p.tU + .5 && !p.m2) { p.m2 = 1; say([I.al ? '🥴 ¡Te pegó! Todo da vueltas…' : '', I.sm ? '😮‍💨 El humo te da tos…' : '', I.hy ? '⚡ ¡Vas acelerado!' : ''].filter(Boolean).join(' ')); }
+      if (ph >= tF && !p.m2) { p.m2 = 1; say(I.bf + ' por ' + EFFECT + 's · pero: ' + I.db); }
+      if (ph >= tF && !p.fx) { p.fx = 1; window.dispatchEvent(new CustomEvent('vx-efecto', { detail: { item: I.n, buff: I.bf, debuff: I.db, impulsivo: !!I.imp, duracion: EFFECT } })); }
+      if (I.imp && eff > 0) { const kk = Math.floor((ph - tF) / IMPT); if (kk > p.ik) { p.ik = kk; FX.pulso = now; window.dispatchEvent(new CustomEvent('vx-impulsivo', { detail: { item: I.n } })); } }
     } else if (a && ph >= p.tGive && !p.lb) { p.lb = 1; bubble(a, I.e + ' ' + I.n, USE + 1); }
+    /* tragos y caladas */
+    if (sk > .95 && !p.pk) { p.pk = 1; if (mine && !I.sm) gulp(); } else if (sk < .3) p.pk = 0;
+    const mouth = () => mine ? C.localToWorld(new THREE.Vector3(0, -.32, -.55)) : a ? part(a).head.localToWorld(new THREE.Vector3(0, -.22, .5)) : null;
+    const c0 = Math.min(SIPS - 1, Math.floor(ud * SIPS));
+    if (lift > .99 && c0 > p.ci) { p.ci = c0; if (I.sm) { const w = mouth(); if (w) exhale(w, U[p.seat], 3); } }   // suelta el humo tras cada calada
+    if (u >= fall && !p.ex) {
+      p.ex = 1;
+      if (I.sm) { const w = mouth(); if (w) exhale(w, U[p.seat], 6); }
+      else if (a && !mine && u < 1.2) bubble(a, I.hy ? '☕ ¡Qué rico!' : '¡Aaah! 😌', 1.6, 4.1);
+    }
+    if (use && I.sm && o.userData.tip) { o.userData.tip.material.color.set(sk > .3 ? '#ffe08a' : '#ff5a1f'); o.userData.tip.scale.setScalar(1 + sk * .8); }   // la brasa se aviva
+    if (mode && mode !== 'k' && lift > .3 && (I.sm || (I.hy && use))) {   // humo del cigarro / vapor del café
+      ST.sm += dt;
+      if (ST.sm > (I.sm ? .2 : .16)) { ST.sm = 0; if (o.userData.n > 2) { const w = o.localToWorld(new THREE.Vector3(0, I.sm ? -.45 : .25, 0)); puff(w.x, w.y, w.z, I.sm ? 0 : 2); } }
+    }
+    if (mode) o.userData.n = (o.userData.n || 0) + 1;
+    /* tos: se cae una ficha */
     if (I.sm && ph >= p.tU) {
       const t1 = ph - p.tU, t0 = p.lp - p.tU;
-      CO.forEach(c => { if (t0 < c && t1 >= c) { if (p.seat === MY) { cof(); ST.kickT = now; } else if (a) bubble(a, '*cof cof* 😮‍💨', 1.4, 4.1); } });
+      CO.forEach((c, i) => {
+        if (t0 < c && t1 >= c) {
+          let w = null;
+          if (mine) { cof(); ST.kickT = now; w = C.localToWorld(new THREE.Vector3(.25, -.45, -.7)); say('😮‍💨 ¡Cof cof! Se te cayó una ficha 🎲'); }
+          else if (a) { bubble(a, '*cof cof* 😮‍💨', 1.4, 4.1); w = part(a).aR.localToWorld(new THREE.Vector3(0, -1.3, 0)); }
+          if (w) drop(w.x, w.y, w.z, (Math.random() - .5) * 1.4, (Math.random() - .5) * 1.4);
+          window.dispatchEvent(new CustomEvent('vx-tos', { detail: { mia: mine, asiento: p.seat, n: i + 1 } }));
+        }
+      });
     }
     p.lp = ph;
-    if (a && p.seat !== MY) {   // lo que ven los demás en el avatar
-      const v = part(a), dr = I.al * eff, kv = I.sm && ph >= p.tU ? Math.max(...CO.map(c => ph - p.tU >= c ? Math.exp(-(ph - p.tU - c) * 5) : 0)) : 0;
+    /* lo que ven los demás en el avatar */
+    if (a && !mine && ph >= p.tGive && ph < p.tU + USE + EFFECT + 1) {
+      const v = part(a), dr = I.al * ef2, hd = I.hd || .45, kv = I.sm && ph >= p.tU ? Math.max(...CO.map(c => ph - p.tU >= c ? Math.exp(-(ph - p.tU - c) * 5) : 0)) : 0;
       curA = a; a.rotation.z = Math.sin(now * 1.4 + p.seat) * .14 * dr;
-      v.head.rotation.z += Math.sin(now * 2.1) * .25 * dr;
-      if (lift > 0) { v.aR.rotation.x = -.95 - 1.4 * lift; v.head.rotation.x = -.4 * lift; }
-      if (kv > .02) v.head.rotation.x = Math.sin(now * 40) * .3 * kv;
-      if (I.hy) a.position.y += Math.abs(Math.sin(now * 25)) * .03 * eff;
-    }
-    if (I.sm && lift > .5) {   // humo del cigarro
-      ST.sm += dt;
-      if (ST.sm > .14) {
-        ST.sm = 0; let w = null;
-        if (p.seat === MY) w = C.localToWorld(new THREE.Vector3(.04, -.3, -.5));
-        else if (a) w = part(a).aR.localToWorld(new THREE.Vector3(0, -1.62, -.22));
-        if (w) puff(w.x, w.y, w.z, 0);
-      }
+      if (v.head) { v.head.rotation.x = -(hd * lift + hd * .6 * sk) + (kv > .02 ? Math.sin(now * 40) * .3 * kv : 0); v.head.rotation.z = Math.sin(now * 2.1) * .25 * dr; }
+      if (v.aR) v.aR.rotation.x = -.95 - 1.4 * lift - .12 * sk;
+      if (I.hy) { if (a.userData.vy0 == null) a.userData.vy0 = a.position.y; a.position.y = a.userData.vy0 + Math.abs(Math.sin(now * 25)) * .03 * ef2; }
+      if (I.al && eff > .1 && now > (p.nb || 0)) { p.nb = now + 8; bubble(a, '🥴', 1.6, 4.1); }
     }
   }
-  if (ST.dz && ST.dz !== curA) ST.dz.rotation.z = 0;
+  if (ST.dz && ST.dz !== curA) rel(ST.dz);
   ST.dz = curA;
   /* mi cámara: mira al cocinero cuando llega, y se marea / tose / se acelera */
-  let d = 0, h = 0, wl = 0;
-  if (p && p.seat === MY) { const I = IT[p.item]; d = I.al * eff; h = (I.hy || 0) * eff; wl = cl((ph - (p.tArr - .5)) / .8, 0, 1) * cl((p.tGive + 1.4 - ph) / .8, 0, 1); }
+  let d = 0, h = 0, wl = 0, foc = 0, up = 0, fovT = 0;
+  const act = !!(p && p.seat === MY && eff > 0);
+  if (p && p.seat === MY) {
+    d = I.al * ef2; h = (I.hy || 0) * ef2; wl = cl((ph - (p.tArr - .5)) / .8, 0, 1) * cl((p.tGive + 1.4 - ph) / .8, 0, 1);
+    if (I.fov) { fovT = I.fov * ef2; if (I.fov < 0) foc = ef2; }
+    if (mode === 'c' && !I.sm) up = lift * .05 + sk * .12;   // echa la cabeza atrás al beber
+  }
   const kick = Math.exp(-(now - ST.kickT) * 5);
   if (wl > 0) { const off = cl(wrap(Math.atan2(-(K.g.position.x - px), -(K.g.position.z - pz)) - C.rotation.y), -1.35, 1.35); C.rotation.y += off * wl; C.rotation.x = lr(C.rotation.x, -.12, wl); }
   C.rotation.z = Math.sin(now * .9) * .1 * d;
   C.rotation.y += Math.sin(now * .55) * .14 * d;
-  C.rotation.x += Math.sin(now * .8 + 1) * .05 * d + .1 * kick;
+  C.rotation.x += Math.sin(now * .8 + 1) * .05 * d + .1 * kick + up;
   C.position.y -= .07 * kick;
   if (h > .02) { C.position.x += (Math.random() - .5) * .025 * h; C.position.y += (Math.random() - .5) * .025 * h; }
-  const f = (d > .05 ? `blur(${(d * 2.6).toFixed(1)}px) ` : '') + (h > .05 ? `saturate(${(1 + h * .5).toFixed(2)}) contrast(1.1)` : '');
+  if (C.isPerspectiveCamera && Math.abs(fovT - ST.fo) > .02) { C.fov += fovT - ST.fo; ST.fo = fovT; C.updateProjectionMatrix(); }   // zoom del café / turbo del Shaka
+  const f = (d > .05 ? `blur(${(d * 2.6).toFixed(1)}px) ` : '') + (h > .05 ? `saturate(${(1 + h * .5).toFixed(2)}) contrast(1.1) ` : '') + (foc > .05 ? `contrast(${(1 + foc * .12).toFixed(2)}) saturate(${(1 + foc * .15).toFixed(2)})` : '');
   if (f !== ST.f) { ST.f = f; const cv = document.getElementById('tyc'); if (cv) cv.style.filter = f; }
-  /* humo y burbujas */
+  /* buff / debuff en pantalla + ganchos para tu juego */
+  FX.activo = act; FX.item = act ? I.n : ''; FX.buff = act ? I.bf : ''; FX.debuff = act ? I.db : ''; FX.impulsivo = act && !!I.imp; FX.mareo = act ? I.al * ef2 : 0; FX.restante = act ? Math.ceil(eff * EFFECT) : 0;
+  if (ST.ov) {
+    const oc = act ? I.bc : ''; if (oc && oc !== ST.oc) { ST.oc = oc; ST.ov.style.background = 'radial-gradient(ellipse at center,rgba(0,0,0,0) 45%,rgba(' + oc + ',.5) 100%)'; }
+    const ov = act ? +(ef2 * .9).toFixed(1) : 0; if (ov !== ST.oo) { ST.oo = ov; ST.ov.style.opacity = ov; }
+  }
+  if (ST.hud) {
+    ST.hu += dt;
+    if (ST.hu > .2) {
+      ST.hu = 0;
+      if (act) {
+        ST.ht.innerHTML = I.bf + ' · ' + FX.restante + 's<br><span style="opacity:.85">' + I.db + '</span>';
+        ST.hb.style.display = I.imp ? 'block' : 'none';
+        if (I.imp) ST.hbi.style.width = ((1 - (((ph - tF) / IMPT) % 1)) * 100).toFixed(0) + '%';
+        ST.hud.style.opacity = 1;
+      } else ST.hud.style.opacity = 0;
+    }
+  }
+  /* humo, fichas que caen y burbujas */
   ST.SM.forEach(q => {
     if (q.l <= 0) return; q.l -= dt;
     if (q.l <= 0) { q.s.visible = false; return; }
-    const k = 1 - q.l / q.life;
+    const k = 1 - q.l / q.life, K2 = q.k;
     q.s.position.x += q.v[0] * dt; q.s.position.y += q.v[1] * dt; q.s.position.z += q.v[2] * dt;
-    q.s.scale.setScalar((q.big ? .6 : .18) + k * (q.big ? 1.4 : .5)); q.s.material.opacity = (1 - k) * (q.big ? .35 : .45);
+    q.s.scale.setScalar(K2.a + k * (K2.b - K2.a)); q.s.material.opacity = (1 - k) * K2.o;
+  });
+  ST.tl = ST.tl.filter(q => {
+    q.t += dt; q.vy -= 9 * dt; q.g.position.x += q.vx * dt; q.g.position.y += q.vy * dt; q.g.position.z += q.vz * dt;
+    q.g.rotation.x += q.sx * dt; q.g.rotation.z += q.sz * dt;
+    q.g.scale.setScalar(Math.max(.001, q.t > 1 ? 1 - (q.t - 1) / .4 : 1));
+    if (q.t > 1.4) { ST.S.remove(q.g); return false; } return true;
   });
   ST.bub = ST.bub.filter(b => { const left = b.end - now; if (left <= 0) { b.par.remove(b.sp); return false; } b.sp.material.opacity = cl(left / .5, 0, 1); return true; });
 };
@@ -5150,7 +5277,12 @@ const reset = () => {
   const cv = document.getElementById('tyc'); if (cv) cv.style.filter = ''; ST.f = '';
   Object.values(IM).forEach(m => [m.base, m.alt].forEach(o => { if (o && o.parent) o.parent.remove(o); })); IM = {};
   ST.bub.forEach(b => b.par.remove(b.sp)); ST.bub = [];
-  if (ST.dz) { ST.dz.rotation.z = 0; ST.dz = null; }
+  ST.tl.forEach(q => ST.S.remove(q.g)); ST.tl = [];
+  if (ST.hand.parent) ST.hand.parent.remove(ST.hand);
+  if (ST.dz) { rel(ST.dz); ST.dz = null; }
+  if (ST.fo && ST.C && ST.C.isPerspectiveCamera) { ST.C.fov -= ST.fo; ST.C.updateProjectionMatrix(); } ST.fo = 0;
+  if (ST.ov) { ST.ov.style.opacity = 0; ST.oo = -1; } if (ST.hud) ST.hud.style.opacity = 0;
+  FX.activo = false; FX.impulsivo = false; FX.mareo = 0; FX.restante = 0;
   ST.kickT = -9; if (ST.toast) ST.toast.style.opacity = 0;
 };
 const inst = setInterval(() => {
