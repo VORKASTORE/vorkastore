@@ -5296,40 +5296,109 @@ setInterval(() => { if (ST && ST.on && performance.now() / 1000 - lastHook > 1.2
 })();
 </script>
  <script>
-/* VORKASTORE · Métodos de pago por juego (CUP / USDT / Saldo móvil) + editor de precios en el admin.
-   PEGAR justo antes de </body>, DEBAJO del último <script>. Antes ejecuta precios-metodos.sql en Supabase. */
+/* VORKASTORE · Métodos de pago por juego v2 (CUP / USDT / Saldo móvil) + pantalla de pago por pasos + editor de precios.
+   REEMPLAZA el script anterior de precios: bórralo y pega este justo antes de </body>, debajo del último <script>.
+   Antes ejecuta precios-metodos.sql y precios-metodos-v2.sql en Supabase. */
 (() => {
 /* ===== EDITA AQUÍ ===== */
 const PAYINFO = {
-  cup:   { l: [['Tarjeta', '9224 0699 9938 6994'], ['Número a confirmar', '59153813']] },
-  movil: { l: [['Enviar saldo móvil al', '59153813']] }
+  cup:   { card: '9224 0699 9938 6994', movil: '59153813' },   // tarjeta y "móvil a confirmar"
+  movil: { num: '59153813' }                                   // número que recibe el saldo
 };
 /* ======================= */
 
 const g = id => document.getElementById(id);
 const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const n0 = x => Number(x).toLocaleString('en-US', { maximumFractionDigits: 2 });
-const M = { cup: { n: 'CUP', u: 'CUP' }, usdt: { n: 'USDT', u: 'USDT' }, movil: { n: 'Saldo móvil', u: 'de saldo' } };
-let PM = 'usdt', PP = {}, file = null, busy = false;
+const fp = p => p ? p.slice(0, 4) + ' ' + p.slice(4) : '';
+const M = { cup: { n: 'CUP', u: 'CUP' }, usdt: { n: 'USDT', u: 'USDT' }, movil: { n: 'Saldo móvil', u: 'saldo' } };
+let PM = 'usdt', PP = {}, PY = {}, busy = false;
 
 document.head.insertAdjacentHTML('beforeend', `<style>
 .pmx{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
 .pmx button{padding:12px 4px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:800 13px Montserrat,sans-serif;cursor:pointer}
 .pmx button.on{background:linear-gradient(180deg,#3b82f6,#1d4ed8);border-color:#3b82f6}
-.pk button .pp{display:inline-block;margin-top:8px;padding:5px 10px;border-radius:10px;background:#2e7bf6;color:#fff;font-weight:800;font-size:13px}
-.pk button.off{opacity:.45}
-#mpay .pv{display:block;max-width:100%;max-height:220px;margin:10px auto 0;border-radius:12px}
-#mpay .pv[hidden]{display:none}
-#mpay input[readonly]{font-weight:700}
-#prb{bottom:144px}
-@media(min-width:700px){#prb{bottom:76px}}
+.pk button .pp{display:block;width:max-content;margin-top:8px;padding:5px 10px;border-radius:10px;background:#2e7bf6;color:#fff;font-weight:800;font-size:13px}
+.pk button.off{opacity:.55}
+.pk button.off .pp{background:#2a2a30;color:var(--mu)}
+/* barra admin (no tapa nada) */
+#adbar{display:flex;gap:8px;margin:12px 0 0}
+#adbar[hidden]{display:none}
+#adbar .adb{position:static;flex:none;padding:10px 14px;font-size:13px}
+/* editor de precios */
+.pgc{display:flex;flex-wrap:wrap;gap:6px;margin:12px 0}
+.pgc button{padding:8px 12px;border-radius:99px;border:1px solid var(--line);background:#0c0c0e;color:var(--mu);font:800 12px Montserrat,sans-serif;cursor:pointer}
+.pgc button.on{border-color:var(--ac);color:#fff;background:#ff5a1f22}
 .pre{display:grid;grid-template-columns:1fr 78px 78px 78px;gap:6px;align-items:center;margin-top:8px;font-size:12px}
 .pre b{font-size:12px}
 .pre input{padding:8px 6px;font-size:13px;text-align:center}
 .pre.h{color:var(--mu);font-weight:800;text-align:center}
+/* pantalla de pago */
+#pyv{position:fixed;inset:0;z-index:950;overflow:auto;padding:env(safe-area-inset-top) 0 env(safe-area-inset-bottom);background:radial-gradient(520px 380px at 50% -6%,#ff5a1f30,transparent 70%),#08080a;animation:fi .3s}
+#pyv[hidden]{display:none}
+.pyi{max-width:480px;margin:0 auto;padding:16px 16px 40px}
+.pyh{display:flex;align-items:center;gap:12px}
+.pyh b{display:block;font-size:22px;line-height:1.1}
+.pyh small{color:var(--mu);font-size:13px}
+.pyb{flex:none;width:44px;height:44px;border-radius:14px;border:1px solid var(--line);background:#111113;color:var(--tx);font:800 18px Montserrat,sans-serif;cursor:pointer}
+.pys{display:flex;align-items:flex-start;margin:22px 4px 14px}
+.pys u{flex:1;height:2px;background:var(--line);margin-top:18px}
+.ps{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:12px;color:var(--mu)}
+.ps b{width:38px;height:38px;border-radius:50%;display:grid;place-items:center;background:#16161a;border:1px solid var(--line);font-size:15px}
+.ps.d b,.ps.c b{background:#2e7bf6;border-color:#2e7bf6;color:#fff}
+.ps.c{color:#fff}
+.pyc{padding:16px;border:1px solid var(--line);border-radius:22px;background:linear-gradient(160deg,#17171c,#0b0b0d)}
+.pyc small{display:block;color:var(--ac);font-weight:800;letter-spacing:.2em;font-size:11px}
+.pyc .nm{display:block;font-size:20px;font-weight:800;margin:2px 0 6px}
+.pyid{display:inline-block;padding:5px 12px;border-radius:99px;background:#232329;color:#cfcfd6;font-size:13px;font-weight:700}
+.pyt{display:flex;justify-content:space-between;align-items:flex-end;gap:10px;margin-top:14px;padding-top:14px;border-top:1px dashed var(--line)}
+.pyt small{color:var(--mu);letter-spacing:.18em}
+.pyt span{color:var(--mu);font-size:13px}
+.pyt b{font-size:30px;line-height:1}
+.pyg{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:18px 0 12px}
+.pyg div i{display:block;height:5px;border-radius:9px;background:#26262a}
+.pyg div span{display:block;margin-top:8px;font-size:13px;font-weight:800;color:var(--mu)}
+.pyg .c i{background:#2e7bf6}.pyg .c span{color:#fff}
+.pyg .d i{background:#3ecf8e}.pyg .d span{color:#3ecf8e}
+.pyk{padding:20px 16px;border:1px solid var(--line);border-radius:24px;background:#0a0a0c;text-align:center}
+.pyk h3{font-size:22px;line-height:1.2;margin:12px 0 8px}
+.pyk h4{text-align:left;margin:20px 0 8px;font-size:16px}
+.pyd{margin:0 0 12px;color:var(--mu);font-size:14px;line-height:1.55}
+.pyd b{color:var(--tx)}
+.pyd.l{text-align:left}.pyd.s{font-size:12px;margin-top:10px}
+.pyic{display:grid;place-items:center;width:74px;height:74px;margin:0 auto;border-radius:22px;background:#4a86f5;font-size:34px}
+.pyic.ok{background:#2f9e5a;color:#fff;font-weight:800}
+.pyp{display:flex;align-items:center;gap:10px;margin-top:16px;padding:6px 14px;border:1px solid var(--line);border-radius:18px;background:#111118}
+.pyp span{flex:none;padding-right:12px;border-right:1px solid var(--line);font-weight:800;font-size:15px}
+.pyp input{border:0;background:none;font:800 22px Montserrat,sans-serif;padding:10px 0;letter-spacing:.03em}
+.pyp input:focus{outline:0}
+.pyn{width:100%;margin-top:16px;padding:16px;font-size:15px}
+.pyn:disabled{opacity:.45}
+.pyl{border:1px solid var(--line);border-radius:18px;overflow:hidden;text-align:left;background:#09090b}
+.pyr{display:flex;align-items:center;gap:12px;padding:14px;border-bottom:1px solid var(--line)}
+.pyr:last-child{border-bottom:0}
+.pyr>div{flex:1;min-width:0}
+.pyr small{display:block;color:var(--mu);font-size:12px;font-weight:700}
+.pyr em{margin-left:6px;padding:2px 8px;border-radius:99px;background:#f5c542;color:#111;font:800 10px Montserrat,sans-serif;font-style:normal}
+.pyr b{display:block;font-size:20px;margin-top:2px;word-break:break-all}
+.pyr p{margin:4px 0 0;color:#f5c542;font-size:12px;font-weight:700}
+.pyck{display:flex;align-items:center;gap:12px;margin:0;padding:14px;border:1.5px dashed #2f9e8a;border-radius:16px;color:var(--tx);font-size:14px;font-weight:800;text-align:left;cursor:pointer}
+.pyck input{width:24px;height:24px;flex:none;padding:0}
+.pytx{display:flex;gap:8px;align-items:center;margin-top:14px}
+.pytx input{flex:1;min-width:0;font:700 15px ui-monospace,monospace}
+.pyex{margin-top:12px;padding:14px;border-radius:16px;background:#1c1c21;text-align:left;font-size:14px;line-height:1.6}
+.pyex .hl{display:block;margin-top:4px;padding:6px 8px;border:2px solid #f5c542;border-radius:10px;background:#3a3216}
+.pyfl{display:block;margin-top:14px;padding:14px;text-align:center;cursor:pointer;color:var(--tx);font-size:14px}
+.pv{display:block;max-width:100%;max-height:240px;margin:12px auto 0;border-radius:12px}
+.pv[hidden]{display:none}
+.pydet{min-height:18px;margin-top:8px;color:#3ecf8e;font-size:13px;font-weight:800}
+.pyfin{margin-top:14px;text-align:left}
+.pyfin div{display:flex;justify-content:space-between;gap:10px;padding:10px 0;border-bottom:1px solid var(--line);font-size:14px}
+.pyfin span{color:var(--mu)}
+.pyhelp{display:block;margin:18px auto 0;text-align:center;color:#7f9cf5;font-weight:800;font-size:14px}
 </style>`);
 
-/* ---------- Precios ---------- */
+/* ---------- Precios por método ---------- */
 async function loadPP() {
   try {
     const { data } = await sb.from('package_prices').select('*');
@@ -5345,46 +5414,111 @@ const pr = p => {
 const show = v => v == null ? 'Sin precio' : (PM === 'usdt' ? fmt(v) : n0(v)) + ' ' + M[PM].u;
 
 /* ---------- Pantalla del juego ---------- */
+function updBtn() {
+  const bt = document.querySelector('#game .row .btn.p');
+  if (bt) bt.textContent = PM === 'usdt' ? 'Crear pedido' : 'Continuar →';
+  const gb = g('gbal'); if (gb) gb.hidden = PM !== 'usdt';
+}
 window.drawPk = () => {
   g('pk').innerHTML = pkgs.map((p, i) => {
     const v = pr(p);
     return `<button type="button" class="${sel === i ? 'on' : ''}${v == null ? ' off' : ''}" ${v == null ? '' : `onclick="sel=${i};drawPk()"`}>${esc(p.name)}<small class="pp">${show(v)}</small></button>`;
   }).join('');
-  updPay();
+  updBtn();
 };
-
-function updPay() {
-  const b = g('mpay'); if (!b) return;
-  b.hidden = PM === 'usdt';
-  g('gbal').hidden = PM !== 'usdt';
-  document.querySelector('#game .row .btn.p').textContent = PM === 'usdt' ? 'Crear pedido' : 'Enviar pedido';
-  if (PM === 'usdt') return;
-  const v = sel != null && pkgs[sel] ? pr(pkgs[sel]) : null;
-  g('mamt').innerHTML = v == null ? 'Elige un paquete para ver el monto exacto a enviar.' : `Envía exactamente <b>${n0(v)} ${M[PM].u}</b> y sube la captura del recibo.`;
-  g('mlines').innerHTML = PAYINFO[PM].l.map(l => `<label>${l[0]}</label><div style="display:flex;gap:8px"><input readonly value="${l[1]}"><button type="button" class="btn" onclick="VKPR.c('${l[1].replace(/\s/g, '')}',this)">Copiar</button></div>`).join('');
-}
-
 function setPM(k) {
   PM = k; sel = null;
   document.querySelectorAll('#pmx button').forEach(b => b.classList.toggle('on', b.dataset.m === k));
   g('gmsg').textContent = '';
   drawPk();
 }
-
-const lab = g('pk').previousElementSibling;
-lab.insertAdjacentHTML('beforebegin', `<label>Método de pago</label><div class="pmx" id="pmx">${['cup', 'usdt', 'movil'].map(k => `<button type="button" data-m="${k}" class="${k === PM ? 'on' : ''}">${M[k].n}</button>`).join('')}</div>`);
+g('pk').previousElementSibling.insertAdjacentHTML('beforebegin', `<label>Método de pago</label><div class="pmx" id="pmx">${['cup', 'usdt', 'movil'].map(k => `<button type="button" data-m="${k}" class="${k === PM ? 'on' : ''}">${M[k].n}</button>`).join('')}</div>`);
 g('pmx').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setPM(b.dataset.m); });
-g('gmsg').insertAdjacentHTML('beforebegin', `<div id="mpay" hidden><div class="notice" id="mamt"></div><div id="mlines"></div>
-<input id="mfile" type="file" accept="image/*" hidden onchange="VKPR.f(this)"><label for="mfile" class="btn" style="margin-top:14px;width:100%">📷 Seleccionar captura del recibo</label><img id="mprev" class="pv" alt="Recibo" hidden></div>`);
 
 const open0 = window.openGame;
-window.openGame = async slug => {
-  file = null; const pv = g('mprev'); if (pv) pv.hidden = true;
-  await loadPP();
-  await open0(slug);
-  setPM(PM);
+window.openGame = async slug => { await loadPP(); await open0(slug); setPM(PM); };
+
+/* USDT sigue igual (paga con saldo). CUP / saldo móvil: pantalla de pago por pasos. */
+const order0 = window.order;
+window.order = async () => {
+  if (PM === 'usdt') return order0();
+  const msg = g('gmsg'), pid = g('pid').value.trim();
+  if (!pid || sel === null) { msg.textContent = 'Escribe tu ID y elige un paquete.'; return; }
+  const p = pkgs[sel], price = pr(p);
+  if (price == null) { msg.textContent = 'Ese paquete no tiene precio en este método.'; return; }
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { g('game').close(); g('login').showModal(); return; }
+  PY = { game: cur[0], gname: cur[1], pkg: p.name, pid, price, sub: 1, phone: '', txn: '', file: null, prev: '', id: null };
+  g('game').close();
+  ov.hidden = false; document.body.style.overflow = 'hidden';
+  render();
 };
 
+/* ---------- Pantalla de pago ---------- */
+const ov = document.createElement('div'); ov.id = 'pyv'; ov.hidden = true; document.body.append(ov);
+const stp = n => `<div class="pys">${['Juego', 'Recarga', 'Pago', 'Listo'].map((t, i) => `<div class="ps ${i + 1 < n ? 'd' : i + 1 === n ? 'c' : ''}"><b>${i + 1 < n ? '✓' : i + 1}</b><span>${t}</span></div>`).join('<u></u>')}</div>`;
+const row = (l, v, note, copy, badge) => `<div class="pyr"><div><small>${l}${badge ? `<em>${badge}</em>` : ''}</small><b>${v}</b>${note ? `<p>${note}</p>` : ''}</div><button type="button" class="btn" onclick="VKPY.c('${copy}',this)">Copiar</button></div>`;
+
+function render() {
+  const s = PY.sub, cup = PM === 'cup', tot = n0(PY.price) + ' ' + M[PM].u, from = '+53 ' + fp(PY.phone);
+  const names = ['Tu número', cup ? 'Transfiere' : 'Envía', 'Confirma'];
+  const prog = s < 4 ? `<div class="pyg">${names.map((t, i) => `<div class="${i + 1 < s ? 'd' : i + 1 === s ? 'c' : ''}"><i></i><span>${i + 1 < s ? '✓ ' : ''}${t}</span></div>`).join('')}</div>` : '';
+  let b = '';
+  if (s === 1) b = `<div class="pyic">📱</div>
+<h3>${cup ? '¿Cuál es el número de tu Transfermóvil?' : '¿Desde qué número enviarás el saldo?'}</h3>
+<p class="pyd">${cup ? 'La línea <b>vinculada a tu cuenta de Transfermóvil</b>, la que usas para entrar. Con ella reconocemos tu pago.' : 'El saldo tiene que salir de este número. Con él reconocemos tu pago.'}</p>
+<div class="pyp"><span>🇨🇺 +53</span><input id="pyph" inputmode="numeric" maxlength="9" placeholder="5XXX XXXX" value="${esc(fp(PY.phone))}" oninput="VKPY.i(this)"></div>
+<p class="pyd s">Tiene que ser TU número. Si pones otro, tu pago no se reconoce.</p>
+<div class="msg" id="pymsg"></div>
+<button type="button" class="btn p pyn" onclick="VKPY.n1()">Continuar →</button>`;
+  else if (s === 2 && cup) b = `<button type="button" class="gl" onclick="VKPY.s(1)">← Pagas desde ${from}</button>
+<h3 style="text-align:left">Transfiere en Transfermóvil</h3>
+<p class="pyd l">En Transfermóvil abre <b>Transferir Efectivo</b> y copia estos datos en su campo:</p>
+<div class="pyl">${row('Tarjeta o Cuenta del destinatario', PAYINFO.cup.card, '', PAYINFO.cup.card.replace(/\s/g, ''))}${row('Monto a transferir', n0(PY.price) + ' CUP', 'Exacto, ni un peso más ni menos', PY.price)}${row('Móvil a confirmar', PAYINFO.cup.movil, 'Sin él tu pago no se puede comprobar', PAYINFO.cup.movil, 'Obligatorio')}</div>
+<h4>Y marca esta casilla:</h4>
+<label class="pyck"><input type="checkbox" onchange="VKPY.k(this)"><span>Ya marqué «El destinatario recibe mi número de móvil»</span></label>
+<button type="button" class="btn p pyn" id="pyn2" disabled onclick="VKPY.s(3)">Ya transferí →</button>`;
+  else if (s === 2) b = `<button type="button" class="gl" onclick="VKPY.s(1)">← Pagas desde ${from}</button>
+<h3 style="text-align:left">Envía el saldo móvil</h3>
+<p class="pyd l">Desde tu línea, transfiere saldo a este número:</p>
+<div class="pyl">${row('Número destino', PAYINFO.movil.num, 'Es el número de VORKASTORE', PAYINFO.movil.num)}${row('Saldo a enviar', tot, 'Exacto, ni un peso más ni menos', PY.price)}</div>
+<button type="button" class="btn p pyn" onclick="VKPY.s(3)">Ya envié el saldo →</button>`;
+  else if (s === 3 && cup) b = `<button type="button" class="gl" onclick="VKPY.s(2)">← Volver a los datos</button>
+<h3 style="text-align:left">Pega el nº de transacción</h3>
+<p class="pyd l">Al terminar, el banco te manda un SMS. <b>Mantén pulsado el SMS › Copiar</b> y pégalo aquí entero: sacamos el código solo.</p>
+<div class="pytx"><input id="pytx" placeholder="Nº de transacción" value="${esc(PY.txn)}" oninput="VKPY.t(this)"><button type="button" class="btn p" onclick="VKPY.pg()">Pegar</button></div>
+<div class="pydet" id="pydet">${PY.txn ? '✓ Código detectado: ' + esc(PY.txn) : ''}</div>
+<div class="pyex"><b>La Transferencia fue completada.</b><br>Beneficiario: ${PAYINFO.cup.card.replace(/\s/g, '').replace(/^(\d{4})\d+(\d{4})$/, '$1XXXXXXXX$2')}<br>Monto: ${n0(PY.price)} CUP<span class="hl">Nro. Transaccion: XXXXXXXXXX</span></div>
+<p class="pyd s">Así es el SMS. El código va después de «Nro. Transaccion».</p>
+<div class="msg" id="pymsg"></div>
+<button type="button" class="btn p pyn" id="pygo" ${PY.txn ? '' : 'disabled'} onclick="VKPY.go()">Confirmar pago →</button>`;
+  else if (s === 3) b = `<button type="button" class="gl" onclick="VKPY.s(2)">← Volver a los datos</button>
+<h3 style="text-align:left">Adjunta el comprobante</h3>
+<p class="pyd l">Sube la captura del SMS o del recibo del saldo que enviaste.</p>
+<input id="pyfile" type="file" accept="image/*" hidden onchange="VKPY.f(this)"><label for="pyfile" class="btn pyfl">📷 Seleccionar captura</label><img id="pyprev" class="pv" alt="Comprobante" ${PY.prev ? `src="${PY.prev}"` : 'hidden'}>
+<div class="msg" id="pymsg"></div>
+<button type="button" class="btn p pyn" id="pygo" ${PY.file ? '' : 'disabled'} onclick="VKPY.go()">Confirmar pago →</button>`;
+  else b = `<div class="pyic ok">✓</div><h3>Pedido enviado</h3>
+<p class="pyd">Estamos revisando tu pago. Normalmente entregamos tu recarga en menos de 30 minutos.</p>
+<div class="pyfin"><div><span>Pedido</span><b>#${PY.id || '—'}</b></div><div><span>Paquete</span><b>${esc(PY.pkg)}</b></div><div><span>ID</span><b>${esc(PY.pid)}</b></div><div><span>Pagas</span><b>${tot}</b></div></div>
+<a class="btn p pyn" style="display:flex" href="${esc(WHATSAPP + '?text=' + encodeURIComponent('Hola, hice el pedido #' + PY.id + ' (' + PY.gname + ' · ' + PY.pkg + ') y pagué ' + tot))}" target="_blank" rel="noopener">💬 Avisar por WhatsApp</a>
+${window.VKF ? '<button type="button" class="btn pyn" style="margin-top:10px" onclick="VKPY.fg()">🇨🇺 Jugar Granja VORKA mientras esperas</button>' : ''}
+<button type="button" class="btn pyn" style="margin-top:10px" onclick="VKPY.h()">Volver a la tienda</button>`;
+  ov.innerHTML = `<div class="pyi"><div class="pyh"><button type="button" class="pyb" onclick="VKPY.${s === 4 ? 'h' : 'x'}()" aria-label="Volver">←</button><div><b>${s === 4 ? '¡Listo!' : 'Completa tu pago'}</b><small>${s === 4 ? 'Tu pedido quedó registrado.' : 'Sigue los pasos para finalizar tu recarga.'}</small></div></div>
+${stp(s === 4 ? 5 : 3)}
+<div class="pyc"><div style="display:flex;justify-content:space-between;align-items:center;gap:10px"><div><small>${esc(PY.gname).toUpperCase()}</small><span class="nm">${esc(PY.pkg)}</span><span class="pyid">ID ${esc(PY.pid)}</span></div>${s < 4 ? '<button type="button" class="btn" onclick="VKPY.x()">✏️ Editar</button>' : ''}</div>
+<div class="pyt"><div><small>TOTAL A PAGAR</small><span>${M[PM].n}</span></div><b>${tot}</b></div></div>
+${s < 4 ? '<button type="button" class="gl" style="margin-top:14px" onclick="VKPY.x()">← Cambiar método</button>' : ''}${prog}<div class="pyk">${b}</div>
+<a class="pyhelp" href="${esc(WHATSAPP)}" target="_blank" rel="noopener">🎧 ¿Necesitas ayuda?</a></div>`;
+  ov.scrollTop = 0;
+}
+
+const code = v => {
+  const m = String(v).match(/Transacci[oó]n\s*:?\s*([A-Za-z0-9]{6,})/i);
+  if (m) return m[1].toUpperCase();
+  const t = String(v).trim();
+  return /^[A-Za-z0-9]{6,30}$/.test(t) ? t.toUpperCase() : '';
+};
 const shrink = f => new Promise((ok, no) => {
   const img = new Image(), url = URL.createObjectURL(f);
   img.onload = () => {
@@ -5396,74 +5530,101 @@ const shrink = f => new Promise((ok, no) => {
   img.onerror = () => no(new Error('No se pudo leer la imagen'));
   img.src = url;
 });
+const close = () => { ov.hidden = true; document.body.style.overflow = ''; };
 
-window.VKPR = {
+window.VKPY = {
+  x: () => { close(); g('game').showModal(); },
+  h: () => { close(); sel = null; g('pid').value = ''; g('gmsg').textContent = ''; scrollTo(0, 0); },
+  fg: () => { close(); window.VKF && VKF.open(); },
+  s: n => { PY.sub = n; render(); },
   c: async (t, b) => {
     const o = b.textContent;
-    try { await navigator.clipboard.writeText(t); b.textContent = 'Copiado ✓'; } catch { b.textContent = 'Copia a mano'; }
-    setTimeout(() => b.textContent = o, 1500);
+    try { await navigator.clipboard.writeText(String(t)); b.textContent = 'Copiado ✓'; } catch { b.textContent = 'Copia a mano'; }
+    setTimeout(() => { b.textContent = o; }, 1500);
+  },
+  i: el => { const d = el.value.replace(/\D/g, '').slice(0, 8); PY.phone = d; el.value = fp(d); },
+  n1: () => {
+    if (!/^[56]\d{7}$/.test(PY.phone)) { g('pymsg').textContent = 'Escribe un número de Cuba de 8 dígitos que empiece con 5 o 6.'; return; }
+    PY.sub = 2; render();
+  },
+  k: el => { g('pyn2').disabled = !el.checked; },
+  t: el => {
+    const c = code(el.value); PY.txn = c;
+    if (c && el.value !== c) el.value = c;
+    g('pydet').textContent = c ? '✓ Código detectado: ' + c : '';
+    g('pygo').disabled = !c;
+  },
+  pg: async () => {
+    const el = g('pytx');
+    try { el.value = await navigator.clipboard.readText(); VKPY.t(el); }
+    catch { g('pymsg').textContent = 'No pude leer el portapapeles. Pega el texto a mano en el campo.'; }
   },
   f: el => {
     const f = el.files && el.files[0]; if (!f) return;
-    if (!/^image\//.test(f.type)) { g('gmsg').textContent = 'Elige una imagen (captura del recibo).'; return; }
-    file = f; g('gmsg').textContent = '';
-    const p = g('mprev'); p.src = URL.createObjectURL(f); p.hidden = false;
+    if (!/^image\//.test(f.type)) { g('pymsg').textContent = 'Elige una imagen (captura).'; return; }
+    PY.file = f; PY.prev = URL.createObjectURL(f); g('pymsg').textContent = '';
+    const p = g('pyprev'); p.src = PY.prev; p.hidden = false; g('pygo').disabled = false;
+  },
+  go: async () => {
+    const m = g('pymsg'), b = g('pygo');
+    if (busy) return;
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { close(); g('login').showModal(); return; }
+    busy = true; b.disabled = true; m.textContent = 'Enviando…';
+    try {
+      let url = null;
+      if (PY.file) {
+        const blob = await shrink(PY.file), path = session.user.id + '/PED-' + Date.now() + '.jpg';
+        const up = await sb.storage.from('recibos').upload(path, blob, { contentType: 'image/jpeg' });
+        if (up.error) throw up.error;
+        url = sb.storage.from('recibos').getPublicUrl(path).data.publicUrl;
+      }
+      const { data, error } = await sb.from('manual_orders').insert({
+        game_slug: PY.game, package_name: PY.pkg, player_id: PY.pid, method: PM,
+        receipt_url: url, sender_phone: '+53 ' + fp(PY.phone), txn_ref: PY.txn || null
+      }).select('id').single();
+      if (error) throw error;
+      PY.id = data && data.id; PY.sub = 4; render();
+    } catch (e) {
+      const t = String((e && e.message) || e);
+      m.textContent = /duplicate|unique/i.test(t) ? 'Ese nº de transacción ya fue usado.'
+        : /column|relation|schema|bucket|policy|not found/i.test(t) ? 'Falta ejecutar los SQL (precios-metodos y v2) en Supabase. ' + t
+        : 'No se pudo enviar: ' + t;
+      b.disabled = false;
+    }
+    busy = false;
   }
 };
 
-/* USDT sigue igual (paga con saldo). CUP y móvil: pedido con recibo. */
-const order0 = window.order;
-window.order = async () => {
-  if (PM === 'usdt') return order0();
-  const msg = g('gmsg'), pid = g('pid').value.trim();
-  if (!pid || sel === null) { msg.textContent = 'Escribe tu ID y elige un paquete.'; return; }
-  const p = pkgs[sel];
-  if (pr(p) == null) { msg.textContent = 'Ese paquete no tiene precio en este método.'; return; }
-  if (!file) { msg.textContent = 'Adjunta la captura del recibo.'; return; }
-  const { data: { session } } = await sb.auth.getSession();
-  if (!session) { g('game').close(); g('login').showModal(); return; }
-  if (busy) return;
-  busy = true; msg.textContent = 'Subiendo recibo…';
-  try {
-    const blob = await shrink(file), path = session.user.id + '/PED-' + Date.now() + '.jpg';
-    const up = await sb.storage.from('recibos').upload(path, blob, { contentType: 'image/jpeg' });
-    if (up.error) throw up.error;
-    const url = sb.storage.from('recibos').getPublicUrl(path).data.publicUrl;
-    const { error } = await sb.from('manual_orders').insert({ game_slug: cur[0], package_name: p.name, player_id: pid, method: PM, receipt_url: url });
-    if (error) throw error;
-    file = null; g('mprev').hidden = true; g('mfile').value = '';
-    msg.innerHTML = `✅ Pedido enviado: <b>${esc(p.name)}</b> (${show(pr(p))}). Revisaremos tu recibo y lo entregamos. Si tarda, escríbenos por <a href="${WHATSAPP}" target="_blank" rel="noopener" style="color:var(--ac)">WhatsApp</a>.`;
-  } catch (e) {
-    const t = String((e && e.message) || e);
-    msg.textContent = /relation|schema|bucket|policy|not found/i.test(t) ? 'Falta ejecutar precios-metodos.sql en Supabase. ' + t : 'No se pudo enviar: ' + t;
-  }
-  busy = false;
-};
+/* ---------- Admin: barra superior (ya no tapa nada) + editor de precios ---------- */
+const bar = document.createElement('div'); bar.id = 'adbar'; bar.hidden = true;
+document.querySelector('main').prepend(bar);
+const old = g('adb'); if (old) bar.append(old);
+bar.insertAdjacentHTML('beforeend', '<button class="adb" id="prb" hidden>💲 Precios</button>');
+const barSync = () => { const h = [...bar.children].every(x => x.hidden); if (bar.hidden !== h) bar.hidden = h; };
+new MutationObserver(barSync).observe(bar, { subtree: true, attributes: true, attributeFilter: ['hidden'] });
 
-/* ---------- Panel admin: editor de precios y pedidos CUP/Móvil ---------- */
-document.body.insertAdjacentHTML('beforeend', '<button class="adb" id="prb" hidden>💲 Precios</button>');
 const dlg = document.createElement('dialog'); dlg.className = 'adp'; document.body.append(dlg);
-let TAB = 'pr', G = 'free-fire', ROWS = [], FST = 'pending';
+let TAB = 'pr', G = GAMES[0][0], ROWS = [], FST = 'pending';
 
 async function loadAd() {
-  const gs = GAMES.map(x => `<option value="${x[0]}" ${x[0] === G ? 'selected' : ''}>${esc(x[1])}</option>`).join('');
   dlg.innerHTML = `<div class="adh"><h2>💲 Precios</h2><button class="adx" data-x="1" aria-label="Cerrar">✕</button></div>
 <div class="adt"><button data-t="pr" class="${TAB === 'pr' ? 'on' : ''}">Precios</button><button data-t="mo" class="${TAB === 'mo' ? 'on' : ''}">Pedidos CUP/Móvil</button></div><div id="pbx"><p class="msg">Cargando…</p></div>`;
   if (!dlg.open) dlg.showModal();
   if (TAB === 'pr') return drawPr();
-  const b = g('pbx');
   let q = sb.from('manual_orders').select('*').order('id', { ascending: false }).limit(40);
   if (FST !== 'all') q = q.eq('status', FST);
   const { data, error } = await q;
   const f = [['pending', 'Pendientes'], ['completed', 'Hechos'], ['rejected', 'Rechazados'], ['all', 'Todos']];
-  b.innerHTML = `<div class="adf">${f.map(x => `<button data-f="${x[0]}" class="${FST === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div>` +
+  g('pbx').innerHTML = `<div class="adf">${f.map(x => `<button data-f="${x[0]}" class="${FST === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div>` +
     (error ? `<p class="msg">Error: ${esc(error.message)}</p>` : (data || []).map(o => {
       const gm = (GAMES.find(x => x[0] === o.game_slug) || [])[1] || o.game_slug;
       const st = { pending: '⏳ Pendiente', completed: '✅ Hecho', rejected: '❌ Rechazado' }[o.status];
       return `<div class="adr"><div style="display:flex;justify-content:space-between;gap:10px"><b>#${o.id} · ${esc(gm)}</b><b>${n0(o.price)} ${M[o.method].u}</b></div>
 <small>${new Date(o.created_at).toLocaleString('es')} · ${st} · ${M[o.method].n}</small>
 <div class="kv"><span>Paquete</span><b>${esc(o.package_name)}</b></div><div class="kv"><span>ID jugador</span><b>${esc(o.player_id)}</b></div>
-${o.receipt_url ? `<a href="${esc(o.receipt_url)}" target="_blank" rel="noopener"><img src="${esc(o.receipt_url)}" alt="Recibo" loading="lazy"></a>` : ''}
+${o.sender_phone ? `<div class="kv"><span>Paga desde</span><b>${esc(o.sender_phone)}</b></div>` : ''}${o.txn_ref ? `<div class="kv"><span>Nº transacción</span><b>${esc(o.txn_ref)}</b></div>` : ''}
+${o.receipt_url ? `<a href="${esc(o.receipt_url)}" target="_blank" rel="noopener"><img src="${esc(o.receipt_url)}" alt="Comprobante" loading="lazy"></a>` : ''}
 ${o.status === 'pending' ? `<div class="ab"><button class="ok" data-id="${o.id}" data-s="completed">✅ Hecho</button><button class="no" data-id="${o.id}" data-s="rejected">❌ Rechazar</button></div>` : ''}</div>`;
     }).join('') || '<p class="msg">No hay nada aquí.</p>');
 }
@@ -5476,15 +5637,15 @@ async function drawPr() {
   const has = pk.data && pk.data.length;
   ROWS = has ? pk.data : (PRICES[G] || []).map(([name, p]) => ({ id: null, name, price_usdt: p }));
   const val = (n, m) => { const r = (pp.data || []).find(x => x.package_name === n && x.method === m); return r ? r.price : ''; };
-  const gs = GAMES.map(x => `<option value="${x[0]}" ${x[0] === G ? 'selected' : ''}>${esc(x[1])}</option>`).join('');
-  g('pbx').innerHTML = `<label style="margin-top:12px">Juego</label><select id="pgs">${gs}</select>
-<div class="pre h"><span style="text-align:left">Paquete</span><span>USDT</span><span>CUP</span><span>Móvil</span></div>` +
+  const chips = GAMES.map(x => `<button data-g="${x[0]}" class="${x[0] === G ? 'on' : ''}">${esc(x[1])}</button>`).join('');
+  g('pbx').innerHTML = `<div class="pgc">${chips}</div>` + (ROWS.length ? `<div class="pre h"><span style="text-align:left">Paquete</span><span>USDT</span><span>CUP</span><span>Saldo</span></div>` +
     ROWS.map((r, i) => `<div class="pre"><b>${esc(r.name)}</b>
-<input data-i="${i}" data-m="usdt" inputmode="decimal" value="${r.price_usdt ?? ''}" ${r.id ? '' : 'disabled title="Ejecuta precios.sql para editar USDT"'}>
+<input data-i="${i}" data-m="usdt" inputmode="decimal" value="${r.price_usdt ?? ''}" ${r.id ? '' : 'disabled'}>
 <input data-i="${i}" data-m="cup" inputmode="decimal" value="${val(r.name, 'cup')}" placeholder="—">
 <input data-i="${i}" data-m="movil" inputmode="decimal" value="${val(r.name, 'movil')}" placeholder="—"></div>`).join('') +
-    `<p class="msg">Deja CUP o Móvil vacío para que ese paquete no se pueda comprar con ese método.${has ? '' : ' (USDT solo lectura: aún no hay paquetes en la tabla.)'}</p>
-<div class="msg" id="pmsg"></div><button class="btn p" id="psv" style="width:100%">Guardar precios</button>`;
+    `<p class="msg">Deja CUP o Saldo vacío para que ese paquete no se pueda comprar con ese método.</p>
+${has ? '' : '<button class="btn" id="pact" style="width:100%;margin-bottom:10px">Activar paquetes de este juego (para editar USDT)</button>'}
+<div class="msg" id="pmsg"></div><button class="btn p" id="psv" style="width:100%">Guardar precios</button>` : '<p class="msg">Este juego aún no tiene paquetes.</p>');
 }
 
 async function savePr() {
@@ -5506,13 +5667,19 @@ async function savePr() {
   b.disabled = false;
 }
 
-dlg.addEventListener('change', e => { if (e.target.id === 'pgs') { G = e.target.value; drawPr(); } });
 dlg.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
   if (b.dataset.x) return dlg.close();
   if (b.dataset.t) { TAB = b.dataset.t; return loadAd(); }
   if (b.dataset.f) { FST = b.dataset.f; return loadAd(); }
+  if (b.dataset.g) { G = b.dataset.g; return drawPr(); }
   if (b.id === 'psv') return savePr();
+  if (b.id === 'pact') {
+    const rows = (PRICES[G] || []).map(([name, p], i) => ({ game_slug: G, name, price_usdt: p, active: true, sort: i + 1 }));
+    const { error } = await sb.from('packages').insert(rows);
+    if (error) { g('pmsg').textContent = 'No se pudo activar: ' + error.message; return; }
+    return drawPr();
+  }
   if (b.dataset.id) {
     if (!confirm((b.dataset.s === 'completed' ? 'Marcar como HECHO' : 'RECHAZAR') + ' el pedido #' + b.dataset.id + '?')) return;
     const { error } = await sb.from('manual_orders').update({ status: b.dataset.s }).eq('id', +b.dataset.id);
@@ -5531,6 +5698,6 @@ async function check() {
 check();
 sb.auth.onAuthStateChange(() => setTimeout(check, 0));
 })();
-</script> 
+</script>
 </body>
 </html>
