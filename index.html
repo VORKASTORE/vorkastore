@@ -6626,37 +6626,35 @@ chk();
 sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
 })();
 </script>
-  <script>
-/* VORKASTORE · ARREGLO DE PRECIOS por método (CUP / USDT / Saldo móvil).
-   PEGAR al FINAL, justo antes de </body>, debajo del último <script>.
-   Ignora los scripts viejos que pisaban drawPk, y también la región duplicada. */
+ <script>
+/* VORKASTORE · ARREGLO DE PRECIOS v2 (CUP / USDT / Saldo móvil).
+   PEGAR justo antes de </body>. Bloquea drawPk para que nadie la vuelva a pisar. */
 (() => {
-if (window.__vkFixPrecios) return;
-window.__vkFixPrecios = true;
+if (window.__vkFix2) return;
+window.__vkFix2 = true;
 
 const h = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
 const U = { cup: 'CUP', usdt: 'USDT', movil: 'saldo móvil' };
 const n0 = x => Number(x).toLocaleString('en-US', { maximumFractionDigits: 2 });
-let PP = {}, IM = {}, rg = null;
+let PP = {}, IM = {}, rg = null, t0 = 0, cargando = false;
 
-/* Método elegido: se lee del botón azul de arriba */
 const metodo = () => {
   const b = document.querySelector('#pmx button.on');
   return (b && b.dataset.m) || 'usdt';
 };
 
-/* Precios por método e imágenes de paquetes */
 async function cargar() {
+  cargando = true; t0 = Date.now();
   try {
     const [a, b] = await Promise.all([
       sb.from('package_prices').select('*'),
       sb.from('site_images').select('key,url')
     ]);
-    PP = {};
+    PP = {}; IM = {};
     (a.data || []).forEach(r => { PP[r.game_slug + '|' + r.package_name + '|' + r.method] = Number(r.price); });
-    IM = {};
     (b.data || []).forEach(r => { IM[r.key] = r.url; });
   } catch (e) {}
+  cargando = false;
 }
 
 const precio = p => {
@@ -6667,16 +6665,22 @@ const precio = p => {
 };
 const texto = v => v == null ? 'Sin precio' : (metodo() === 'usdt' ? fmt(v) : n0(v)) + ' ' + U[metodo()];
 
-/* Selector de región propio (quita los duplicados de los scripts viejos) */
-document.querySelectorAll('#rgl,#rgn').forEach(e => e.remove());
+/* Región propia (quita los duplicados de scripts viejos) */
+document.querySelectorAll('#rgl,#rgn,#vkrl,#vkrn').forEach(e => e.remove());
 const lab = [...document.querySelectorAll('#game label')].find(l => l.textContent.trim() === 'Paquete') || document.getElementById('pk');
 lab.insertAdjacentHTML('beforebegin',
   '<label id="vkrl" style="display:none">Región</label><div class="pk" id="vkrn" style="display:none"></div>');
 const regiones = () => [...new Set(pkgs.map(p => p.region).filter(Boolean))];
 window.vkReg = i => { rg = regiones()[i]; sel = null; window.drawPk(); };
 
-/* Dibujo de paquetes: precio según el método elegido */
-window.drawPk = function () {
+/* Mensaje cuando no hay precios en el método elegido */
+const pm = document.getElementById('pmx');
+if (pm && !document.getElementById('vkd')) pm.insertAdjacentHTML('afterend', '<div id="vkd" class="msg" style="display:none;color:#ffb9a0;font-weight:700"></div>');
+
+const dibujar = function () {
+  /* recarga precios si están viejos (más de 30 s) y vuelve a dibujar */
+  if (!cargando && Date.now() - t0 > 30000) cargar().then(() => { const g = document.getElementById('game'); if (g && g.open) dibujar(); });
+
   const R = regiones(), rgn = document.getElementById('vkrn'), rgl = document.getElementById('vkrl');
   if (rgn && rgl) {
     if (R.length > 1) {
@@ -6689,27 +6693,49 @@ window.drawPk = function () {
     }
   }
   const def = IM['pkgdef:' + cur[0]];
+  let con = 0, tot = 0;
   document.getElementById('pk').innerHTML = pkgs.map((p, i) => {
     if (rg && p.region !== rg) return '';
     const v = precio(p), url = IM['pkg:' + cur[0] + '|' + p.name] || def;
+    tot++; if (v != null) con++;
     const im = url ? `<span class="pkim"><img src="${h(url)}" alt=""></span>` : '';
     return `<button type="button" class="${sel === i ? 'on' : ''}${v == null ? ' off' : ''}${url ? ' hasim' : ''}" ${v == null ? '' : `onclick="sel=${i};drawPk()"`}>${im}<span class="pkt">${h(p.name)}<small class="pp">${texto(v)}</small></span></button>`;
   }).join('');
+
+  const m = metodo();
   const bt = document.querySelector('#game .row .btn.p');
-  if (bt) bt.textContent = metodo() === 'usdt' ? 'Crear pedido' : 'Continuar →';
+  if (bt) bt.textContent = m === 'usdt' ? 'Crear pedido' : 'Continuar →';
   const gb = document.getElementById('gbal');
-  if (gb) gb.hidden = metodo() !== 'usdt';
+  if (gb) gb.hidden = m !== 'usdt';
+  const d = document.getElementById('vkd');
+  if (d) {
+    const falta = m !== 'usdt' && tot > 0 && con === 0;
+    d.style.display = falta ? '' : 'none';
+    d.textContent = falta ? 'Este juego aún no tiene precios en ' + U[m] + '. Elige otro método o escríbenos.' : '';
+  }
 };
 
-/* Al abrir un juego: carga precios y vuelve a dibujar */
+/* Bloqueo: ningún otro script puede reemplazar drawPk */
+try { Object.defineProperty(window, 'drawPk', { configurable: true, get: () => dibujar, set: () => {} }); }
+catch (e) { window.drawPk = dibujar; }
+
+/* Al abrir un juego: recarga precios y dibuja */
 const og = window.openGame;
 window.openGame = async function (slug) {
   await cargar();
   rg = null;
   const r = await og.apply(this, arguments);
-  window.drawPk();
+  dibujar();
   return r;
 };
+cargar();
+
+/* Aviso de que el arreglo cargó */
+const av = document.createElement('div');
+av.textContent = '✅ Arreglo de precios activo';
+av.style.cssText = 'position:fixed;left:50%;bottom:110px;transform:translateX(-50%);z-index:99999;padding:10px 14px;border-radius:12px;background:#0b1f17;border:1px solid #1f6a45;color:#5fe0a0;font:700 13px Montserrat,sans-serif';
+document.body.append(av);
+setTimeout(() => av.remove(), 4000);
 })();
 </script>
 </body>
