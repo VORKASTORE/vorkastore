@@ -6387,22 +6387,33 @@ chk();
 sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
 })();
 </script>
-  <script>
-/* VORKASTORE · Compra USDT automática (lvlkey) + selector de región + panel admin "Agregar juego" + datos extra (Zone ID) + "Catálogo lvlkey" (v6).
+<script>
+/* VORKASTORE · Compra USDT automática (lvlkey) + selector de región + panel admin "Agregar juego" + datos extra (Zone ID) + "Catálogo lvlkey" + pedidos automáticos (v8).
    PEGAR justo antes de </body>, DEBAJO de todos los demás scripts. */
 
-/* ---- Selector de región en la ventana de cada juego ---- */
+/* ---- Selector de región en la ventana de cada juego ----
+   No toca los precios: la tienda dibuja los paquetes (USDT, CUP, saldo móvil) como siempre y aquí solo se ocultan los de otras regiones. */
 (() => {
+  if (window.__vkReg) return;
+  window.__vkReg = true;
   if (typeof window.drawPk !== 'function' || typeof window.openGame !== 'function') return;
   const pkEl = document.getElementById('pk');
   if (!pkEl) return;
   const lab = pkEl.previousElementSibling;
   (lab && lab.tagName === 'LABEL' ? lab : pkEl).insertAdjacentHTML('beforebegin',
-    '<label id="rgl" hidden>Región</label><div class="pk" id="rgn" hidden></div>');
+    '<label id="rgl" style="display:none">Región</label><div class="pk" id="rgn" style="display:none"></div>');
   let rg = null;
   const h = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
   const regiones = () => { try { return [...new Set(pkgs.map(p => p.region).filter(Boolean))]; } catch (e) { return []; } };
-  const og = window.openGame;
+  /* Quita el campo "Tu nombre en el juego" (lo deja escondido con un valor para que la tienda no lo pida) */
+  const sinNombre = () => document.querySelectorAll('input[placeholder*="nombre en el juego" i]').forEach(inp => {
+    inp.style.display = 'none';
+    if (!inp.value) inp.value = '-';
+    const l = inp.previousElementSibling;
+    if (l && l.tagName === 'LABEL') l.style.display = 'none';
+  });
+  sinNombre();
+  const og = window.openGame, dp0 = window.drawPk;
   window.VKX = window.VKX || {};
   window.openGame = function (slug) {
     rg = null;
@@ -6411,21 +6422,20 @@ sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
     if (x.length && pid) pid.insertAdjacentHTML('afterend', '<div id="vkx">' + x.map(f => f.options
       ? `<label>${h(f.label)}</label><select data-vkx="${h(f.key)}"><option value="">Elige…</option>${f.options.map(o => `<option value="${h(o.v)}">${h(o.l)}</option>`).join('')}</select>`
       : `<label>${h(f.label)}</label><input data-vkx="${h(f.key)}" placeholder="${h(f.label)}">`).join('') + '</div>');
-    return og.apply(this, arguments);
+    return Promise.resolve(og.apply(this, arguments)).then(r => { sinNombre(); return r; });
   };
   window.vkRegion = i => { rg = regiones()[i]; sel = null; window.drawPk(); };
   window.drawPk = function () {
+    dp0.apply(this, arguments);   /* la tienda dibuja paquetes y precios como siempre */
     const R = regiones(), rgn = document.getElementById('rgn'), rgl = document.getElementById('rgl');
+    if (!rgn || !rgl) return;
     if (R.length > 1) {
       if (!R.includes(rg)) rg = R[0];
-      rgl.hidden = rgn.hidden = false;
+      rgl.style.display = rgn.style.display = '';
       rgn.innerHTML = R.map((r, i) => `<button type="button" class="${r === rg ? 'on' : ''}" onclick="vkRegion(${i})">${h(r)}</button>`).join('');
-      const n = document.getElementById('gnote');
-      if (n) { n.textContent = 'Región ' + rg + '. Selecciona tu oferta e introduce el ID de la cuenta donde deseas recibir tu recarga.'; n.hidden = false; }
-    } else { rg = null; rgl.hidden = rgn.hidden = true; }
-    document.getElementById('pk').innerHTML = pkgs.map((p, i) => (!rg || p.region === rg)
-      ? `<button type="button" class="${sel === i ? 'on' : ''}" onclick="sel=${i};drawPk()">${p.name}<small>${typeof price === 'function' ? price(p) : p.price_usdt}</small></button>`
-      : '').join('');
+      const kids = document.getElementById('pk').children;
+      if (kids.length === pkgs.length) [...kids].forEach((b, i) => { b.style.display = pkgs[i].region === rg ? '' : 'none'; });
+    } else { rg = null; rgl.style.display = rgn.style.display = 'none'; }
   };
 })();
 
@@ -6465,12 +6475,48 @@ sb.rpc = (name, args) => {
         return { data: null, error: { message: 'No se pudo completar la compra. Revisa tu saldo y tus pedidos antes de reintentar.' } };
       }
       if (!data || data.ok === false) return { data: null, error: { message: (data && data.error) || 'No se pudo completar la compra.' } };
+      if (data.pending) setTimeout(vkPoll, 4000);   /* lvlkey aún no confirma: lo seguimos revisando solos */
       return { data, error: null };
     } catch (e) {
       return { data: null, error: { message: 'Sin conexión. Revisa tu saldo y tus pedidos antes de reintentar.' } };
     }
   })();
 };
+
+/* ---- Pedidos pendientes: se revisan solos hasta que lvlkey confirme (entregado) o falle (rechazado y saldo devuelto) ---- */
+function vkToast(t) {
+  let el = document.getElementById('vktoast');
+  if (!el) {
+    document.body.insertAdjacentHTML('beforeend', '<div id="vktoast" style="position:fixed;left:12px;right:12px;bottom:90px;z-index:99998;background:#111;border:1px solid #444;border-radius:14px;padding:14px;color:#fff;font:600 14px Montserrat,sans-serif;text-align:center;display:none"></div>');
+    el = document.getElementById('vktoast');
+  }
+  el.textContent = t; el.style.display = 'block';
+  clearTimeout(el._t); el._t = setTimeout(() => { el.style.display = 'none'; }, 9000);
+}
+let vkBusy = false;
+async function vkRevisar() {
+  if (vkBusy) return -1;
+  vkBusy = true;
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) return 0;
+    const { data } = await sb.functions.invoke('comprar-usdt', { body: { accion: 'revisar' } });
+    if (!data || !data.ok) return -1;
+    (data.resueltos || []).forEach(r => vkToast(r.estado === 'delivered'
+      ? '✅ Tu recarga #' + r.order_id + ' fue entregada.'
+      : '❌ Tu pedido #' + r.order_id + ' no se pudo entregar. Te devolvimos el saldo.'));
+    return data.pendientes || 0;
+  } catch (e) { return -1; } finally { vkBusy = false; }
+}
+function vkPoll() {
+  let n = 0;
+  const t = setInterval(async () => {
+    if (++n > 40) return clearInterval(t);          /* ~4 minutos */
+    if ((await vkRevisar()) === 0) clearInterval(t);
+  }, 6000);
+}
+setTimeout(vkRevisar, 2500);                         /* al abrir la página: resuelve pedidos que hayan quedado pendientes */
+sb.auth.onAuthStateChange((ev) => { if (ev === 'SIGNED_IN') setTimeout(vkRevisar, 1500); });
 
 /* ---- Botones admin ---- */
 const bar = document.getElementById('adbar');
