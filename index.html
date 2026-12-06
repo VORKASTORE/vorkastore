@@ -5295,5 +5295,242 @@ const inst = setInterval(() => {
 setInterval(() => { if (ST && ST.on && performance.now() / 1000 - lastHook > 1.2) reset(); }, 1000);
 })();
 </script>
+ <script>
+/* VORKASTORE · Métodos de pago por juego (CUP / USDT / Saldo móvil) + editor de precios en el admin.
+   PEGAR justo antes de </body>, DEBAJO del último <script>. Antes ejecuta precios-metodos.sql en Supabase. */
+(() => {
+/* ===== EDITA AQUÍ ===== */
+const PAYINFO = {
+  cup:   { l: [['Tarjeta', '9224 0699 9938 6994'], ['Número a confirmar', '59153813']] },
+  movil: { l: [['Enviar saldo móvil al', '59153813']] }
+};
+/* ======================= */
+
+const g = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const n0 = x => Number(x).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const M = { cup: { n: 'CUP', u: 'CUP' }, usdt: { n: 'USDT', u: 'USDT' }, movil: { n: 'Saldo móvil', u: 'de saldo' } };
+let PM = 'usdt', PP = {}, file = null, busy = false;
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+.pmx{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin-top:6px}
+.pmx button{padding:12px 4px;border-radius:14px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:800 13px Montserrat,sans-serif;cursor:pointer}
+.pmx button.on{background:linear-gradient(180deg,#3b82f6,#1d4ed8);border-color:#3b82f6}
+.pk button .pp{display:inline-block;margin-top:8px;padding:5px 10px;border-radius:10px;background:#2e7bf6;color:#fff;font-weight:800;font-size:13px}
+.pk button.off{opacity:.45}
+#mpay .pv{display:block;max-width:100%;max-height:220px;margin:10px auto 0;border-radius:12px}
+#mpay .pv[hidden]{display:none}
+#mpay input[readonly]{font-weight:700}
+#prb{bottom:144px}
+@media(min-width:700px){#prb{bottom:76px}}
+.pre{display:grid;grid-template-columns:1fr 78px 78px 78px;gap:6px;align-items:center;margin-top:8px;font-size:12px}
+.pre b{font-size:12px}
+.pre input{padding:8px 6px;font-size:13px;text-align:center}
+.pre.h{color:var(--mu);font-weight:800;text-align:center}
+</style>`);
+
+/* ---------- Precios ---------- */
+async function loadPP() {
+  try {
+    const { data } = await sb.from('package_prices').select('*');
+    PP = {};
+    (data || []).forEach(r => { PP[r.game_slug + '|' + r.package_name + '|' + r.method] = Number(r.price); });
+  } catch (e) { PP = {}; }
+}
+const pr = p => {
+  if (PM === 'usdt') return p.price_usdt == null ? null : Number(p.price_usdt);
+  const v = PP[cur[0] + '|' + p.name + '|' + PM];
+  return v == null ? null : v;
+};
+const show = v => v == null ? 'Sin precio' : (PM === 'usdt' ? fmt(v) : n0(v)) + ' ' + M[PM].u;
+
+/* ---------- Pantalla del juego ---------- */
+window.drawPk = () => {
+  g('pk').innerHTML = pkgs.map((p, i) => {
+    const v = pr(p);
+    return `<button type="button" class="${sel === i ? 'on' : ''}${v == null ? ' off' : ''}" ${v == null ? '' : `onclick="sel=${i};drawPk()"`}>${esc(p.name)}<small class="pp">${show(v)}</small></button>`;
+  }).join('');
+  updPay();
+};
+
+function updPay() {
+  const b = g('mpay'); if (!b) return;
+  b.hidden = PM === 'usdt';
+  g('gbal').hidden = PM !== 'usdt';
+  document.querySelector('#game .row .btn.p').textContent = PM === 'usdt' ? 'Crear pedido' : 'Enviar pedido';
+  if (PM === 'usdt') return;
+  const v = sel != null && pkgs[sel] ? pr(pkgs[sel]) : null;
+  g('mamt').innerHTML = v == null ? 'Elige un paquete para ver el monto exacto a enviar.' : `Envía exactamente <b>${n0(v)} ${M[PM].u}</b> y sube la captura del recibo.`;
+  g('mlines').innerHTML = PAYINFO[PM].l.map(l => `<label>${l[0]}</label><div style="display:flex;gap:8px"><input readonly value="${l[1]}"><button type="button" class="btn" onclick="VKPR.c('${l[1].replace(/\s/g, '')}',this)">Copiar</button></div>`).join('');
+}
+
+function setPM(k) {
+  PM = k; sel = null;
+  document.querySelectorAll('#pmx button').forEach(b => b.classList.toggle('on', b.dataset.m === k));
+  g('gmsg').textContent = '';
+  drawPk();
+}
+
+const lab = g('pk').previousElementSibling;
+lab.insertAdjacentHTML('beforebegin', `<label>Método de pago</label><div class="pmx" id="pmx">${['cup', 'usdt', 'movil'].map(k => `<button type="button" data-m="${k}" class="${k === PM ? 'on' : ''}">${M[k].n}</button>`).join('')}</div>`);
+g('pmx').addEventListener('click', e => { const b = e.target.closest('button'); if (b) setPM(b.dataset.m); });
+g('gmsg').insertAdjacentHTML('beforebegin', `<div id="mpay" hidden><div class="notice" id="mamt"></div><div id="mlines"></div>
+<input id="mfile" type="file" accept="image/*" hidden onchange="VKPR.f(this)"><label for="mfile" class="btn" style="margin-top:14px;width:100%">📷 Seleccionar captura del recibo</label><img id="mprev" class="pv" alt="Recibo" hidden></div>`);
+
+const open0 = window.openGame;
+window.openGame = async slug => {
+  file = null; const pv = g('mprev'); if (pv) pv.hidden = true;
+  await loadPP();
+  await open0(slug);
+  setPM(PM);
+};
+
+const shrink = f => new Promise((ok, no) => {
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => {
+    const k = Math.min(1, 1400 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k);
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(url);
+    c.toBlob(b => b ? ok(b) : no(new Error('No se pudo procesar la imagen')), 'image/jpeg', .82);
+  };
+  img.onerror = () => no(new Error('No se pudo leer la imagen'));
+  img.src = url;
+});
+
+window.VKPR = {
+  c: async (t, b) => {
+    const o = b.textContent;
+    try { await navigator.clipboard.writeText(t); b.textContent = 'Copiado ✓'; } catch { b.textContent = 'Copia a mano'; }
+    setTimeout(() => b.textContent = o, 1500);
+  },
+  f: el => {
+    const f = el.files && el.files[0]; if (!f) return;
+    if (!/^image\//.test(f.type)) { g('gmsg').textContent = 'Elige una imagen (captura del recibo).'; return; }
+    file = f; g('gmsg').textContent = '';
+    const p = g('mprev'); p.src = URL.createObjectURL(f); p.hidden = false;
+  }
+};
+
+/* USDT sigue igual (paga con saldo). CUP y móvil: pedido con recibo. */
+const order0 = window.order;
+window.order = async () => {
+  if (PM === 'usdt') return order0();
+  const msg = g('gmsg'), pid = g('pid').value.trim();
+  if (!pid || sel === null) { msg.textContent = 'Escribe tu ID y elige un paquete.'; return; }
+  const p = pkgs[sel];
+  if (pr(p) == null) { msg.textContent = 'Ese paquete no tiene precio en este método.'; return; }
+  if (!file) { msg.textContent = 'Adjunta la captura del recibo.'; return; }
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { g('game').close(); g('login').showModal(); return; }
+  if (busy) return;
+  busy = true; msg.textContent = 'Subiendo recibo…';
+  try {
+    const blob = await shrink(file), path = session.user.id + '/PED-' + Date.now() + '.jpg';
+    const up = await sb.storage.from('recibos').upload(path, blob, { contentType: 'image/jpeg' });
+    if (up.error) throw up.error;
+    const url = sb.storage.from('recibos').getPublicUrl(path).data.publicUrl;
+    const { error } = await sb.from('manual_orders').insert({ game_slug: cur[0], package_name: p.name, player_id: pid, method: PM, receipt_url: url });
+    if (error) throw error;
+    file = null; g('mprev').hidden = true; g('mfile').value = '';
+    msg.innerHTML = `✅ Pedido enviado: <b>${esc(p.name)}</b> (${show(pr(p))}). Revisaremos tu recibo y lo entregamos. Si tarda, escríbenos por <a href="${WHATSAPP}" target="_blank" rel="noopener" style="color:var(--ac)">WhatsApp</a>.`;
+  } catch (e) {
+    const t = String((e && e.message) || e);
+    msg.textContent = /relation|schema|bucket|policy|not found/i.test(t) ? 'Falta ejecutar precios-metodos.sql en Supabase. ' + t : 'No se pudo enviar: ' + t;
+  }
+  busy = false;
+};
+
+/* ---------- Panel admin: editor de precios y pedidos CUP/Móvil ---------- */
+document.body.insertAdjacentHTML('beforeend', '<button class="adb" id="prb" hidden>💲 Precios</button>');
+const dlg = document.createElement('dialog'); dlg.className = 'adp'; document.body.append(dlg);
+let TAB = 'pr', G = 'free-fire', ROWS = [], FST = 'pending';
+
+async function loadAd() {
+  const gs = GAMES.map(x => `<option value="${x[0]}" ${x[0] === G ? 'selected' : ''}>${esc(x[1])}</option>`).join('');
+  dlg.innerHTML = `<div class="adh"><h2>💲 Precios</h2><button class="adx" data-x="1" aria-label="Cerrar">✕</button></div>
+<div class="adt"><button data-t="pr" class="${TAB === 'pr' ? 'on' : ''}">Precios</button><button data-t="mo" class="${TAB === 'mo' ? 'on' : ''}">Pedidos CUP/Móvil</button></div><div id="pbx"><p class="msg">Cargando…</p></div>`;
+  if (!dlg.open) dlg.showModal();
+  if (TAB === 'pr') return drawPr();
+  const b = g('pbx');
+  let q = sb.from('manual_orders').select('*').order('id', { ascending: false }).limit(40);
+  if (FST !== 'all') q = q.eq('status', FST);
+  const { data, error } = await q;
+  const f = [['pending', 'Pendientes'], ['completed', 'Hechos'], ['rejected', 'Rechazados'], ['all', 'Todos']];
+  b.innerHTML = `<div class="adf">${f.map(x => `<button data-f="${x[0]}" class="${FST === x[0] ? 'on' : ''}">${x[1]}</button>`).join('')}</div>` +
+    (error ? `<p class="msg">Error: ${esc(error.message)}</p>` : (data || []).map(o => {
+      const gm = (GAMES.find(x => x[0] === o.game_slug) || [])[1] || o.game_slug;
+      const st = { pending: '⏳ Pendiente', completed: '✅ Hecho', rejected: '❌ Rechazado' }[o.status];
+      return `<div class="adr"><div style="display:flex;justify-content:space-between;gap:10px"><b>#${o.id} · ${esc(gm)}</b><b>${n0(o.price)} ${M[o.method].u}</b></div>
+<small>${new Date(o.created_at).toLocaleString('es')} · ${st} · ${M[o.method].n}</small>
+<div class="kv"><span>Paquete</span><b>${esc(o.package_name)}</b></div><div class="kv"><span>ID jugador</span><b>${esc(o.player_id)}</b></div>
+${o.receipt_url ? `<a href="${esc(o.receipt_url)}" target="_blank" rel="noopener"><img src="${esc(o.receipt_url)}" alt="Recibo" loading="lazy"></a>` : ''}
+${o.status === 'pending' ? `<div class="ab"><button class="ok" data-id="${o.id}" data-s="completed">✅ Hecho</button><button class="no" data-id="${o.id}" data-s="rejected">❌ Rechazar</button></div>` : ''}</div>`;
+    }).join('') || '<p class="msg">No hay nada aquí.</p>');
+}
+
+async function drawPr() {
+  const [pk, pp] = await Promise.all([
+    sb.from('packages').select('id,name,price_usdt,sort').eq('game_slug', G).order('sort'),
+    sb.from('package_prices').select('*').eq('game_slug', G)
+  ]);
+  const has = pk.data && pk.data.length;
+  ROWS = has ? pk.data : (PRICES[G] || []).map(([name, p]) => ({ id: null, name, price_usdt: p }));
+  const val = (n, m) => { const r = (pp.data || []).find(x => x.package_name === n && x.method === m); return r ? r.price : ''; };
+  const gs = GAMES.map(x => `<option value="${x[0]}" ${x[0] === G ? 'selected' : ''}>${esc(x[1])}</option>`).join('');
+  g('pbx').innerHTML = `<label style="margin-top:12px">Juego</label><select id="pgs">${gs}</select>
+<div class="pre h"><span style="text-align:left">Paquete</span><span>USDT</span><span>CUP</span><span>Móvil</span></div>` +
+    ROWS.map((r, i) => `<div class="pre"><b>${esc(r.name)}</b>
+<input data-i="${i}" data-m="usdt" inputmode="decimal" value="${r.price_usdt ?? ''}" ${r.id ? '' : 'disabled title="Ejecuta precios.sql para editar USDT"'}>
+<input data-i="${i}" data-m="cup" inputmode="decimal" value="${val(r.name, 'cup')}" placeholder="—">
+<input data-i="${i}" data-m="movil" inputmode="decimal" value="${val(r.name, 'movil')}" placeholder="—"></div>`).join('') +
+    `<p class="msg">Deja CUP o Móvil vacío para que ese paquete no se pueda comprar con ese método.${has ? '' : ' (USDT solo lectura: aún no hay paquetes en la tabla.)'}</p>
+<div class="msg" id="pmsg"></div><button class="btn p" id="psv" style="width:100%">Guardar precios</button>`;
+}
+
+async function savePr() {
+  const m = g('pmsg'), b = g('psv'); b.disabled = true; m.textContent = 'Guardando…';
+  const num = v => { const x = parseFloat(String(v).replace(',', '.')); return isFinite(x) && x >= 0 ? x : NaN; };
+  try {
+    const up = [], del = [], us = [];
+    dlg.querySelectorAll('.pre input[data-i]').forEach(inp => {
+      const r = ROWS[+inp.dataset.i], k = inp.dataset.m, v = inp.value.trim();
+      if (k === 'usdt') { const x = num(v); if (r.id && !isNaN(x) && x !== Number(r.price_usdt)) us.push([r.id, x]); return; }
+      if (v === '') del.push([r.name, k]);
+      else { const x = num(v); if (isNaN(x)) throw new Error('Precio no válido en ' + r.name); up.push({ game_slug: G, package_name: r.name, method: k, price: x }); }
+    });
+    if (up.length) { const e = (await sb.from('package_prices').upsert(up)).error; if (e) throw e; }
+    for (const [n, k] of del) { const e = (await sb.from('package_prices').delete().eq('game_slug', G).eq('package_name', n).eq('method', k)).error; if (e) throw e; }
+    for (const [id, x] of us) { const e = (await sb.from('packages').update({ price_usdt: x }).eq('id', id)).error; if (e) throw e; }
+    m.textContent = '✅ Precios guardados.';
+  } catch (e) { m.textContent = 'Error: ' + (e.message || e); }
+  b.disabled = false;
+}
+
+dlg.addEventListener('change', e => { if (e.target.id === 'pgs') { G = e.target.value; drawPr(); } });
+dlg.addEventListener('click', async e => {
+  const b = e.target.closest('button'); if (!b) return;
+  if (b.dataset.x) return dlg.close();
+  if (b.dataset.t) { TAB = b.dataset.t; return loadAd(); }
+  if (b.dataset.f) { FST = b.dataset.f; return loadAd(); }
+  if (b.id === 'psv') return savePr();
+  if (b.dataset.id) {
+    if (!confirm((b.dataset.s === 'completed' ? 'Marcar como HECHO' : 'RECHAZAR') + ' el pedido #' + b.dataset.id + '?')) return;
+    const { error } = await sb.from('manual_orders').update({ status: b.dataset.s }).eq('id', +b.dataset.id);
+    if (error) alert(error.message);
+    loadAd();
+  }
+});
+g('prb').addEventListener('click', loadAd);
+
+async function check() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { g('prb').hidden = true; return; }
+  const { data } = await sb.rpc('is_admin');
+  g('prb').hidden = data !== true;
+}
+check();
+sb.auth.onAuthStateChange(() => setTimeout(check, 0));
+})();
+</script> 
 </body>
 </html>
