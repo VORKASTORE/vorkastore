@@ -5699,5 +5699,233 @@ check();
 sb.auth.onAuthStateChange(() => setTimeout(check, 0));
 })();
 </script>
+  <script>
+/* VORKASTORE · Imágenes editables (solo admin): toca + o ✎ en cualquier imagen, elige una foto y se cambia para todos.
+   PEGAR justo antes de </body>, DEBAJO del script de precios v2. Antes ejecuta imagenes-editables.sql en Supabase. */
+(() => {
+const g = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const hash = s => { let h = 5381; for (let i = 0; i < s.length; i++) h = ((h << 5) + h + s.charCodeAt(i)) | 0; return (h >>> 0).toString(36); };
+/* Fondos que también se pueden cambiar: [selector, nombre] */
+const BGS = [['.hero', 'hero'], ['.wlc', 'bienvenida'], ['.fgcard', 'granja']];
+
+let IMGS = {}, ADM = false, EDIT = false, KEY = null, busy = false, rt = null;
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+.ib{display:none;position:absolute;top:6px;right:6px;z-index:6;flex-direction:column;gap:4px}
+body.imgedit .ib{display:flex}
+.ib b{width:24px;height:24px;border-radius:50%;display:grid;place-items:center;background:#000d;border:1px solid #ffffffb0;color:#fff;font:800 14px/1 Montserrat,sans-serif;cursor:pointer}
+.ib b.x{background:#b8321f}
+.pk button.hasim{display:flex;align-items:center;gap:12px}
+.pkim{position:relative;flex:none;width:58px;height:58px;border-radius:14px;display:grid;place-items:center;background:#16161a;overflow:hidden;font-size:26px}
+.pkim img{width:100%;height:100%;object-fit:contain}
+.pkim em{font-style:normal}
+.pkt{min-width:0;flex:1}
+.gth{display:flex;align-items:center;gap:12px;margin-bottom:6px}
+.gim{position:relative;flex:none}
+#gimg{display:block;width:56px;height:56px;border-radius:14px;object-fit:cover;background:#16161a}
+#gimg:not([src]){display:none}
+body.imgedit #gimg:not([src]){display:block;border:1px dashed #ffffff66}
+#pkdefw{display:flex;gap:8px;margin-bottom:8px}
+#pkdefw[hidden]{display:none}
+#pkdefw .btn{font-size:12px;padding:10px 12px}
+.ikt{position:fixed;left:50%;bottom:calc(env(safe-area-inset-bottom) + 90px);transform:translateX(-50%);z-index:99999;max-width:90vw;padding:12px 16px;border-radius:14px;background:#000e;border:1px solid #ffffff44;color:#fff;font:700 13px Montserrat,sans-serif;text-align:center}
+</style>`);
+document.body.insertAdjacentHTML('beforeend', '<input type="file" id="ikf" accept="image/*" hidden>');
+
+const toast = m => {
+  const d = document.createElement('div'); d.className = 'ikt'; d.textContent = m;
+  (document.querySelector('dialog[open]') || document.body).append(d);
+  setTimeout(() => d.remove(), 2600);
+};
+
+/* ---------- Aplicar imágenes guardadas ---------- */
+const skip = im => !!im.closest('.adp,.ib,#pyv,dialog.tyd,#adbar,.pkim') || /^blob:/.test(im.getAttribute('src') || '');
+function restore(im) {
+  const s = im.dataset.slug;
+  if (s && im.closest('.tile') && typeof urls === 'function') {
+    im.dataset.i = 0; im.setAttribute('onerror', "nextImg(this,'" + s + "')"); im.src = urls(s)[0];
+  } else if (im.dataset.o) im.src = im.dataset.o;
+  else im.removeAttribute('src');
+}
+function badge(par, k, ov, has) {
+  const h = (ov ? 1 : 0) + '' + (has ? 1 : 0);
+  const old = [...par.children].find(c => c.classList && c.classList.contains('ib') && c.dataset.k === k);
+  if (old && old.dataset.h === h) return;
+  if (old) old.remove();
+  if (getComputedStyle(par).position === 'static') par.style.position = 'relative';
+  par.insertAdjacentHTML('beforeend', badgeHtml(k, ov, has, h));
+}
+const badgeHtml = (k, ov, has, h) => `<span class="ib" data-k="${esc(k)}" data-h="${h || ((ov ? 1 : 0) + '' + (has ? 1 : 0))}"><b class="e" title="Cambiar imagen">${has ? '✎' : '+'}</b>${ov ? '<b class="x" title="Quitar y volver a la original">✕</b>' : ''}</span>`;
+
+function updDef() {
+  let w = g('pkdefw');
+  if (!w && g('pk')) { w = document.createElement('div'); w.id = 'pkdefw'; w.hidden = true; g('pk').before(w); }
+  if (!w) return;
+  w.hidden = !(ADM && EDIT);
+  if (typeof cur === 'undefined' || !cur) return;
+  const has = !!IMGS['pkgdef:' + cur[0]];
+  w.innerHTML = `<button type="button" class="btn" id="pkdef" style="flex:1">🖼 Imagen para todos los paquetes de este juego</button>${has ? '<button type="button" class="btn" id="pkdefx" aria-label="Quitar">✕</button>' : ''}`;
+}
+
+function rescan(force) {
+  /* un <img> en cada cuadro de juego (aunque no tenga foto) */
+  document.querySelectorAll('#games .tile').forEach((t, i) => {
+    const s = GAMES[i] && GAMES[i][0]; if (!s) return;
+    let im = t.querySelector('img');
+    if (!im) { im = document.createElement('img'); im.alt = ''; t.prepend(im); }
+    im.dataset.ik = 'game:' + s; im.dataset.slug = s;
+  });
+  document.querySelectorAll('img').forEach(im => {
+    if (skip(im)) return;
+    if (im.dataset.o === undefined) im.dataset.o = im.getAttribute('src') || '';
+    if (!im.dataset.ik && !im.dataset.o) return;
+    const k = im.dataset.ik || ('src:' + hash(im.dataset.o)), url = IMGS[k];
+    if (url) { if (im.dataset.ov !== url) { im.dataset.ov = url; im.removeAttribute('onerror'); im.src = url; } }
+    else if (im.dataset.ov) { delete im.dataset.ov; restore(im); }
+    if (ADM) badge(im.parentNode, k, !!url, !!im.getAttribute('src'));
+  });
+  BGS.forEach(([sel, name]) => {
+    const el = document.querySelector(sel); if (!el) return;
+    const k = 'bg:' + name, url = IMGS[k];
+    if (url) { if (el.dataset.bgov !== url) { el.dataset.bgov = url; el.style.background = `linear-gradient(#000000a8,#000000a8),url("${url}") center/cover`; } }
+    else if (el.dataset.bgov) { delete el.dataset.bgov; el.style.background = ''; }
+    if (ADM) badge(el, k, !!url, !!url);
+  });
+  if (!ADM) document.querySelectorAll('.ib').forEach(b => b.remove());
+  if (force) {
+    updDef();
+    if (g('game') && g('game').open && typeof drawPk === 'function' && typeof pkgs !== 'undefined' && pkgs.length) drawPk();
+  }
+}
+
+/* ---------- Ventana del juego: imagen junto al título ---------- */
+function ensureGimg(s) {
+  const h = g('gt'); if (!h) return;
+  let gi = g('gimg');
+  if (!gi) {
+    const w = document.createElement('div'); w.className = 'gth';
+    const gm = document.createElement('span'); gm.className = 'gim';
+    gi = document.createElement('img'); gi.id = 'gimg'; gi.alt = '';
+    gm.append(gi); h.before(w); w.append(gm, h);
+  }
+  const i = GAMES.findIndex(x => x[0] === s), tile = document.querySelectorAll('#games .tile')[i];
+  const ti = tile && tile.querySelector('img');
+  gi.dataset.ik = 'game:' + s;
+  gi.dataset.o = ti && !ti.dataset.ov && ti.getAttribute('src') ? ti.src : '';
+  delete gi.dataset.ov;
+  if (gi.dataset.o) gi.src = gi.dataset.o; else gi.removeAttribute('src');
+}
+const open0 = window.openGame;
+window.openGame = async s => { await open0(s); ensureGimg(s); rescan(true); };
+
+/* ---------- Paquetes con imagen (como en tus capturas) ---------- */
+function decoratePk() {
+  const box = g('pk');
+  if (!box || typeof pkgs === 'undefined' || typeof cur === 'undefined' || !cur) return;
+  const s = cur[0];
+  [...box.children].forEach((b, i) => {
+    const p = pkgs[i]; if (!p || b.querySelector('.pkim')) return;
+    const k = 'pkg:' + s + '|' + p.name, own = IMGS[k], url = own || IMGS['pkgdef:' + s];
+    if (!url && !(ADM && EDIT)) return;
+    const inner = b.innerHTML;
+    b.innerHTML = `<span class="pkim">${url ? `<img src="${esc(url)}" alt="">` : '<em>💎</em>'}${ADM ? badgeHtml(k, !!own, !!url) : ''}</span><span class="pkt">${inner}</span>`;
+    b.classList.add('hasim');
+  });
+}
+const d0 = window.drawPk;
+window.drawPk = () => { d0(); decoratePk(); };
+
+/* ---------- Subir / quitar ---------- */
+const shrink = f => new Promise((ok, no) => {
+  const img = new Image(), u = URL.createObjectURL(f);
+  img.onload = () => {
+    const k = Math.min(1, 900 / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+    const png = /png|webp|gif/.test(f.type);   /* conserva transparencia (diamantes sin fondo) */
+    c.toBlob(b => b ? ok({ b, ext: png ? 'png' : 'jpg', t: png ? 'image/png' : 'image/jpeg' }) : no(new Error('No se pudo procesar la imagen')), png ? 'image/png' : 'image/jpeg', .88);
+  };
+  img.onerror = () => no(new Error('No se pudo leer la imagen'));
+  img.src = u;
+});
+async function save(k, f) {
+  if (busy) return;
+  busy = true; toast('Subiendo imagen…');
+  try {
+    const { b, ext, t } = await shrink(f), path = 'site/' + hash(k) + '-' + Date.now() + '.' + ext;
+    const up = await sb.storage.from('imagenes').upload(path, b, { contentType: t });
+    if (up.error) throw up.error;
+    const url = sb.storage.from('imagenes').getPublicUrl(path).data.publicUrl;
+    const { error } = await sb.from('site_images').upsert({ key: k, url, updated_at: new Date().toISOString() });
+    if (error) throw error;
+    IMGS[k] = url; rescan(true); toast('✅ Imagen actualizada');
+  } catch (e) {
+    const m = String((e && e.message) || e);
+    toast(/relation|bucket|policy|not found|schema/i.test(m) ? 'Falta ejecutar imagenes-editables.sql en Supabase.' : 'Error: ' + m);
+  }
+  busy = false;
+}
+async function reset(k) {
+  if (!confirm('¿Quitar esta imagen y volver a la original?')) return;
+  const { error } = await sb.from('site_images').delete().eq('key', k);
+  if (error) { toast('Error: ' + error.message); return; }
+  delete IMGS[k]; rescan(true); toast('Imagen original restaurada');
+}
+const pick = k => { KEY = k; const f = g('ikf'); f.value = ''; f.click(); };
+g('ikf').addEventListener('change', e => { const f = e.target.files && e.target.files[0]; if (f && KEY) save(KEY, f); });
+
+/* Los botones + ✎ ✕ no activan el botón/enlace que los contiene */
+document.addEventListener('click', e => {
+  const t = e.target.closest ? e.target : null; if (!t) return;
+  const bt = t.closest('.ib b');
+  if (bt) {
+    e.preventDefault(); e.stopPropagation();
+    const k = bt.parentNode.dataset.k;
+    return bt.classList.contains('x') ? reset(k) : pick(k);
+  }
+  const d = t.closest('#pkdef,#pkdefx');
+  if (d && typeof cur !== 'undefined' && cur) {
+    e.preventDefault(); e.stopPropagation();
+    return d.id === 'pkdef' ? pick('pkgdef:' + cur[0]) : reset('pkgdef:' + cur[0]);
+  }
+}, true);
+
+/* ---------- Botón de la barra de admin ---------- */
+let bar = g('adbar');
+if (!bar) { bar = document.createElement('div'); bar.id = 'adbar'; bar.hidden = true; bar.style.cssText = 'display:flex;gap:8px;margin:12px 0 0'; document.querySelector('main').prepend(bar); }
+bar.insertAdjacentHTML('beforeend', '<button class="adb" id="imb" hidden style="position:static;flex:none;padding:10px 14px;font-size:13px">🖼 Editar imágenes</button>');
+const imb = g('imb');
+const edit = on => {
+  EDIT = on; document.body.classList.toggle('imgedit', on);
+  imb.textContent = on ? '✅ Terminar edición' : '🖼 Editar imágenes';
+  rescan(true);
+};
+imb.addEventListener('click', () => edit(!EDIT));
+
+async function chk() {
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) ADM = false;
+    else { const { data } = await sb.rpc('is_admin'); ADM = data === true; }
+  } catch (e) { ADM = false; }
+  imb.hidden = !ADM;
+  const h = [...bar.children].every(x => x.hidden); if (bar.hidden !== h) bar.hidden = h;
+  if (!ADM && EDIT) edit(false); else rescan(true);
+}
+
+/* ---------- Arranque ---------- */
+(async () => {
+  try {
+    const { data } = await sb.from('site_images').select('key,url');
+    (data || []).forEach(r => { IMGS[r.key] = r.url; });
+  } catch (e) {}
+  rescan(true);
+  chk();
+})();
+sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
+new MutationObserver(() => { clearTimeout(rt); rt = setTimeout(() => rescan(false), 250); }).observe(document.body, { childList: true, subtree: true });
+})();
+</script>
 </body>
 </html>
