@@ -6626,5 +6626,91 @@ chk();
 sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
 })();
 </script>
+  <script>
+/* VORKASTORE · ARREGLO DE PRECIOS por método (CUP / USDT / Saldo móvil).
+   PEGAR al FINAL, justo antes de </body>, debajo del último <script>.
+   Ignora los scripts viejos que pisaban drawPk, y también la región duplicada. */
+(() => {
+if (window.__vkFixPrecios) return;
+window.__vkFixPrecios = true;
+
+const h = t => String(t ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const U = { cup: 'CUP', usdt: 'USDT', movil: 'saldo móvil' };
+const n0 = x => Number(x).toLocaleString('en-US', { maximumFractionDigits: 2 });
+let PP = {}, IM = {}, rg = null;
+
+/* Método elegido: se lee del botón azul de arriba */
+const metodo = () => {
+  const b = document.querySelector('#pmx button.on');
+  return (b && b.dataset.m) || 'usdt';
+};
+
+/* Precios por método e imágenes de paquetes */
+async function cargar() {
+  try {
+    const [a, b] = await Promise.all([
+      sb.from('package_prices').select('*'),
+      sb.from('site_images').select('key,url')
+    ]);
+    PP = {};
+    (a.data || []).forEach(r => { PP[r.game_slug + '|' + r.package_name + '|' + r.method] = Number(r.price); });
+    IM = {};
+    (b.data || []).forEach(r => { IM[r.key] = r.url; });
+  } catch (e) {}
+}
+
+const precio = p => {
+  const m = metodo();
+  if (m === 'usdt') return p.price_usdt == null ? null : Number(p.price_usdt);
+  const v = PP[cur[0] + '|' + p.name + '|' + m];
+  return v == null ? null : v;
+};
+const texto = v => v == null ? 'Sin precio' : (metodo() === 'usdt' ? fmt(v) : n0(v)) + ' ' + U[metodo()];
+
+/* Selector de región propio (quita los duplicados de los scripts viejos) */
+document.querySelectorAll('#rgl,#rgn').forEach(e => e.remove());
+const lab = [...document.querySelectorAll('#game label')].find(l => l.textContent.trim() === 'Paquete') || document.getElementById('pk');
+lab.insertAdjacentHTML('beforebegin',
+  '<label id="vkrl" style="display:none">Región</label><div class="pk" id="vkrn" style="display:none"></div>');
+const regiones = () => [...new Set(pkgs.map(p => p.region).filter(Boolean))];
+window.vkReg = i => { rg = regiones()[i]; sel = null; window.drawPk(); };
+
+/* Dibujo de paquetes: precio según el método elegido */
+window.drawPk = function () {
+  const R = regiones(), rgn = document.getElementById('vkrn'), rgl = document.getElementById('vkrl');
+  if (rgn && rgl) {
+    if (R.length > 1) {
+      if (!R.includes(rg)) rg = R[0];
+      rgl.style.display = rgn.style.display = '';
+      rgn.innerHTML = R.map((r, i) => `<button type="button" class="${r === rg ? 'on' : ''}" onclick="vkReg(${i})">${h(r)}</button>`).join('');
+    } else {
+      rg = null;
+      rgl.style.display = rgn.style.display = 'none';
+    }
+  }
+  const def = IM['pkgdef:' + cur[0]];
+  document.getElementById('pk').innerHTML = pkgs.map((p, i) => {
+    if (rg && p.region !== rg) return '';
+    const v = precio(p), url = IM['pkg:' + cur[0] + '|' + p.name] || def;
+    const im = url ? `<span class="pkim"><img src="${h(url)}" alt=""></span>` : '';
+    return `<button type="button" class="${sel === i ? 'on' : ''}${v == null ? ' off' : ''}${url ? ' hasim' : ''}" ${v == null ? '' : `onclick="sel=${i};drawPk()"`}>${im}<span class="pkt">${h(p.name)}<small class="pp">${texto(v)}</small></span></button>`;
+  }).join('');
+  const bt = document.querySelector('#game .row .btn.p');
+  if (bt) bt.textContent = metodo() === 'usdt' ? 'Crear pedido' : 'Continuar →';
+  const gb = document.getElementById('gbal');
+  if (gb) gb.hidden = metodo() !== 'usdt';
+};
+
+/* Al abrir un juego: carga precios y vuelve a dibujar */
+const og = window.openGame;
+window.openGame = async function (slug) {
+  await cargar();
+  rg = null;
+  const r = await og.apply(this, arguments);
+  window.drawPk();
+  return r;
+};
+})();
+</script>
 </body>
 </html>
