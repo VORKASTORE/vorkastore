@@ -6282,5 +6282,110 @@ chk();
 sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
 })();
 </script>
+  <script>
+/* VORKASTORE · Compra USDT automática (lvlkey) + selector de región + Roblox manual + botón admin "Catálogo lvlkey" (v3).
+   PEGAR justo antes de </body>, DEBAJO de todos los demás scripts. */
+/* ---- Selector de región en la ventana de cada juego ---- */
+(() => {
+  if (typeof window.drawPk !== 'function' || typeof window.openGame !== 'function') return;
+  const pkEl = document.getElementById('pk');
+  if (!pkEl) return;
+  const lab = pkEl.previousElementSibling;
+  (lab && lab.tagName === 'LABEL' ? lab : pkEl).insertAdjacentHTML('beforebegin',
+    '<label id="rgl" hidden>Región</label><div class="pk" id="rgn" hidden></div>');
+  let rg = null, esRb = false;
+  const notaRb = r => 'Tarjeta de Roblox' + (r ? ' (' + r + ')' : '') + '. Escribe tu WhatsApp o correo: te enviamos el código ahí y lo canjeas en roblox.com/redeem.';
+  const h = t => String(t).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+  const regiones = () => { try { return [...new Set(pkgs.map(p => p.region).filter(Boolean))]; } catch (e) { return []; } };
+  const og = window.openGame;
+  window.openGame = function (slug) {
+    rg = null; esRb = slug === 'roblox';
+    const lb = document.querySelector('label[for="pid"]'), pid = document.getElementById('pid');
+    if (lb) lb.textContent = esRb ? 'Tu WhatsApp o correo (aquí te enviamos el código)' : 'ID de jugador';
+    if (pid) { pid.placeholder = esRb ? 'WhatsApp o correo' : 'Tu ID del juego'; pid.inputMode = esRb ? 'text' : 'numeric'; }
+    return Promise.resolve(og.apply(this, arguments)).then(() => {
+      const n = document.getElementById('gnote');
+      if (esRb && n && regiones().length < 2) { n.textContent = notaRb(''); n.hidden = false; }
+    });
+  };
+  window.vkRegion = i => { rg = regiones()[i]; sel = null; window.drawPk(); };
+  window.drawPk = function () {
+    const R = regiones(), rgn = document.getElementById('rgn'), rgl = document.getElementById('rgl');
+    if (R.length > 1) {
+      if (!R.includes(rg)) rg = R[0];
+      rgl.hidden = rgn.hidden = false;
+      rgn.innerHTML = R.map((r, i) => `<button type="button" class="${r === rg ? 'on' : ''}" onclick="vkRegion(${i})">${h(r)}</button>`).join('');
+      const n = document.getElementById('gnote');
+      if (n) { n.textContent = esRb ? notaRb(rg) : 'Región ' + rg + '. Selecciona tu oferta e introduce el ID de la cuenta donde deseas recibir tu recarga.'; n.hidden = false; }
+    } else { rg = null; rgl.hidden = rgn.hidden = true; }
+    document.getElementById('pk').innerHTML = pkgs.map((p, i) => (!rg || p.region === rg)
+      ? `<button type="button" class="${sel === i ? 'on' : ''}" onclick="sel=${i};drawPk()">${p.name}<small>${typeof price === 'function' ? price(p) : p.price_usdt}</small></button>`
+      : '').join('');
+  };
+})();
+
+(() => {
+const rpc0 = sb.rpc.bind(sb);
+
+/* Cuando la tienda llama a place_order, pasa por la función comprar-usdt (cobra y entrega sola) */
+sb.rpc = (name, args) => {
+  if (name !== 'place_order') return rpc0(name, args);
+  return (async () => {
+    try {
+      const { data, error } = await sb.functions.invoke('comprar-usdt', {
+        body: { game: args.p_game, package: args.p_package, player: args.p_player }
+      });
+      if (error) {
+        if (error.context && error.context.status === 404) return rpc0(name, args); /* función aún no instalada */
+        return { data: null, error: { message: 'No se pudo completar la compra. Revisa tu saldo y tus pedidos antes de reintentar.' } };
+      }
+      if (!data || data.ok === false) return { data: null, error: { message: (data && data.error) || 'No se pudo completar la compra.' } };
+      return { data, error: null };
+    } catch (e) {
+      return { data: null, error: { message: 'Sin conexión. Revisa tu saldo y tus pedidos antes de reintentar.' } };
+    }
+  })();
+};
+
+/* ---- Botón admin: Catálogo lvlkey ---- */
+const bar = document.getElementById('adbar');
+if (!bar) return;
+bar.insertAdjacentHTML('beforeend', '<button class="adb" id="lvc" hidden style="position:static;flex:none;padding:10px 14px;font-size:13px">🔎 Catálogo lvlkey</button>');
+document.body.insertAdjacentHTML('beforeend', `<div id="lvo" style="position:fixed;inset:0;z-index:99999;background:#000d;display:none;padding:16px;overflow:auto">
+<div style="max-width:520px;margin:auto;background:#111;border:1px solid #333;border-radius:16px;padding:14px;color:#fff;font:13px Montserrat,sans-serif">
+<b>Catálogo lvlkey</b>
+<div style="display:flex;gap:6px;margin:10px 0"><input id="lvq" value="free fire" placeholder="juego" style="flex:1"><button id="lvb1" class="btn">Buscar</button></div>
+<div style="display:flex;gap:6px;margin:10px 0"><input id="lvk" placeholder="category_id" style="flex:1"><input id="lvg" value="free-fire" style="width:100px"><button id="lvb2" class="btn">Ver</button></div>
+<div style="display:flex;gap:6px;margin:10px 0"><input id="lvr" placeholder="región nueva (vacío = enlazar los que ya tienes)" style="flex:1"><input id="lvm" value="8" inputmode="decimal" title="margen %" style="width:60px"></div>
+<textarea id="lvt" readonly style="width:100%;height:340px;background:#000;color:#9f9;font:12px ui-monospace,monospace"></textarea>
+<div style="display:flex;gap:6px;margin-top:8px"><button id="lvp" class="btn" style="flex:1">Copiar</button><button id="lvx" class="btn" style="flex:1">Cerrar</button></div>
+</div></div>`);
+const g = id => document.getElementById(id), btn = g('lvc'), box = g('lvo'), txt = g('lvt');
+const call = async body => {
+  txt.value = 'Cargando…';
+  try {
+    const { data, error } = await sb.functions.invoke('comprar-usdt', { body: Object.assign({ accion: 'catalogo' }, body) });
+    txt.value = error ? 'Error: la función comprar-usdt no responde (¿ya la instalaste y pusiste LVLKEY_API_KEY?)' : (data.texto || data.error || 'Sin datos');
+  } catch (e) { txt.value = 'Error: ' + e.message; }
+};
+btn.addEventListener('click', () => { box.style.display = 'block'; });
+g('lvx').addEventListener('click', () => { box.style.display = 'none'; });
+g('lvb1').addEventListener('click', () => call({ q: g('lvq').value }));
+g('lvb2').addEventListener('click', () => call({ cat: g('lvk').value, game: g('lvg').value, region: g('lvr').value, margen: g('lvm').value }));
+g('lvp').addEventListener('click', async () => { try { await navigator.clipboard.writeText(txt.value); g('lvp').textContent = 'Copiado ✓'; setTimeout(() => g('lvp').textContent = 'Copiar', 1500); } catch (e) {} });
+
+async function chk() {
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { btn.hidden = true; return; }
+    const { data } = await rpc0('is_admin');
+    btn.hidden = data !== true;
+    if (!btn.hidden) bar.hidden = false;
+  } catch (e) { btn.hidden = true; }
+}
+chk();
+sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
+})();
+</script>
 </body>
 </html>
