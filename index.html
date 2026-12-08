@@ -7631,5 +7631,138 @@ setInterval(paint, 1200);   /* recoge juegos nuevos y cuando se confirma que ere
 })();
 })();
 </script>
+  <!-- VORKASTORE · Notificaciones del teléfono + iconos de la barra inferior.
+     1) En el <head> de index.html añade:  <link rel="manifest" href="manifest.json">
+     2) Pega TODO este bloque al FINAL, justo antes de </body>, debajo de los demás <script>. -->
+<script>
+(() => {
+if (window.__vkPush) return; window.__vkPush = true;
+const VAPID = 'BDdoDwD6dShDZIlyWqGoPeIxlvLXHPYWuz0PErHS2Nkn6SJcyZ9lfWuBB4TIH6mr6smb2flHBdLbi_tr2dCKde0';  /* clave PÚBLICA: puede ir aquí */
+const q = s => document.querySelector(s);
+
+if (!q('link[rel=manifest]')) document.head.insertAdjacentHTML('beforeend', '<link rel="manifest" href="manifest.json">');
+
+/* ---------- Barra inferior bonita ---------- */
+document.head.insertAdjacentHTML('beforeend', `<style>
+body{padding-bottom:104px}
+.tab{left:10px!important;right:10px!important;bottom:calc(env(safe-area-inset-bottom) + 8px)!important;gap:4px;padding:6px!important;border:1px solid #232846!important;border-radius:30px;background:rgba(14,16,30,.92)!important;backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px)}
+.tab a{display:flex!important;flex-direction:column;align-items:center;gap:5px;padding:10px 0 9px!important;border-radius:24px;color:#7b819c!important;font:800 13px Montserrat,sans-serif!important;transition:background .2s,color .2s,transform .15s}
+.tab a span{display:block;line-height:0}
+.tab a svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.tab a.on{background:#1c2340;color:#fff!important}
+a.sup{bottom:112px}
+</style>`);
+const IC = {
+  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  game: '<line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258A4 4 0 0 0 17.32 5z"/>',
+  wallet: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+  doc: '<path d="M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7z"/><path d="M14 2v4a2 2 0 0 0 2 2h4"/><path d="M10 9H8"/><path d="M16 13H8"/><path d="M16 17H8"/>'
+};
+let tbOn = 0, tbT = null;
+const setOn = i => document.querySelectorAll('.tab a').forEach((a, k) => a.classList.toggle('on', k === i));
+const base = () => setOn(document.body.classList.contains('cg-on') ? 1 : 0);
+const icons = () => {
+  const tb = [...document.querySelectorAll('.tab a')];
+  if (tb.length !== 4) return;
+  [['home', 'Inicio'], ['game', 'Recargar'], ['wallet', 'Depositar'], ['doc', 'Pedidos']].forEach((x, i) => {
+    tb[i].innerHTML = `<span><svg viewBox="0 0 24 24" aria-hidden="true">${IC[x[0]]}</svg></span>${x[1]}`;
+  });
+  base();
+};
+const tabEl = q('.tab');
+if (tabEl) {
+  tabEl.addEventListener('click', e => {
+    const a = e.target.closest('a'); if (!a) return;
+    const i = [...tabEl.children].indexOf(a);
+    setOn(i); clearTimeout(tbT);
+    if (i > 1) tbT = setTimeout(base, 1200);   /* Depositar / Pedidos abren ventanas: se resalta un momento */
+  });
+  new MutationObserver(base).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+}
+const goIcons = () => { setTimeout(icons, 0); setTimeout(() => { if (!q('.tab a svg')) icons(); }, 1500); };
+if (document.readyState === 'loading') addEventListener('DOMContentLoaded', goIcons); else goIcons();
+
+/* ---------- Notificaciones del teléfono ---------- */
+const supported = 'serviceWorker' in navigator && 'PushManager' in window && 'Notification' in window;
+const ios = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+const standalone = matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+const key = s => { const r = atob((s + '='.repeat((4 - s.length % 4) % 4)).replace(/-/g, '+').replace(/_/g, '/')); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
+const getSub = async () => { try { const r = await navigator.serviceWorker.getRegistration(); return r ? await r.pushManager.getSubscription() : null; } catch (e) { return null; } };
+const say = t => { const e = q('#pshm'); if (e) e.textContent = t; };
+
+async function state() {
+  if (ios && !standalone) return 'ios';
+  if (!supported) return 'no';
+  if (Notification.permission === 'denied') return 'denied';
+  return (Notification.permission === 'granted' && await getSub()) ? 'on' : 'off';
+}
+async function draw() {
+  const box = q('#pshc'); if (!box) return;
+  const s = await state();
+  const T = {
+    on: ['Notificaciones del teléfono activadas', 'Te avisaremos cuando acrediten tu depósito o completen tu pedido. Ya no tendrás que entrar para saber si hubo cambios.', '<button class="gb r" id="pshoff">Desactivar</button>'],
+    off: ['Activa las notificaciones del teléfono', 'Actívalas para saber cuándo acrediten tu depósito, completen tu pedido o recibas un mensaje.', '<button class="gb p" id="pshon">Activar notificaciones</button>'],
+    denied: ['Notificaciones bloqueadas', 'Las bloqueaste en tu teléfono. Actívalas en Ajustes > Notificaciones (o en los permisos del sitio) y vuelve aquí.', ''],
+    ios: ['Instala VORKASTORE en tu iPhone', 'En iPhone las notificaciones solo funcionan con la web instalada: en Safari toca Compartir ⬆️ > «Añadir a pantalla de inicio», abre VORKASTORE desde ese icono y activa aquí.', ''],
+    no: ['Tu navegador no permite notificaciones', 'Prueba con Chrome o Safari actualizado.', '']
+  }[s];
+  box.innerHTML = `<div class="gc" style="margin-top:12px"><div style="display:flex;gap:12px;align-items:flex-start"><span style="font-size:30px">🔔</span><div><b style="word-break:normal">${T[0]}</b><small style="margin-top:4px">${T[1]}</small></div></div>${T[2]}<div class="gm2" id="pshm"></div><small style="margin-top:8px">Las notificaciones dentro de VORKASTORE seguirán apareciendo aunque no actives los avisos del teléfono.</small></div>`;
+}
+async function enable() {
+  try {
+    const perm = await Notification.requestPermission();   /* primero, dentro del toque del usuario */
+    if (perm !== 'granted') { await draw(); return; }
+    const { data: { session } } = await sb.auth.getSession();
+    if (!session) { say('Inicia sesión primero.'); return; }
+    say('Activando…');
+    const reg = await navigator.serviceWorker.register('sw.js');
+    await navigator.serviceWorker.ready;
+    const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: key(VAPID) });
+    const { error } = await sb.rpc('push_save', { p_endpoint: sub.endpoint, p_sub: sub.toJSON() });
+    if (error) throw error;
+    await draw(); say('✅ Notificaciones del teléfono activadas.');
+  } catch (e) { say('No se pudo activar: ' + (e.message || e)); }
+}
+async function disable() {
+  try {
+    const s = await getSub();
+    if (s) { await sb.rpc('push_remove', { p_endpoint: s.endpoint }); await s.unsubscribe(); }
+    await draw(); say('Notificaciones desactivadas.');
+  } catch (e) { say('No se pudo desactivar: ' + (e.message || e)); }
+}
+document.addEventListener('click', e => {
+  if (e.target.closest('#pshon')) enable();
+  else if (e.target.closest('#pshoff')) disable();
+});
+
+/* La tarjeta aparece sola arriba de la ventana "Notificaciones" */
+const hook = () => {
+  const d = q('dialog.gm'); if (!d) return false;
+  new MutationObserver(() => {
+    const h = d.querySelector('.gh h2');
+    if (d.open && h && h.textContent.trim() === 'Notificaciones' && !d.querySelector('#pshc')) {
+      d.querySelector('.gh').insertAdjacentHTML('afterend', '<div id="pshc"></div>'); draw();
+    }
+  }).observe(d, { childList: true, subtree: true });
+  return true;
+};
+if (!hook()) setTimeout(hook, 1500);
+
+/* Al iniciar sesión se vincula este teléfono a la cuenta; al cerrar sesión se desvincula */
+sb.auth.onAuthStateChange(ev => {
+  if (ev !== 'SIGNED_IN') return;
+  setTimeout(async () => {
+    if (!supported || Notification.permission !== 'granted') return;
+    const s = await getSub();
+    if (s) sb.rpc('push_save', { p_endpoint: s.endpoint, p_sub: s.toJSON() });
+  }, 800);
+});
+const so = sb.auth.signOut.bind(sb.auth);
+sb.auth.signOut = async (...a) => {
+  try { const s = supported && await getSub(); if (s) await sb.rpc('push_remove', { p_endpoint: s.endpoint }); } catch (e) {}
+  return so(...a);
+};
+})();
+</script>
 </body>
 </html>
