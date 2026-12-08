@@ -7416,5 +7416,17 @@ chk();
 sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
 })();
 </script>
+  <script>
+/* VORKASTORE · Oculta el aviso "Arreglo de precios activo" */
+(() => {
+const TXT = 'Arreglo de precios activo';
+const quitar = n => {
+  if (n.nodeType === 1 && n.textContent.length < 60 && n.textContent.includes(TXT)) n.remove();
+};
+document.querySelectorAll('body > div').forEach(quitar);
+new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(quitar)))
+  .observe(document.body, { childList: true });
+})();
+</script>
 </body>
 </html>
