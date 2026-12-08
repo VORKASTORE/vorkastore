@@ -7428,5 +7428,208 @@ new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(quitar)))
   .observe(document.body, { childList: true });
 })();
 </script>
+  <script>
+/* VORKASTORE · Inicio en tarjetas (carrusel) + "Recargar" con todos los juegos + "Tarjetas digitales" al fondo.
+   PEGAR al FINAL, justo antes de </body>, debajo de todos los demás scripts. */
+(() => {
+/* ===== EDITA AQUÍ ===== */
+const ACTIVO = true;                 // false = vuelve tu inicio de antes
+const CAP = 8;                       // juegos que salen en el carrusel del inicio
+const DIGITALES = ['roblox'];        // quiénes son tarjetas digitales al empezar (luego se mueven desde la página)
+const TXT_DIG = 'Tarjetas de regalo digitales. Al completar tu compra recibes tu código.';
+/* ======================= */
+if (!ACTIVO || window.__cgCat) return;
+window.__cgCat = true;
+if (typeof sb === 'undefined' || !sb || typeof GAMES === 'undefined') return;
+const q = s => document.querySelector(s);
+const esc = s => String(s ?? '').replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+const anchor = q('#juegos');
+if (!anchor) return;
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+#juegos,#games{display:none!important}
+.tab{z-index:6}
+body.cg-on .tab a:first-child{color:var(--mu)}
+body.cg-on .tab a:nth-child(2){color:var(--ac)}
+#cghome{margin-top:26px}
+.cg-h{display:flex;align-items:flex-end;justify-content:space-between;gap:12px}
+.cg-h small{display:block;color:var(--ac);font-weight:800;letter-spacing:.25em;font-size:12px}
+.cg-h h2{margin:6px 0 0;font-size:clamp(26px,7vw,34px);line-height:1.1}
+.cg-h a{flex:none;padding-bottom:4px;color:var(--ac);font-weight:800;font-size:15px;cursor:pointer}
+.cg-t{display:flex;gap:12px;margin-top:16px;overflow-x:auto;scroll-snap-type:x mandatory;overscroll-behavior-x:contain;scrollbar-width:none;-webkit-overflow-scrolling:touch}
+.cg-t::-webkit-scrollbar{display:none}
+.cg-t .cg-card{flex:0 0 calc(50% - 6px)}
+.cg-t .cg-card:nth-child(2n+1){scroll-snap-align:start}
+.cg-dots{display:flex;justify-content:center;gap:10px;margin-top:18px}
+.cg-dots i{width:14px;height:14px;border-radius:99px;background:#2a3050;cursor:pointer;transition:width .25s,background .25s}
+.cg-dots i.on{width:46px;background:var(--ac)}
+.cg-card{position:relative;min-width:0;padding:10px;border:1px solid #252b4d;border-radius:28px;background:linear-gradient(180deg,#12152a,#0b0d1b);cursor:pointer;-webkit-tap-highlight-color:transparent}
+.cg-card.out{opacity:.6;cursor:not-allowed}
+.cg-r{display:flex;align-items:center;gap:8px}
+.cg-n{flex:1;min-width:0;min-height:44px;display:flex;align-items:center;padding:6px 14px;border:1px solid #252b4d;border-radius:18px;background:#151a33;color:#fff;font-weight:800;font-size:15px;line-height:1.15;overflow-wrap:anywhere}
+.cg-q{flex:none;width:44px;height:44px;padding:0;border-radius:14px;border:1px solid #3a4272;background:#10142a;color:#fff;font:800 20px Montserrat,sans-serif;display:grid;place-items:center;cursor:pointer}
+.cg-i{position:relative;margin-top:10px;aspect-ratio:1/1;border-radius:22px;overflow:hidden;border:1px solid #252b4d;background:linear-gradient(160deg,var(--c1),#0b0d1a 75%)}
+.cg-i img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.cg-i .ib{top:auto;bottom:8px;right:8px}
+.cg-f{position:absolute;top:8px;right:8px;z-index:2;width:44px;height:44px;padding:0;border:0;border-radius:14px;background:#1d2236cc;color:#9aa3c4;font-size:24px;display:grid;place-items:center;cursor:pointer;backdrop-filter:blur(6px)}
+.cg-f.on{color:#ffd84a}
+.cg-x{position:absolute;inset:0;z-index:1;display:grid;place-items:center;background:#000a;font-weight:800}
+.cg-m{display:block;width:100%;margin-top:10px;padding:11px 8px;border-radius:14px;border:1px dashed var(--ac);background:#1a100d;color:#ffb9a0;font:800 12px Montserrat,sans-serif;cursor:pointer}
+#cgcat{position:fixed;left:0;right:0;top:61px;bottom:0;z-index:5;overflow:auto;overscroll-behavior:contain;padding:4px 0 calc(110px + env(safe-area-inset-bottom));background:radial-gradient(520px 380px at 50% -6%,#4c5cff1c,transparent 70%),#08090f;animation:fi .25s}
+#cgcat[hidden]{display:none}
+.cg-in{max-width:1080px;margin:0 auto;padding:0 16px}
+.cg-sec{display:flex;align-items:center;gap:16px;margin:26px 0 10px}
+.cg-sec::before,.cg-sec::after{content:"";flex:1;height:1px;background:#252b4d}
+.cg-sec h2{margin:0;font-size:24px}
+.cg-p{margin:0 0 16px;text-align:center;color:var(--mu);font-size:15px;line-height:1.6}
+.cg-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(min-width:700px){
+.cg-t .cg-card{flex-basis:calc((100% - 36px)/4)}
+.cg-t .cg-card:nth-child(2n+1){scroll-snap-align:none}
+.cg-t .cg-card:nth-child(4n+1){scroll-snap-align:start}
+.cg-g{grid-template-columns:repeat(4,minmax(0,1fr))}
+}
+</style>`);
+
+let FAV = [];
+try { FAV = JSON.parse(localStorage.getItem('cg_fav')) || []; } catch (e) {}
+let DIG = {}, last = '';
+const isFav = s => FAV.includes(s);
+const isDig = s => DIG[s] !== undefined ? DIG[s] === '1' : DIGITALES.includes(s);
+const list = d => GAMES.filter(g => isDig(g[0]) === d).sort((a, b) => isFav(b[0]) - isFav(a[0]));
+const pic = s => { try { return urls(s)[0] || ''; } catch (e) { return ''; } };
+const pv = () => innerWidth >= 700 ? 4 : 2;
+
+const toast = (m, ms) => {
+  let el = document.getElementById('cgtoast');
+  if (!el) {
+    document.body.insertAdjacentHTML('beforeend', '<div id="cgtoast" style="position:fixed;left:12px;right:12px;bottom:90px;z-index:99998;max-width:480px;margin:0 auto;padding:14px;border:1px solid #444;border-radius:14px;background:#111;color:#fff;font:600 14px/1.5 Montserrat,sans-serif;text-align:center;white-space:pre-line;display:none"></div>');
+    el = document.getElementById('cgtoast');
+  }
+  el.textContent = m; el.style.display = 'block';
+  clearTimeout(el._t); el._t = setTimeout(() => { el.style.display = 'none'; }, ms || 4500);
+};
+
+const card = (g, mv) => {
+  const s = g[0], out = !!g[4];
+  return `<div class="cg-card${out ? ' out' : ''}" data-s="${esc(s)}">
+<div class="cg-r"><span class="cg-n">${esc(g[1])}</span><button type="button" class="cg-q" data-a="info" aria-label="Información">?</button></div>
+<div class="cg-i" style="--c1:${esc(g[3] || '#2e6fdb')}66"><img data-ik="game:${esc(s)}" src="${esc(pic(s))}" alt="" onerror="nextImg(this,'${esc(s)}')"><button type="button" class="cg-f${isFav(s) ? ' on' : ''}" data-a="fav" aria-label="Favorito">★</button>${out ? '<div class="cg-x">Agotado</div>' : ''}</div>
+${mv ? `<button type="button" class="cg-m" data-a="mv">${isDig(s) ? '🎮 Pasar a Juegos' : '💳 Pasar a Tarjetas digitales'}</button>` : ''}</div>`;
+};
+
+/* ---------- Inicio: carrusel ---------- */
+const home = document.createElement('section');
+home.id = 'cghome';
+anchor.before(home);
+const dots = () => {
+  const t = q('#cgtrack');
+  if (!t) return;
+  const p = Math.round(t.scrollLeft / (t.clientWidth + 12));
+  document.querySelectorAll('#cgdots i').forEach((d, i) => d.classList.toggle('on', i === p));
+};
+const renderHome = () => {
+  const old = q('#cgtrack'), sl = old ? old.scrollLeft : 0;
+  const L = list(false).slice(0, CAP), pages = Math.ceil(L.length / pv());
+  home.innerHTML = `<div class="cg-h"><div><small>CATÁLOGO</small><h2>Juegos disponibles</h2></div><a data-a="all" role="button">Ver todos →</a></div>
+<div class="cg-t" id="cgtrack">${L.map(g => card(g, false)).join('')}</div>
+<div class="cg-dots" id="cgdots">${pages > 1 ? Array.from({ length: pages }, (_, i) => `<i data-p="${i}"${i ? '' : ' class="on"'}></i>`).join('') : ''}</div>`;
+  const t = q('#cgtrack');
+  if (t) t.scrollLeft = sl;
+  dots();
+};
+home.addEventListener('scroll', dots, true);
+
+/* ---------- Recargar: todos los juegos + tarjetas digitales ---------- */
+const cat = document.createElement('div');
+cat.id = 'cgcat'; cat.hidden = true;
+document.body.append(cat);
+const renderCat = () => {
+  const adm = !!window.__vkAdmin, G = list(false), D = list(true);
+  cat.innerHTML = `<div class="cg-in">
+<div class="cg-sec"><h2>Juegos</h2></div>
+<p class="cg-p">Elige tu juego, escribe tu ID de jugador y recarga con el saldo de tu billetera.</p>
+<div class="cg-g">${G.map(g => card(g, adm)).join('')}</div>
+${D.length || adm ? `<div class="cg-sec"><h2>Tarjetas digitales</h2></div>
+<p class="cg-p">${esc(TXT_DIG)}</p>
+<div class="cg-g">${D.map(g => card(g, adm)).join('')}</div>
+${!D.length ? '<p class="cg-p">Aún no hay tarjetas digitales. Usa «Pasar a Tarjetas digitales» en cualquier juego.</p>' : ''}` : ''}
+</div>`;
+};
+const openCat = () => { renderCat(); cat.hidden = false; cat.scrollTop = 0; document.body.classList.add('cg-on'); };
+const closeCat = () => { cat.hidden = true; document.body.classList.remove('cg-on'); };
+
+/* ---------- Acciones ---------- */
+const fav = s => {
+  FAV = isFav(s) ? FAV.filter(x => x !== s) : FAV.concat(s);
+  try { localStorage.setItem('cg_fav', JSON.stringify(FAV)); } catch (e) {}
+  document.querySelectorAll('.cg-card').forEach(c => { if (c.dataset.s === s) c.querySelector('.cg-f').classList.toggle('on', isFav(s)); });
+};
+const info = s => {
+  const g = GAMES.find(x => x[0] === s);
+  if (!g) return;
+  const t = [...document.querySelectorAll('#games .tile')].find(x => (x.getAttribute('onclick') || '').includes("'" + s + "'"));
+  const sp = t && t.querySelector(':scope > span:not([class])');
+  const sub = (sp && sp.textContent.trim()) || g[2] || '';
+  const nota = (typeof NOTES !== 'undefined' && NOTES[s]) || '';
+  toast([g[1] + (sub ? ' · ' + sub : ''), nota, 'Toca la tarjeta para recargar.'].filter(Boolean).join('\n'), 6000);
+};
+const mover = async s => {
+  if (!window.__vkAdmin) return;
+  const to = !isDig(s);
+  const r = await sb.from('site_images').upsert({ key: 'dig:' + s, url: to ? '1' : '0', updated_at: new Date().toISOString() });
+  if (r.error) { toast('❌ No pude guardar: ' + r.error.message); return; }
+  DIG[s] = to ? '1' : '0';
+  paint();
+  toast(to ? '💳 Pasó a Tarjetas digitales' : '🎮 Pasó a Juegos', 2500);
+};
+const tap = e => {
+  const c = e.target.closest('.cg-card');
+  if (!c) return;
+  const s = c.dataset.s, b = e.target.closest('[data-a]'), a = b && b.dataset.a;
+  if (a === 'info') return info(s);
+  if (a === 'fav') return fav(s);
+  if (a === 'mv') return mover(s);
+  if (!c.classList.contains('out')) window.openGame(s);
+};
+home.addEventListener('click', e => {
+  const d = e.target.closest('#cgdots i');
+  if (d) { const t = q('#cgtrack'); t.scrollTo({ left: d.dataset.p * (t.clientWidth + 12), behavior: 'smooth' }); return; }
+  if (e.target.closest('[data-a="all"]')) return openCat();
+  tap(e);
+});
+cat.addEventListener('click', tap);
+
+/* "Recargar" (barra de abajo) y "Juegos" (menú de arriba) abren todos los juegos; "Inicio" lo cierra */
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('.tab a, nav.top a');
+  if (!a) return;
+  const tab = a.closest('.tab'), i = tab ? [...tab.children].indexOf(a) : -1;
+  if (i === 1 || (!tab && a.getAttribute('href') === '#juegos')) { e.preventDefault(); e.stopImmediatePropagation(); openCat(); }
+  else if (i === 0) closeCat();
+}, true);
+
+/* ---------- Arranque y actualización ---------- */
+const sig = () => GAMES.map(g => g[0] + '|' + g[1] + '|' + (g[4] ? 1 : 0) + '|' + (isDig(g[0]) ? 1 : 0)).join(';') + '|' + (window.__vkAdmin ? 'A' : '');
+function paint() {
+  const s = sig();
+  if (s === last) return;
+  last = s;
+  renderHome();
+  if (!cat.hidden) renderCat();
+}
+let lp = pv();
+addEventListener('resize', () => { if (pv() !== lp) { lp = pv(); renderHome(); } });
+paint();
+setInterval(paint, 1200);   /* recoge juegos nuevos y cuando se confirma que eres admin */
+(async () => {
+  try {
+    const { data } = await sb.from('site_images').select('key,url').like('key', 'dig:%');
+    (data || []).forEach(r => { DIG[r.key.slice(4)] = r.url; });
+  } catch (e) {}
+  paint();
+})();
+})();
+</script>
 </body>
 </html>
