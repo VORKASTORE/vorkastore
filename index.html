@@ -7887,5 +7887,223 @@ chk();
 sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
 })();
 </script>
+  <script>
+/* VORKASTORE · Panel "🖼️ Fondo y fotos": fondo de la página, logo de la tienda y mi foto de perfil.
+   PEGAR al FINAL, justo antes de </body>. Se abre desde el menú 🛠️ Panel de administración. */
+(() => {
+if (window.__vkLook) return; window.__vkLook = true;
+if (typeof sb === 'undefined' || !sb) return;
+const K = 'look:v1';   /* fila de la tabla site_images donde se guarda todo */
+const g = id => document.getElementById(id);
+const okUrl = u => typeof u === 'string' && /^(https:\/\/|data:image\/)/.test(u);
+let L = { bg: '', dim: 55, logo: '', av: {} };
+let UID = null, SLOT = '';
+
+try { const l = JSON.parse(localStorage.getItem('vk_look_local')); if (l) L = Object.assign(L, l); } catch (e) {}
+
+/* ---------- Estilos y capa de fondo ---------- */
+document.head.insertAdjacentHTML('beforeend', `<style>
+#vkbg{position:fixed;inset:0;z-index:-2;pointer-events:none}
+body.vk-bg #cgcat{background:transparent!important}
+body.vk-bg.cg-on main{visibility:hidden}
+body.vk-bg .vw,body.vk-bg #pyv{background:linear-gradient(rgba(8,8,10,.82),rgba(8,8,10,.82)),var(--vkurl) center/cover no-repeat!important}
+.brand img,#ld img{object-fit:cover}
+#vklk{position:fixed;inset:0;z-index:99999;background:#000d;display:none;padding:16px;overflow:auto}
+.vkin{max-width:520px;margin:auto;padding:16px;border:1px solid #333;border-radius:20px;background:#111113;color:#fff;font:600 13px Montserrat,sans-serif}
+.vkin h3{margin:0 0 4px;font-size:20px}
+.vks{margin-top:14px;padding:14px;border:1px solid #2a2a30;border-radius:16px;background:#0c0c0e}
+.vks>b{display:block;font-size:15px}
+.vks>small{display:block;margin:4px 0 10px;color:#9a9aa2;font-size:12px;line-height:1.5}
+.vkp{display:grid;place-items:center;width:100%;border:1px dashed #444;border-radius:12px;color:#777;background-size:cover;background-position:center}
+.vkc{display:grid;place-items:center;width:84px;height:84px;margin:0 0 10px;border:2px solid #444;border-radius:50%;background-size:cover;background-position:center;font:800 26px Montserrat,sans-serif;color:#fff;background-color:#2a2a30}
+.vkr{display:flex;gap:8px;margin-top:10px}
+.vkr .btn{flex:1;padding:12px 8px;font-size:13px}
+#vklm{min-height:20px;margin-top:12px;font-size:13px;line-height:1.5;color:#9fe0b0;word-break:break-word}
+</style>`);
+const bgEl = document.createElement('div'); bgEl.id = 'vkbg'; document.body.prepend(bgEl);
+
+/* ---------- Aplicar lo guardado ---------- */
+function logo() {
+  const u = okUrl(L.logo) ? L.logo : '';
+  document.querySelectorAll('.brand img, #ld img').forEach(im => {
+    if (im.dataset.vko === undefined) im.dataset.vko = im.getAttribute('src') || '';
+    const want = u || im.dataset.vko;
+    if (want && im.getAttribute('src') !== want) im.setAttribute('src', want);
+  });
+  if (u) document.querySelectorAll('link[rel~="icon"]').forEach(l => { l.href = u; });
+}
+function avatar() {
+  const u = UID && L.av && L.av[UID];
+  document.querySelectorAll('.gav').forEach(el => {
+    if (okUrl(u)) {
+      el.style.setProperty('background', 'url("' + u + '") center/cover no-repeat', 'important');
+      el.style.color = 'transparent'; el.dataset.vkav = '1';
+    } else if (el.dataset.vkav) {
+      el.style.removeProperty('background'); el.style.color = ''; delete el.dataset.vkav;
+    }
+  });
+}
+function aplicar() {
+  const has = okUrl(L.bg), d = Math.max(0, Math.min(90, +L.dim || 0)) / 100;
+  document.body.classList.toggle('vk-bg', has);
+  if (has) {
+    const u = 'url("' + L.bg + '")';
+    bgEl.style.background = 'linear-gradient(rgba(8,8,10,' + d + '),rgba(8,8,10,' + d + ')), ' + u + ' center/cover no-repeat';
+    document.documentElement.style.setProperty('--vkurl', u);
+  } else {
+    bgEl.style.background = '';
+    document.documentElement.style.removeProperty('--vkurl');
+  }
+  logo(); avatar();
+}
+async function who() {
+  try { const { data: { session } } = await sb.auth.getSession(); UID = session ? session.user.id : null; } catch (e) { UID = null; }
+}
+
+/* ---------- Imágenes: se achican y se suben ---------- */
+const shrink = (f, max, png, q, square) => new Promise((ok, no) => {
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => {
+    let sx = 0, sy = 0, sw = img.width, sh = img.height;
+    if (square) { const s = Math.min(sw, sh); sx = (sw - s) / 2; sy = (sh - s) / 2; sw = sh = s; }
+    const k = Math.min(1, max / Math.max(sw, sh)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+    c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    c.toBlob(b => b ? ok(b) : no(new Error('No se pudo procesar la imagen')), png ? 'image/png' : 'image/jpeg', q || .82);
+  };
+  img.onerror = () => no(new Error('No se pudo leer la imagen (prueba con JPG o PNG)'));
+  img.src = url;
+});
+const toData = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); });
+const say = t => { const e = g('vklm'); if (e) e.textContent = t; };
+
+async function subir(file, carpeta, max, square) {
+  const png = square && /png|webp|gif/.test(file.type);
+  const blob = await shrink(file, max, png, .82, square);
+  const path = carpeta + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + (png ? '.png' : '.jpg');
+  let why = '';
+  try {
+    const up = await sb.storage.from('imagenes').upload(path, blob, { contentType: png ? 'image/png' : 'image/jpeg' });
+    if (up.error) throw up.error;
+    return sb.storage.from('imagenes').getPublicUrl(path).data.publicUrl;
+  } catch (e) { why = String((e && e.message) || e); }
+  /* Plan B: si el almacenamiento falla, se guarda directo en la tabla (más liviana) */
+  const small = await shrink(file, Math.min(max, square ? 256 : 900), false, .6, square);
+  if (small.size > 240 * 1024) throw new Error('No se pudo subir al almacenamiento (' + why + ') y la imagen pesa demasiado para guardarla directo.');
+  say('ℹ️ El almacenamiento falló (' + why + '). Guardando directo…');
+  return await toData(small);
+}
+async function persistir(texto) {
+  try {
+    const { error } = await sb.from('site_images').upsert({ key: K, url: JSON.stringify(L), updated_at: new Date().toISOString() });
+    if (error) throw error;
+    try { localStorage.removeItem('vk_look_local'); } catch (e) {}
+    say('✅ ' + texto + ' Ya lo ven todos.');
+  } catch (e) {
+    try { localStorage.setItem('vk_look_local', JSON.stringify(L)); } catch (x) {}
+    say('⚠️ Se aplicó solo en este teléfono. No se pudo guardar para todos: ' + ((e && e.message) || e));
+  }
+}
+
+/* ---------- Panel ---------- */
+document.body.insertAdjacentHTML('beforeend', `<div id="vklk"><div class="vkin"><h3>🖼️ Fondo y fotos</h3>
+<div style="color:#9a9aa2">Elige una imagen y se aplica al instante.</div>
+<div id="vklb2"></div><div id="vklm"></div>
+<button type="button" class="btn" data-a="x" style="width:100%;margin-top:12px">Cerrar</button></div></div>
+<input type="file" id="vklf" accept="image/*" hidden>`);
+
+async function pintar() {
+  await who();
+  let ini = '👤';
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) { const m = session.user.user_metadata || {}; ini = String(m.username || m.user_name || (session.user.email || 'U').split('@')[0]).replace(/^@/, '').slice(0, 2).toUpperCase(); }
+  } catch (e) {}
+  const av = UID && L.av && L.av[UID];
+  const lg0 = (document.querySelector('.brand img') || {}).dataset ? document.querySelector('.brand img').dataset.vko : '';
+  g('vklb2').innerHTML = `
+<div class="vks"><b>🌄 Fondo de la página</b><small>Se ve detrás de toda la tienda: inicio, juegos, billetera y pago.</small>
+<div class="vkp" style="height:130px;${okUrl(L.bg) ? `background-image:url('${L.bg}')` : ''}">${okUrl(L.bg) ? '' : 'Sin fondo'}</div>
+<div class="vkr"><button type="button" class="btn p" data-a="bg">📷 ${okUrl(L.bg) ? 'Cambiar' : 'Elegir'} imagen</button>${okUrl(L.bg) ? '<button type="button" class="btn" data-a="bgx">Quitar</button>' : ''}</div>
+<label style="display:block;margin:12px 0 6px;color:#9a9aa2">Oscuridad del fondo: <b id="vkdv" style="color:#fff">${L.dim}%</b></label>
+<input type="range" id="vkld" min="0" max="90" step="5" value="${L.dim}" style="padding:0"></div>
+<div class="vks"><b>⭕ Logo de la tienda</b><small>El círculo VORKA del encabezado y de la pantalla de carga. Se recorta en cuadrado.</small>
+<div class="vkc" style="background-image:url('${okUrl(L.logo) ? L.logo : (lg0 || 'logo.png.jpeg')}')"></div>
+<div class="vkr"><button type="button" class="btn p" data-a="lg">📷 ${okUrl(L.logo) ? 'Cambiar' : 'Elegir'} logo</button>${okUrl(L.logo) ? '<button type="button" class="btn" data-a="lgx">Volver al original</button>' : ''}</div></div>
+<div class="vks"><b>👤 Mi foto de perfil</b><small>El avatar de tu cuenta: sale en el encabezado y en Mi cuenta.</small>
+<div class="vkc" style="${okUrl(av) ? `background-image:url('${av}')` : ''}">${okUrl(av) ? '' : ini}</div>
+<div class="vkr"><button type="button" class="btn p" data-a="av">📷 ${okUrl(av) ? 'Cambiar' : 'Elegir'} foto</button>${okUrl(av) ? '<button type="button" class="btn" data-a="avx">Quitar</button>' : ''}</div></div>`;
+}
+
+g('vklk').addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a;
+  if (a === 'x') { g('vklk').style.display = 'none'; return; }
+  if (a === 'bg' || a === 'lg' || a === 'av') { SLOT = a; g('vklf').click(); return; }
+  if (a === 'bgx') L.bg = '';
+  else if (a === 'lgx') L.logo = '';
+  else if (a === 'avx') { L.av = Object.assign({}, L.av); delete L.av[UID]; }
+  aplicar(); await persistir('Listo.'); pintar();
+});
+g('vklk').addEventListener('input', e => {
+  if (e.target.id !== 'vkld') return;
+  L.dim = +e.target.value; g('vkdv').textContent = L.dim + '%'; aplicar();
+});
+g('vklk').addEventListener('change', e => { if (e.target.id === 'vkld') persistir('Oscuridad guardada.'); });
+
+g('vklf').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f || !SLOT) return;
+  if (!/^image\//.test(f.type)) { say('Elige una imagen.'); return; }
+  say('Subiendo imagen…');
+  try {
+    if (SLOT === 'bg') {
+      L.bg = await subir(f, 'fondo', 1400, false);
+      try { await sb.from('site_images').delete().eq('key', 'bg:fondo'); } catch (x) {}   /* borra el fondo viejo que fallaba */
+      document.body.style.removeProperty('background');
+    } else if (SLOT === 'lg') {
+      L.logo = await subir(f, 'logo', 512, true);
+    } else {
+      await who();
+      if (!UID) throw new Error('Inicia sesión primero.');
+      const u = await subir(f, 'perfil', 384, true);
+      L.av = Object.assign({}, L.av); L.av[UID] = u;
+    }
+    aplicar();
+    await persistir('Imagen actualizada.');
+    pintar();
+  } catch (err) { say('❌ ' + ((err && err.message) || err)); }
+});
+
+/* ---------- Botón en el menú de administración ---------- */
+let bar = g('adbar');
+if (!bar) { bar = document.createElement('div'); bar.id = 'adbar'; bar.hidden = true; bar.style.cssText = 'display:flex;gap:8px;margin:12px 0 0'; document.querySelector('main').prepend(bar); }
+bar.insertAdjacentHTML('beforeend', '<button class="adb" id="vklb" hidden style="position:static;flex:none;padding:10px 14px;font-size:13px">🖼️ Fondo y fotos</button>');
+g('vklb').addEventListener('click', () => { g('vklk').style.display = 'block'; say(''); pintar(); });
+async function chk() {
+  let ok = false;
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) { const { data } = await sb.rpc('is_admin'); ok = data === true; }
+  } catch (e) {}
+  g('vklb').hidden = !ok;
+  if (ok) bar.hidden = false;
+}
+
+/* ---------- Arranque: todos los clientes cargan lo guardado ---------- */
+(async () => {
+  try {
+    const { data } = await sb.from('site_images').select('url').eq('key', K).maybeSingle();
+    if (data && data.url) L = Object.assign(L, JSON.parse(data.url));
+  } catch (e) {}
+  if (!L.av) L.av = {};
+  await who(); aplicar(); chk();
+})();
+sb.auth.onAuthStateChange(() => setTimeout(async () => { await who(); aplicar(); chk(); }, 0));
+setInterval(() => { logo(); avatar(); }, 1000);   /* los avatares se redibujan solos: se vuelve a poner la foto */
+})();
+</script>
 </body>
 </html>
