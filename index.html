@@ -7764,5 +7764,128 @@ sb.auth.signOut = async (...a) => {
 };
 })();
 </script>
+  <script>
+/* VORKASTORE · Panel admin "🎨 Colores": cambia el color de las ventanas, tarjetas de juegos, barra de abajo y bordes.
+   PEGAR al FINAL, justo antes de </body>, debajo de todos los demás scripts.
+   No necesita SQL nuevo: guarda el tema en tu tabla site_images (clave theme:v1) y lo ven todos los clientes. */
+(() => {
+if (window.__vkTheme) return; window.__vkTheme = true;
+if (typeof sb === 'undefined' || !sb) return;
+const KEY = 'theme:v1';
+const g = id => document.getElementById(id);
+const root = getComputedStyle(document.documentElement).getPropertyValue('--ac').trim();
+const DEF = { win: '#111113', card: '#0b0d1b', bar: '#0e101e', act: '#1c2340', line: '#252b4d', ac: /^#[0-9a-f]{6}$/i.test(root) ? root : '#e63946' };
+const FIELDS = [
+  ['win', 'Ventanas (fondo)'],
+  ['card', 'Tarjetas de juegos'],
+  ['bar', 'Barra de abajo'],
+  ['act', 'Botón activo de la barra'],
+  ['line', 'Bordes'],
+  ['ac', 'Color de botones (acento)']
+];
+const PRE = [
+  ['⚫ Negro', { win: '#0f0f10', card: '#121214', bar: '#0c0c0d', act: '#26262a', line: '#2a2a2e' }],
+  ['🩶 Gris', { win: '#17171a', card: '#1c1c20', bar: '#141417', act: '#2c2c32', line: '#34343a' }],
+  ['🍷 Vino', { win: '#140c0e', card: '#1a0f12', bar: '#140c0e', act: '#3a1a20', line: '#4a2a30' }],
+  ['🌿 Verde', { win: '#0c140f', card: '#0f1a13', bar: '#0c140f', act: '#1d3a28', line: '#284a35' }],
+  ['🔮 Morado', { win: '#120d1c', card: '#170f26', bar: '#110c1a', act: '#2d1f4d', line: '#3d2c66' }],
+  ['↩️ Original', {}]
+];
+const OK = /^#[0-9a-f]{6}$/i;
+const rgb = c => [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16));
+const mix = (c, k) => '#' + rgb(c).map(v => Math.round(Math.max(0, Math.min(255, k >= 0 ? v + (255 - v) * k : v * (1 + k)))).toString(16).padStart(2, '0')).join('');
+const rgba = (c, a) => `rgba(${rgb(c).join(',')},${a})`;
+
+let TH = {};   /* solo guarda lo que cambias; lo demás queda como estaba */
+const st = document.createElement('style'); st.id = 'vkth'; document.head.append(st);
+
+const build = t => {
+  let s = '';
+  if (t.ac) s += `:root{--ac:${t.ac}}`;
+  if (t.win) {
+    const w = t.win, i = mix(w, .06);
+    s += `dialog:not(.tyd):not(.evd2):not(.rcp),dialog.gm,.tys,.tytb{background:${w}!important}`;
+    s += `.gc,.gn:not(.u),.adr,.tyw,.pyl,.gst,.cre{background:${i}!important}`;
+  }
+  if (t.card) s += `.cg-card{background:${t.card}!important}.cg-n,.cg-q{background:${mix(t.card, .08)}!important}`;
+  if (t.bar) s += `.tab{background:${rgba(t.bar, .94)}!important}`;
+  if (t.act) s += `.tab a.on{background:${t.act}!important}`;
+  if (t.line) s += `.tab,.cg-card,.cg-n,.cg-q,.cg-i{border-color:${t.line}!important}dialog:not(.tyd){border-color:${t.line}!important}.cg-dots i:not(.on){background:${t.line}!important}`;
+  return s;
+};
+const apply = () => { st.textContent = build(TH); };
+const clean = o => { const r = {}; FIELDS.forEach(([k]) => { if (o && OK.test(o[k] || '')) r[k] = o[k]; }); return r; };
+
+/* ---- Todos los clientes cargan el tema guardado ---- */
+(async () => {
+  try {
+    const { data } = await sb.from('site_images').select('url').eq('key', KEY).maybeSingle();
+    if (data && data.url) { TH = clean(JSON.parse(data.url)); apply(); }
+  } catch (e) {}
+})();
+
+/* ---- Panel del admin (hoja arriba, así ves la barra de abajo mientras cambias) ---- */
+document.head.insertAdjacentHTML('beforeend', `<style>
+#vkts{position:fixed;left:8px;right:8px;top:calc(env(safe-area-inset-top) + 8px);z-index:99999;max-height:58vh;overflow:auto;padding:14px;border:1px solid #444;border-radius:20px;background:#0c0c0e;color:#fff;font:600 13px Montserrat,sans-serif;box-shadow:0 12px 40px #000c;display:none}
+#vkts b.t{display:block;font-size:17px;margin-bottom:8px}
+.vkr{display:flex;align-items:center;gap:10px;margin:8px 0}
+.vkr span{flex:1}
+.vkr input{flex:none;width:56px;height:38px;padding:0;border:1px solid #555;border-radius:10px;background:none;cursor:pointer}
+.vkp{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 10px}
+.vkp button,.vkb button{padding:10px 12px;border-radius:12px;border:1px solid #444;background:#1a1a1e;color:#fff;font:800 12px Montserrat,sans-serif;cursor:pointer}
+.vkb{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+.vkb button.p{background:var(--ac);border-color:var(--ac)}
+#vkmsg{min-height:18px;margin-top:8px;color:#9fe0b0}
+</style>`);
+document.body.insertAdjacentHTML('beforeend', `<div id="vkts"><b class="t">🎨 Colores de la web</b>
+<div style="opacity:.7">Toca un color y se ve al instante. Cuando te guste, pulsa Guardar para que lo vean todos.</div>
+<div class="vkp" id="vkpre">${PRE.map((p, i) => `<button type="button" data-p="${i}">${p[0]}</button>`).join('')}</div>
+<div id="vkrows">${FIELDS.map(([k, l]) => `<div class="vkr"><span>${l}</span><input type="color" data-k="${k}"></div>`).join('')}</div>
+<div class="vkb"><button type="button" class="p" id="vksv">💾 Guardar para todos</button><button type="button" id="vkdm">👁️ Ver una ventana</button><button type="button" id="vkrs">Restablecer</button><button type="button" id="vkcl">Cerrar</button></div>
+<div id="vkmsg"></div></div>
+<dialog id="vkdemo" class="gm" style="padding:22px"><b style="font-size:20px">Así se ve una ventana</b><p style="color:#9a9aa2;margin:10px 0">Este es el color de fondo de tus ventanas.</p><div class="gc"><small>Cuadro de ejemplo</small><b>Saldo: 0.00 USDT</b></div><button type="button" class="gb p" onclick="this.closest('dialog').close()">Cerrar</button></dialog>`);
+const panel = g('vkts'), msg = t => { g('vkmsg').textContent = t; };
+const sync = () => panel.querySelectorAll('input[data-k]').forEach(i => { i.value = TH[i.dataset.k] || DEF[i.dataset.k]; });
+panel.addEventListener('input', e => {
+  const i = e.target.closest('input[data-k]'); if (!i) return;
+  TH[i.dataset.k] = i.value; apply(); msg('');
+});
+g('vkpre').addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const keep = TH.ac; TH = Object.assign({}, PRE[+b.dataset.p][1]); if (keep) TH.ac = keep;
+  apply(); sync(); msg('');
+});
+g('vkdm').addEventListener('click', () => g('vkdemo').showModal());
+g('vkcl').addEventListener('click', () => { panel.style.display = 'none'; });
+g('vkrs').addEventListener('click', async () => {
+  if (!confirm('¿Volver a los colores originales para todos?')) return;
+  TH = {}; apply(); sync();
+  const { error } = await sb.from('site_images').delete().eq('key', KEY);
+  msg(error ? '❌ ' + error.message : '✅ Colores originales restaurados.');
+});
+g('vksv').addEventListener('click', async () => {
+  msg('Guardando…');
+  const { error } = await sb.from('site_images').upsert({ key: KEY, url: JSON.stringify(clean(TH)), updated_at: new Date().toISOString() });
+  msg(error ? '❌ No pude guardar: ' + error.message : '✅ Guardado. Ya lo ven todos.');
+});
+
+/* ---- Botón en el menú de administración ---- */
+let bar = g('adbar');
+if (!bar) { bar = document.createElement('div'); bar.id = 'adbar'; bar.hidden = true; bar.style.cssText = 'display:flex;gap:8px;margin:12px 0 0'; document.querySelector('main').prepend(bar); }
+bar.insertAdjacentHTML('beforeend', '<button class="adb" id="vktb" hidden style="position:static;flex:none;padding:10px 14px;font-size:13px">🎨 Colores</button>');
+g('vktb').addEventListener('click', () => { sync(); panel.style.display = 'block'; panel.scrollTop = 0; });
+async function chk() {
+  let ok = false;
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) { const { data } = await sb.rpc('is_admin'); ok = data === true; }
+  } catch (e) {}
+  g('vktb').hidden = !ok;
+  if (ok) bar.hidden = false; else panel.style.display = 'none';
+}
+chk();
+sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
+})();
+</script>
 </body>
 </html>
