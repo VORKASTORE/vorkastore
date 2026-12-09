@@ -8914,5 +8914,84 @@ async function chk() {
 sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
 })();
 </script>
+  <script>
+/* VORKASTORE · Quitar la sección "Tarjetas digitales".
+   PEGAR al FINAL, justo antes de </body>, debajo de todos los demás scripts.
+   1) Añade en 🛠️ Panel de administración el botón "🗑️ Quitar Tarjetas digitales":
+      pasa los juegos que estén ahí (Roblox) a "Juegos" y recarga la página.
+   2) La sección se oculta sola cuando no tiene tarjetas (para todos, también para ti).
+   Para traerla de vuelta: en cualquier juego toca "💳 Pasar a Tarjetas digitales". */
+(() => {
+if (window.__vkNoDig) return; window.__vkNoDig = true;
+if (typeof sb === 'undefined' || !sb) return;
+
+/* Los mismos que tengas en DIGITALES en el script del inicio en tarjetas */
+const DIGITALES = ['roblox'];
+const g = id => document.getElementById(id);
+const say = t => { if (window.vkToast) window.vkToast(t); else alert(t); };
+
+/* ---------- Oculta la sección cuando está vacía ---------- */
+const limpiar = () => {
+  const cat = g('cgcat'); if (!cat) return;
+  cat.querySelectorAll('.cg-sec').forEach(sec => {
+    const h = sec.querySelector('h2');
+    if (!h || h.textContent.trim() !== 'Tarjetas digitales') return;
+    const partes = [sec];
+    let n = sec.nextElementSibling, hay = false;
+    while (n && n.id !== 'gfhome' && !n.classList.contains('cg-sec')) {
+      if (n.querySelector('.cg-card')) hay = true;
+      partes.push(n); n = n.nextElementSibling;
+    }
+    if (!hay) partes.forEach(x => x.remove());
+  });
+};
+const hook = () => {
+  const cat = g('cgcat'); if (!cat) return false;
+  new MutationObserver(limpiar).observe(cat, { childList: true, subtree: true });
+  limpiar();
+  return true;
+};
+if (!hook()) { let k = 0; const t = setInterval(() => { if (hook() || ++k > 20) clearInterval(t); }, 500); }
+
+/* ---------- Botón en el panel de admin ---------- */
+let bar = g('adbar');
+if (!bar) {
+  bar = document.createElement('div'); bar.id = 'adbar'; bar.hidden = true;
+  bar.style.cssText = 'display:flex;gap:8px;margin:12px 0 0';
+  document.querySelector('main').prepend(bar);
+}
+bar.insertAdjacentHTML('beforeend', '<button class="adb" id="vkqd" hidden style="position:static;flex:none;padding:10px 14px;font-size:13px">🗑️ Quitar Tarjetas digitales</button>');
+
+async function quitar() {
+  if (!confirm('¿Quitar la sección "Tarjetas digitales"?\nLos juegos que estén ahí pasan a "Juegos".')) return;
+  try {
+    const { data, error } = await sb.from('site_images').select('key,url').like('key', 'dig:%');
+    if (error) throw error;
+    const set = new Set(DIGITALES);
+    (data || []).forEach(r => { const s = r.key.slice(4); if (r.url === '1') set.add(s); else set.delete(s); });
+    if (!set.size) { say('Ya no hay tarjetas digitales.'); return; }
+    const now = new Date().toISOString();
+    const rows = [...set].map(s => ({ key: 'dig:' + s, url: '0', updated_at: now }));
+    const r = await sb.from('site_images').upsert(rows);
+    if (r.error) throw r.error;
+    say('✅ Listo. Recargando…');
+    setTimeout(() => location.reload(), 900);
+  } catch (e) { say('❌ No pude quitarla: ' + ((e && e.message) || e)); }
+}
+g('vkqd').addEventListener('click', quitar);
+
+async function chk() {
+  let ok = false;
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) { const { data } = await sb.rpc('is_admin'); ok = data === true; }
+  } catch (e) {}
+  g('vkqd').hidden = !ok;
+  if (ok) bar.hidden = false;
+}
+chk();
+sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
+})();
+</script>
 </body>
 </html>
