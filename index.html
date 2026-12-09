@@ -8358,7 +8358,7 @@ cargar(); chk();
 sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
 })();
 </script>
-  <script>
+ <script>
 /* VORKASTORE · TARJETAS DE REGALO (entrega manual del código).
    PEGAR al FINAL, justo antes de </body>, debajo de todos los demás scripts.
    Antes ejecuta tarjetas-regalo.sql en Supabase.
@@ -8397,11 +8397,8 @@ GIFTS.forEach(b => Object.entries(b.regions).forEach(([rc, r]) => r.i.forEach(([
 const minP = b => Math.min(...Object.values(b.regions).flatMap(r => r.i.map(x => price(x[1]))));
 
 document.head.insertAdjacentHTML('beforeend', `<style>
-#gfhome{margin-top:30px}
-#gfhome small{display:block;color:var(--ac);font-weight:800;letter-spacing:.25em;font-size:12px}
-#gfhome h2{margin:6px 0 4px;font-size:clamp(24px,6vw,32px)}
-#gfhome p{margin:0 0 14px;color:var(--mu);font-size:14px}
-.gf-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:12px}
+.gf-g{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+@media(min-width:700px){.gf-g{grid-template-columns:repeat(4,minmax(0,1fr))}}
 .gf-b{position:relative;aspect-ratio:1.5/1;padding:14px;border-radius:20px;border:1px solid var(--line);overflow:hidden;display:flex;flex-direction:column;justify-content:flex-end;cursor:pointer;background:linear-gradient(150deg,var(--c),#0c0c0e 85%)}
 .gf-b img{position:absolute;top:12px;right:12px;width:44px;height:44px;border-radius:12px;object-fit:cover}
 .gf-b i{position:absolute;top:8px;left:14px;font:800 44px/1 Montserrat,sans-serif;font-style:normal;opacity:.2}
@@ -8457,9 +8454,21 @@ document.head.insertAdjacentHTML('beforeend', `<style>
 /* ---------- Tarjetas en el inicio ---------- */
 const sec = document.createElement('section');
 sec.id = 'gfhome';
-sec.innerHTML = `<small>REGALOS</small><h2>Tarjetas de regalo</h2><p>Compra tu código y te lo enviamos a tu WhatsApp o correo.</p><div class="gf-g">${GIFTS.map(b =>
+sec.innerHTML = `<div class="cg-sec"><h2>Tarjetas de regalo</h2></div><p class="cg-p">Compra tu código y te lo enviamos a tu WhatsApp o correo.</p><div class="gf-g">${GIFTS.map(b =>
   `<div class="gf-b" data-b="${esc(b.id)}" style="--c:${esc(b.color)}88">${b.logo ? `<img src="${esc(b.logo)}" alt="">` : `<i>${esc(b.name[0])}</i>`}<b>${esc(b.name)}</b><span>${Object.keys(b.regions).length} regiones · desde ${money(minP(b))} USDT</span></div>`).join('')}</div>`;
-(document.querySelector('.feat') || document.querySelector('main footer') || document.querySelector('main')).before(sec);
+/* Va al final de la pantalla Recargar (debajo de "Tarjetas digitales"). Esa pantalla se redibuja sola, así que se vuelve a poner. */
+const put = () => {
+  const inn = document.querySelector('#cgcat .cg-in');
+  if (inn && sec.parentNode !== inn) inn.appendChild(sec);
+};
+const hook = () => {
+  const cat = document.getElementById('cgcat');
+  if (!cat) return false;
+  new MutationObserver(put).observe(cat, { childList: true, subtree: true });
+  put();
+  return true;
+};
+if (!hook()) { let n = 0; const t = setInterval(() => { if (hook() || ++n > 20) clearInterval(t); }, 500); }
 sec.addEventListener('click', e => { const c = e.target.closest('[data-b]'); if (c) open(c.dataset.b); });
 
 /* ---------- Ventana de compra ---------- */
