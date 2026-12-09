@@ -8915,45 +8915,31 @@ sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
 })();
 </script>
  <script>
-/* VORKASTORE · Roblox como TARJETA DE REGALO (igual que Google Play y Steam).
+/* VORKASTORE · Panel "🗑️ Borrar juegos" (solo admin).
    PEGAR al FINAL, justo antes de </body>, debajo de todos los demás scripts.
-   - Añade en 🛠️ Panel de administración el botón "🧱 Roblox → Tarjetas de regalo".
-   - Roblox sale de "Juegos" y de "Tarjetas digitales" y aparece en "Tarjetas de regalo",
-     con elegir monto, cantidad de códigos (1 a 5) y envío por WhatsApp o correo.
-   - La sección "Tarjetas digitales" desaparece sola cuando queda vacía.
-   (Si ya pegaste el script "quitar-tarjetas-digitales", este lo reemplaza: puedes borrarlo.) */
+   - Añade en 🛠️ Panel de administración el botón "🗑️ Borrar juegos".
+   - Ahí ves todos tus juegos: toca 🗑️ Quitar y desaparece de la tienda para TODOS al instante
+     (inicio, Recargar y Tarjetas digitales). No borra nada de tu base de datos: puedes ↩️ Restaurarlo.
+   - La sección "Tarjetas digitales" desaparece sola cuando queda vacía. */
 (() => {
-if (window.__vkRbx) return; window.__vkRbx = true;
-if (typeof sb === 'undefined' || !sb) return;
+if (window.__vkDel) return; window.__vkDel = true;
+if (typeof sb === 'undefined' || !sb || typeof GAMES === 'undefined') return;
 
-/* ===== EDITA AQUÍ ===== */
-const MARGEN = 5;                                 // % de ganancia: igual que MARGEN en tu script de tarjetas de regalo
-const MONEDA = 'USD';                             // moneda de la tarjeta
-const MONTOS = '10 = \n25 = \n50 = \n100 = ';     // montos de ejemplo: escribe tú el costo de cada uno
-/* ======================= */
-
-const KEY = 'giftcat:v1', ID = 'roblox', REG = 'GLOBAL', FLAG = 'vk_rbx_gift';
+const KEY = 'hidegames:v1', LS = 'vk_hide_games';   /* lista de juegos quitados (se guarda en site_images) */
 const g = id => document.getElementById(id);
-const okU = u => typeof u === 'string' && /^(https:\/\/|data:image\/)/.test(u);
-const price = c => Math.round(c * (1 + MARGEN / 100) * 100) / 100;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const okS = s => typeof s === 'string' && /^[a-z0-9_-]{1,40}$/i.test(s);
+const nombre = s => (GAMES.find(x => x[0] === s) || [])[1] || s;
 
-/* ---------- Catálogo guardado ---------- */
-async function leerCat() {
-  try {
-    const { data, error } = await sb.from('site_images').select('url').eq('key', KEY).maybeSingle();
-    if (error || !data || !data.url) return null;
-    const c = JSON.parse(data.url);
-    return c && Array.isArray(c.brands) && c.brands.length ? c : null;
-  } catch (e) { return null; }
-}
-const items = cat => cat.brands.flatMap(b => Object.entries(b.regions || {}).flatMap(([rc, r]) =>
-  (r.i || []).map(([v, c]) => ({ brand: b.id, region: rc, label: v + ' ' + r.c, price: price(c) }))));
+let HID = [];
+try { const a = JSON.parse(localStorage.getItem(LS)); if (Array.isArray(a)) HID = a.filter(okS); } catch (e) {}
 
-/* ---------- Esconde el Roblox viejo y la sección vacía ---------- */
-let CONV = false;
-try { CONV = localStorage.getItem(FLAG) === '1'; } catch (e) {}
-const limpiar = () => {
-  if (CONV) document.querySelectorAll('#cgcat .cg-card[data-s="' + ID + '"], #cghome .cg-card[data-s="' + ID + '"]').forEach(x => x.remove());
+/* ---------- Quita las tarjetas de los juegos ocultos y la sección vacía ---------- */
+const quitar = () => {
+  if (HID.length) {
+    const sel = HID.map(s => '.cg-card[data-s="' + s + '"]').join(',');
+    document.querySelectorAll('#cgcat, #cghome').forEach(r => r.querySelectorAll(sel).forEach(x => x.remove()));
+  }
   const cat = g('cgcat'); if (!cat) return;
   cat.querySelectorAll('.cg-sec').forEach(sec => {
     const h = sec.querySelector('h2');
@@ -8968,116 +8954,86 @@ const limpiar = () => {
   });
 };
 const hook = () => {
-  const cat = g('cgcat'); if (!cat) return false;
-  new MutationObserver(limpiar).observe(cat, { childList: true, subtree: true });
-  limpiar();
+  const rs = [g('cgcat'), g('cghome')].filter(Boolean);
+  if (!rs.length) return false;
+  const mo = new MutationObserver(quitar);
+  rs.forEach(r => mo.observe(r, { childList: true, subtree: true }));
+  quitar();
   return true;
 };
 if (!hook()) { let k = 0; const t = setInterval(() => { if (hook() || ++k > 20) clearInterval(t); }, 500); }
-(async () => {   /* confirma con la base de datos si Roblox ya es tarjeta de regalo */
-  const cat = await leerCat();
-  CONV = !!(cat && cat.brands.some(b => b.id === ID && Object.keys(b.regions || {}).length));
-  try { if (CONV) localStorage.setItem(FLAG, '1'); else localStorage.removeItem(FLAG); } catch (e) {}
-  limpiar();
+
+/* Nadie puede abrir un juego quitado */
+const og = window.openGame;
+if (typeof og === 'function') window.openGame = function (s) { if (HID.includes(s)) return; return og.apply(this, arguments); };
+
+/* ---------- Guardar / cargar la lista ---------- */
+async function guardar() {
+  const v = JSON.stringify(HID);
+  try { localStorage.setItem(LS, v); } catch (e) {}
+  const { error } = await sb.from('site_images').upsert({ key: KEY, url: v, updated_at: new Date().toISOString() });
+  return error ? error.message : '';
+}
+(async () => {   /* todos los clientes cargan la lista guardada */
+  try {
+    const { data } = await sb.from('site_images').select('url').eq('key', KEY).maybeSingle();
+    if (data && data.url) {
+      const a = JSON.parse(data.url);
+      if (Array.isArray(a)) { HID = a.filter(okS); try { localStorage.setItem(LS, JSON.stringify(HID)); } catch (e) {} }
+    }
+  } catch (e) {}
+  quitar();
 })();
 
-/* ---------- Imagen y logo de la tarjeta (usa los que ya tiene Roblox) ---------- */
-const probar = u => new Promise(r => { const i = new Image(); i.onload = () => r(true); i.onerror = () => r(false); i.src = u; });
-async function imgDefault() {
-  try {
-    for (const n of urls(ID)) { const u = new URL(n, location.href).href; if (await probar(u)) return u; }
-  } catch (e) {}
-  return '';
-}
-async function imagenes() {
-  let gc = {}, ov = '';
-  try {
-    const { data } = await sb.from('site_images').select('key,url').in('key', ['gamecards:v1', 'game:' + ID]);
-    (data || []).forEach(r => {
-      if (r.key === 'gamecards:v1') { try { gc = (JSON.parse(r.url) || {})[ID] || {}; } catch (e) {} }
-      else ov = r.url;
-    });
-  } catch (e) {}
-  const def = okU(ov) ? ov : await imgDefault();
-  return { ban: okU(gc.b) ? gc.b : (okU(def) ? def : ''), lg: okU(gc.l) ? gc.l : (okU(def) ? def : '') };
-}
-
-/* ---------- Montos: una línea por tarjeta, "valor = costo" ---------- */
-const parse = txt => {
-  const list = [];
-  for (const raw of String(txt).split('\n')) {
-    const ln = raw.trim(); if (!ln) continue;
-    const m = ln.match(/^(\d+(?:[.,]\d+)?)(?:\s*[=:;]\s*|\s+)?(\d+(?:[.,]\d+)?)?$/);
-    if (!m) return { err: 'línea no válida «' + ln + '». Usa: valor = costo (ej. 10 = 8.50)' };
-    if (!m[2]) continue;   /* sin costo = no se vende */
-    const v = parseFloat(m[1].replace(',', '.')), c = parseFloat(m[2].replace(',', '.'));
-    if (!(v > 0) || !(c > 0)) return { err: 'el valor y el costo deben ser mayores que 0.' };
-    list.push([v, c]);
-  }
-  if (!list.length) return { err: 'escribe el costo de al menos una tarjeta. Ej: 10 = 8.50' };
-  if (list.length > 60) return { err: 'máximo 60 montos.' };
-  return { list };
-};
-
-/* ---------- Ventana del admin ---------- */
+/* ---------- Panel ---------- */
 const wrap = 'position:fixed;inset:0;z-index:99999;background:#000d;display:none;padding:16px;overflow:auto';
 const card = 'max-width:520px;margin:auto;background:#111;border:1px solid #333;border-radius:16px;padding:14px;color:#fff;font:13px Montserrat,sans-serif';
-document.body.insertAdjacentHTML('beforeend', `<div id="rbbox" style="${wrap}"><div style="${card}">
-<b style="font-size:18px">🧱 Roblox → Tarjetas de regalo</b>
-<p style="color:#9a9aa2;line-height:1.5;margin:8px 0">Escribe cada tarjeta así: <b style="color:#fff">valor = lo que te cuesta</b> en USDT (ej. <b style="color:#fff">10 = 8.50</b>). Se le suma tu ${MARGEN}% de ganancia. Las que dejes sin costo no se venden.</p>
-<textarea id="rbta" spellcheck="false" style="width:100%;min-height:150px;padding:10px;border-radius:12px;border:1px solid #333;background:#000;color:#fff;font:600 15px ui-monospace,monospace"></textarea>
-<div id="rbmsg" style="min-height:20px;margin:10px 0;color:#9fe0b0;line-height:1.5;word-break:break-word"></div>
-<div style="display:flex;gap:8px"><button type="button" class="btn p" id="rbgo" style="flex:1">Pasar a Tarjetas de regalo</button><button type="button" class="btn" id="rbx" style="flex:1">Cerrar</button></div>
+document.body.insertAdjacentHTML('beforeend', `<div id="dgbox" style="${wrap}"><div style="${card}">
+<b style="font-size:18px">🗑️ Borrar juegos</b>
+<p style="color:#9a9aa2;line-height:1.5;margin:8px 0">Un juego quitado desaparece de la tienda para todos los clientes. No se borra nada de tu base de datos: puedes restaurarlo cuando quieras.</p>
+<div id="dgl"></div>
+<div id="dgm" style="min-height:20px;margin:10px 0;color:#9fe0b0;line-height:1.5;word-break:break-word"></div>
+<button type="button" class="btn" id="dgx" style="width:100%">Cerrar</button>
 </div></div>`);
 
+const msg = t => { g('dgm').textContent = t; };
+const fila = (s, off) => `<div style="display:flex;align-items:center;gap:10px;padding:10px 12px;margin:8px 0;border:1px solid #2a2a30;border-radius:14px;background:#0c0c0e;${off ? 'opacity:.6' : ''}">
+<div style="flex:1;min-width:0"><b style="${off ? 'text-decoration:line-through' : ''}">${esc(nombre(s))}</b><div style="color:#9a9aa2;font-size:11px">${off ? 'Quitado' : esc(s)}</div></div>
+<button type="button" class="btn" data-s="${esc(s)}" data-a="${off ? 'r' : 'd'}" style="flex:none;padding:10px 12px;font-size:12px">${off ? '↩️ Restaurar' : '🗑️ Quitar'}</button></div>`;
+const pintar = () => {
+  const lista = GAMES.map(x => x[0]).concat(HID.filter(s => !GAMES.some(x => x[0] === s)));
+  g('dgl').innerHTML = lista.map(s => fila(s, HID.includes(s))).join('') || '<div style="color:#9a9aa2">No hay juegos.</div>';
+};
+
+g('dgl').addEventListener('click', async e => {
+  const b = e.target.closest('button[data-a]'); if (!b) return;
+  const s = b.dataset.s;
+  if (b.dataset.a === 'd') {
+    if (!confirm('¿Quitar "' + nombre(s) + '" de la tienda?\nDesaparece para todos. Puedes restaurarlo aquí cuando quieras.')) return;
+    if (!HID.includes(s)) HID.push(s);
+    quitar(); pintar(); msg('Guardando…');
+    const er = await guardar();
+    msg(er ? '⚠️ Se quitó solo en este teléfono. No pude guardarlo para todos: ' + er : '✅ ' + nombre(s) + ' quitado. Ya no lo ve nadie.');
+  } else {
+    HID = HID.filter(x => x !== s);
+    msg('Guardando…');
+    const er = await guardar();
+    if (er) { msg('⚠️ No pude restaurarlo: ' + er); return; }
+    msg('✅ Restaurado. Recargando…');
+    setTimeout(() => location.reload(), 900);
+  }
+});
+g('dgx').addEventListener('click', () => { g('dgbox').style.display = 'none'; });
+
+/* ---------- Botón en el panel de admin ---------- */
 let bar = g('adbar');
 if (!bar) {
   bar = document.createElement('div'); bar.id = 'adbar'; bar.hidden = true;
   bar.style.cssText = 'display:flex;gap:8px;margin:12px 0 0';
   document.querySelector('main').prepend(bar);
 }
-bar.insertAdjacentHTML('beforeend', '<button class="adb" id="rbb" hidden style="position:static;flex:none;padding:10px 14px;font-size:13px">🧱 Roblox → Tarjetas de regalo</button>');
-
-const msg = t => { g('rbmsg').textContent = t; };
-async function abrir() {
-  g('rbbox').style.display = 'block'; g('rbgo').disabled = false;
-  msg('Cargando…');
-  const cat = await leerCat();
-  const b = cat && cat.brands.find(x => x.id === ID), r = b && b.regions && b.regions[REG];
-  g('rbta').value = r && r.i && r.i.length ? r.i.map(x => x[0] + ' = ' + x[1]).join('\n') : MONTOS;
-  msg(cat ? '' : '⚠️ No encuentro tu catálogo de tarjetas. Abre 🎁 Tarjetas > Catálogo, toca «Guardar y subir precios» una vez y vuelve aquí.');
-}
-async function guardar() {
-  const p = parse(g('rbta').value);
-  if (p.err) { msg('❌ ' + p.err); return; }
-  g('rbgo').disabled = true; msg('Guardando…');
-  try {
-    const cat = await leerCat();
-    if (!cat) throw new Error('No encuentro tu catálogo de tarjetas. Abre 🎁 Tarjetas > Catálogo, toca «Guardar y subir precios» una vez y vuelve a intentarlo.');
-    let b = cat.brands.find(x => x.id === ID);
-    if (!b) {
-      const im = await imagenes();
-      const col = (typeof GAMES !== 'undefined' && (GAMES.find(x => x[0] === ID) || [])[3]) || '';
-      b = { id: ID, name: 'Roblox', color: /^#[0-9a-f]{6}$/i.test(col) ? col : '#e23c3c', logo: im.lg, ban: im.ban, top: '', sub: '', regions: {} };
-      cat.brands.push(b);
-    }
-    b.regions = Object.assign({}, b.regions, { [REG]: { n: 'Global', c: MONEDA, i: p.list } });
-    const up = await sb.from('site_images').upsert({ key: KEY, url: JSON.stringify(cat), updated_at: new Date().toISOString() });
-    if (up.error) throw up.error;
-    try { localStorage.setItem(FLAG, '1'); } catch (e) {}
-    CONV = true; limpiar();
-    const s = await sb.rpc('admin_sync_gifts', { p_items: items(cat) });
-    if (s.error) {
-      msg('⚠️ Roblox ya está en el catálogo, pero no pude subir los precios: ' + s.error.message + '. Abre 🎁 Tarjetas > Catálogo y toca «Guardar y subir precios».');
-      g('rbgo').disabled = false; return;
-    }
-    msg('✅ Listo. Roblox ya es tarjeta de regalo. Recargando…');
-    setTimeout(() => location.reload(), 1200);
-  } catch (e) { msg('❌ ' + ((e && e.message) || e)); g('rbgo').disabled = false; }
-}
-g('rbb').addEventListener('click', abrir);
-g('rbx').addEventListener('click', () => { g('rbbox').style.display = 'none'; });
-g('rbgo').addEventListener('click', guardar);
+bar.insertAdjacentHTML('beforeend', '<button class="adb" id="dgb" hidden style="position:static;flex:none;padding:10px 14px;font-size:13px">🗑️ Borrar juegos</button>');
+g('dgb').addEventListener('click', () => { msg(''); pintar(); g('dgbox').style.display = 'block'; });
 
 async function chk() {
   let ok = false;
@@ -9085,7 +9041,7 @@ async function chk() {
     const { data: { session } } = await sb.auth.getSession();
     if (session) { const { data } = await sb.rpc('is_admin'); ok = data === true; }
   } catch (e) {}
-  g('rbb').hidden = !ok;
+  g('dgb').hidden = !ok;
   if (ok) bar.hidden = false;
 }
 chk();
