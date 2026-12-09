@@ -8105,5 +8105,258 @@ sb.auth.onAuthStateChange(() => setTimeout(async () => { await who(); aplicar();
 setInterval(() => { logo(); avatar(); }, 1000);   /* los avatares se redibujan solos: se vuelve a poner la foto */
 })();
 </script>
+  <script>
+/* VORKASTORE · Tarjetas de juegos con BANNER + LOGO + texto de regiones, editables por el admin.
+   PEGAR al FINAL, justo antes de </body>, debajo de todos los demás scripts. */
+(() => {
+if (window.__vkGC) return; window.__vkGC = true;
+if (typeof sb === 'undefined' || !sb || typeof GAMES === 'undefined') return;
+const K = 'gamecards:v1';   /* fila de site_images donde se guarda todo */
+const q = s => document.querySelector(s);
+const g = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const okU = u => typeof u === 'string' && /^(https:\/\/|data:image\/)/.test(u);
+let L = {}, RG = {}, SD = {}, ED = null, SLOT = '';
+try { const l = JSON.parse(localStorage.getItem('vk_gc_local')); if (l && typeof l === 'object') L = l; } catch (e) {}
+
+/* ---------- Datos de cada juego ---------- */
+const nombre = s => { const x = GAMES.find(a => a[0] === s); return x ? x[1] : s; };
+const col = s => { const x = GAMES.find(a => a[0] === s); return x && /^#[0-9a-f]{6}$/i.test(x[3]) ? x[3] : '#2e6fdb'; };
+const defImg = s => { try { return urls(s)[0] || ''; } catch (e) { return ''; } };
+const unit = n => { const m = String(n).match(/^[\d.,\s+×x]+\s*([^\d].*)$/i); return m ? m[1].trim() : ''; };
+const subDef = s => {
+  if (SD[s]) return SD[s];
+  try { for (const p of ((typeof PRICES !== 'undefined' && PRICES[s]) || [])) { const u = unit(p[0]); if (u) return u; } } catch (e) {}
+  const x = GAMES.find(a => a[0] === s);
+  return x ? String(x[2] || '').split('·')[0].trim() : '';
+};
+const effFrom = (d, s) => {
+  d = d || {};
+  const def = defImg(s);
+  return {
+    def,
+    ban: okU(d.b) ? d.b : def,
+    lg: okU(d.l) ? d.l : def,
+    top: !d.t ? (RG[s] || '') : (d.t === '-' ? '' : d.t),
+    sub: d.s || subDef(s)
+  };
+};
+
+/* ---------- Estilos ---------- */
+document.head.insertAdjacentHTML('beforeend', `<style>
+.cg-card.vk2{padding:0!important;border:0!important;border-radius:0!important;background:none!important}
+.vk2-c{position:relative;aspect-ratio:1.7/1;border-radius:20px;overflow:hidden;border:1.5px solid var(--ac2,#2e6fdb);background:#12152a;box-shadow:0 8px 20px #0008}
+.vk2-ban{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vk2-shade{position:absolute;inset:0;background:linear-gradient(to top,#000000e8 0%,#000000a6 30%,transparent 64%)}
+.vk2-top{position:absolute;top:8px;left:8px;z-index:2;max-width:calc(100% - 58px);padding:4px 9px;border:1px solid var(--ac2,#2e6fdb);border-radius:99px;background:#000a;color:#fff;font:800 10px/1.2 Montserrat,sans-serif;letter-spacing:.05em;text-transform:uppercase;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;backdrop-filter:blur(4px)}
+.vk2-bot{position:absolute;left:8px;right:8px;bottom:8px;z-index:2;display:flex;align-items:center;gap:8px}
+body.vkg-adm .vk2-bot{padding-right:38px}
+.vk2-lg{flex:none;width:36px;height:36px;border-radius:11px;object-fit:cover;border:1.5px solid #ffffffd0;background:#222;box-shadow:0 2px 8px #000a}
+.vk2-tx{min-width:0;flex:1}
+.vk2-tx b{display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;color:#fff;font-size:15px;line-height:1.1;font-weight:800;text-shadow:0 2px 6px #000}
+.vk2-tx span{display:flex;align-items:center;gap:5px;margin-top:3px;color:#d8d8e0;font-size:11.5px;white-space:nowrap;overflow:hidden}
+.vk2-tx i{flex:none;width:12px;height:3px;border-radius:2px;background:var(--ac2,#2e6fdb)}
+.vk2-tx em{font-style:normal;overflow:hidden;text-overflow:ellipsis}
+.vk2 .cg-f{top:7px;right:7px;width:32px;height:32px;font-size:17px;border-radius:11px}
+.vk2 .cg-x{border-radius:inherit}
+.vk2 .cg-m{margin-top:8px}
+.vkg-ed{display:none;position:absolute;right:7px;bottom:7px;z-index:3;width:32px;height:32px;padding:0;border:1px solid #ffffff66;border-radius:11px;background:#000b;font-size:15px;place-items:center;cursor:pointer}
+body.vkg-adm .vkg-ed{display:grid}
+#vkgo{position:fixed;inset:0;z-index:99999;background:#000d;display:none;padding:14px;overflow:auto}
+.vkgi{max-width:480px;margin:auto;padding:16px;border:1px solid #333;border-radius:20px;background:#111113;color:#fff;font:600 13px Montserrat,sans-serif}
+.vkgi h3{margin:0 0 10px;font-size:19px}
+#vkgp{max-width:260px;margin:0 auto 12px}
+.vkgs{margin-top:10px;padding:12px;border:1px solid #2a2a30;border-radius:14px;background:#0c0c0e}
+.vkgs>b{display:block;margin-bottom:8px}
+.vkgr{display:flex;gap:8px}
+.vkgr .btn{flex:1;padding:11px 8px;font-size:13px}
+.vkgi label{display:block;margin:12px 0 6px;color:#9a9aa2;font-size:12px}
+#vkgm{min-height:20px;margin-top:10px;color:#9fe0b0;line-height:1.5;word-break:break-word}
+</style>`);
+
+/* ---------- Dibujo de cada tarjeta ---------- */
+const inner = (s, name, e) => {
+  const tag = (cls, src) => (src !== e.def)
+    ? `<img class="${cls}" src="${esc(src)}" alt="" onerror="this.dataset.i=0;this.onerror=function(){nextImg(this,'${s}')};this.src='${esc(e.def)}'">`
+    : `<img class="${cls}" src="${esc(src)}" alt="" onerror="nextImg(this,'${s}')">`;
+  return tag('vk2-ban', e.ban) + '<div class="vk2-shade"></div>' +
+    (e.top ? `<span class="vk2-top">${esc(e.top)}</span>` : '') +
+    `<div class="vk2-bot">${tag('vk2-lg', e.lg)}<div class="vk2-tx"><b>${esc(name)}</b>${e.sub ? `<span><i></i><em>${esc(e.sub)}</em></span>` : ''}</div></div>`;
+};
+function paintCard(card) {
+  const s = card.dataset.s, o = card._vk;
+  if (!s || !o) return;
+  card.innerHTML = `<div class="vk2-c" style="--ac2:${esc(col(s))}">${inner(s, o.name, effFrom(L[s], s))}<button type="button" class="vkg-ed" data-vkg="${esc(s)}" aria-label="Editar tarjeta">✏️</button></div>`;
+  const c = card.firstChild;
+  if (o.fav) c.appendChild(o.fav);
+  if (o.out) c.appendChild(o.out);
+  if (o.mv) card.appendChild(o.mv);
+}
+function proc(card) {
+  const s = card.dataset.s; if (!s) return;
+  const n = card.querySelector('.cg-n');
+  card._vk = { name: n ? n.textContent.trim() : nombre(s), fav: card.querySelector('.cg-f'), out: card.querySelector('.cg-x'), mv: card.querySelector('.cg-m') };
+  card.classList.add('vk2');
+  paintCard(card);
+}
+const scan = r => r.querySelectorAll('.cg-card:not(.vk2)').forEach(proc);
+const repaintAll = () => document.querySelectorAll('.cg-card.vk2').forEach(paintCard);
+
+function iniciar() {
+  const rs = [q('#cghome'), q('#cgcat')].filter(Boolean);
+  if (!rs.length) return false;
+  const mo = new MutationObserver(() => rs.forEach(scan));
+  rs.forEach(r => { mo.observe(r, { childList: true, subtree: true }); scan(r); });
+  return true;
+}
+if (!iniciar()) setTimeout(iniciar, 1500);
+
+/* ---------- Imágenes: se achican y se suben ---------- */
+const shrink = (f, max, png, qy, square) => new Promise((ok, no) => {
+  const img = new Image(), url = URL.createObjectURL(f);
+  img.onload = () => {
+    let sx = 0, sy = 0, sw = img.width, sh = img.height;
+    if (square) { const m = Math.min(sw, sh); sx = (sw - m) / 2; sy = (sh - m) / 2; sw = sh = m; }
+    const k = Math.min(1, max / Math.max(sw, sh)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(sw * k)); c.height = Math.max(1, Math.round(sh * k));
+    c.getContext('2d').drawImage(img, sx, sy, sw, sh, 0, 0, c.width, c.height);
+    URL.revokeObjectURL(url);
+    c.toBlob(b => b ? ok(b) : no(new Error('No se pudo procesar la imagen')), png ? 'image/png' : 'image/jpeg', qy || .82);
+  };
+  img.onerror = () => no(new Error('No se pudo leer la imagen (prueba con JPG o PNG)'));
+  img.src = url;
+});
+const toData = b => new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(b); });
+const say = t => { const e = g('vkgm'); if (e) e.textContent = t; };
+async function subir(file, carpeta, max, square) {
+  const png = square && /png|webp|gif/.test(file.type);
+  const blob = await shrink(file, max, png, .82, square);
+  const path = carpeta + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + (png ? '.png' : '.jpg');
+  let why = '';
+  try {
+    const up = await sb.storage.from('imagenes').upload(path, blob, { contentType: png ? 'image/png' : 'image/jpeg' });
+    if (up.error) throw up.error;
+    return sb.storage.from('imagenes').getPublicUrl(path).data.publicUrl;
+  } catch (e) { why = String((e && e.message) || e); }
+  const small = await shrink(file, Math.min(max, square ? 256 : 800), false, .6, square);
+  if (small.size > 200 * 1024) throw new Error('No se pudo subir al almacenamiento (' + why + ') y la imagen pesa demasiado para guardarla directo.');
+  say('ℹ️ El almacenamiento falló (' + why + '). Guardando directo…');
+  return await toData(small);
+}
+async function persistir(txt) {
+  try {
+    const { error } = await sb.from('site_images').upsert({ key: K, url: JSON.stringify(L), updated_at: new Date().toISOString() });
+    if (error) throw error;
+    try { localStorage.removeItem('vk_gc_local'); } catch (e) {}
+    say('✅ ' + txt + ' Ya lo ven todos.');
+  } catch (e) {
+    try { localStorage.setItem('vk_gc_local', JSON.stringify(L)); } catch (x) {}
+    say('⚠️ Solo se guardó en este teléfono: ' + ((e && e.message) || e));
+  }
+}
+
+/* ---------- Editor (solo admin) ---------- */
+document.body.insertAdjacentHTML('beforeend', `<div id="vkgo"><div class="vkgi"><h3 id="vkgt"></h3>
+<div id="vkgp"></div>
+<div class="vkgs"><b>🖼️ Banner (fondo de la tarjeta)</b><div class="vkgr"><button type="button" class="btn p" data-a="ban">📷 Elegir imagen</button><button type="button" class="btn" data-a="banx">Quitar</button></div></div>
+<div class="vkgs"><b>⭕ Logo del juego (cuadrito)</b><div class="vkgr"><button type="button" class="btn p" data-a="lg">📷 Elegir logo</button><button type="button" class="btn" data-a="lgx">Quitar</button></div></div>
+<label for="vkgtop">Texto de arriba (regiones)</label><input id="vkgtop" maxlength="60">
+<label for="vkgsub">Subtítulo (debajo del nombre)</label><input id="vkgsub" maxlength="30">
+<div id="vkgm"></div>
+<div class="vkgr" style="margin-top:12px"><button type="button" class="btn p" data-a="save">💾 Guardar</button><button type="button" class="btn" data-a="x">Cerrar</button></div>
+</div></div><input type="file" id="vkgf" accept="image/*" hidden>`);
+
+function prev() {
+  if (!ED) return;
+  const s = ED.s;
+  g('vkgp').innerHTML = `<div class="cg-card vk2" style="cursor:default"><div class="vk2-c" style="--ac2:${esc(col(s))}">${inner(s, nombre(s), effFrom(ED.d, s))}</div></div>`;
+}
+function abrir(s) {
+  ED = { s, d: Object.assign({}, L[s] || {}) };
+  g('vkgt').textContent = '✏️ ' + nombre(s);
+  g('vkgtop').value = ED.d.t || '';
+  g('vkgtop').placeholder = RG[s] ? 'Automático: ' + RG[s] : 'Ej: LATAM · Global · Brasil';
+  g('vkgsub').value = ED.d.s || '';
+  g('vkgsub').placeholder = 'Automático: ' + (subDef(s) || 'Diamantes');
+  prev(); say('Déjalos vacíos para usar los textos automáticos. En «Texto de arriba» escribe - para ocultarlo.');
+  g('vkgo').style.display = 'block';
+}
+document.addEventListener('click', e => {   /* el lápiz no abre el juego */
+  const b = e.target.closest && e.target.closest('.vkg-ed');
+  if (!b) return;
+  e.stopPropagation(); e.preventDefault();
+  abrir(b.dataset.vkg);
+}, true);
+
+g('vkgo').addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b || !ED) return;
+  const a = b.dataset.a;
+  if (a === 'x') { g('vkgo').style.display = 'none'; return; }
+  if (a === 'ban' || a === 'lg') { SLOT = a; g('vkgf').click(); return; }
+  if (a === 'banx') { delete ED.d.b; prev(); return; }
+  if (a === 'lgx') { delete ED.d.l; prev(); return; }
+  if (a === 'save') {
+    const d = ED.d, c = {};
+    if (okU(d.b)) c.b = d.b;
+    if (okU(d.l)) c.l = d.l;
+    if ((d.t || '').trim()) c.t = d.t.trim().slice(0, 60);
+    if ((d.s || '').trim()) c.s = d.s.trim().slice(0, 30);
+    if (Object.keys(c).length) L[ED.s] = c; else delete L[ED.s];
+    repaintAll();
+    say('Guardando…');
+    await persistir('Tarjeta guardada.');
+  }
+});
+g('vkgo').addEventListener('input', e => {
+  if (!ED) return;
+  if (e.target.id === 'vkgtop') ED.d.t = e.target.value;
+  else if (e.target.id === 'vkgsub') ED.d.s = e.target.value;
+  else return;
+  prev();
+});
+g('vkgf').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0];
+  e.target.value = '';
+  if (!f || !ED) return;
+  if (!/^image\//.test(f.type)) { say('Elige una imagen.'); return; }
+  say('Subiendo imagen…');
+  try {
+    if (SLOT === 'ban') ED.d.b = await subir(f, 'juegos', 1200, false);
+    else ED.d.l = await subir(f, 'juegos', 256, true);
+    prev(); say('✅ Imagen lista. Pulsa Guardar para que la vean todos.');
+  } catch (err) { say('❌ ' + ((err && err.message) || err)); }
+});
+
+/* ---------- Admin y datos guardados ---------- */
+async function chk() {
+  let ok = false;
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) { const { data } = await sb.rpc('is_admin'); ok = data === true; }
+  } catch (e) {}
+  document.body.classList.toggle('vkg-adm', ok);
+}
+async function cargar() {
+  try {
+    const { data } = await sb.from('site_images').select('url').eq('key', K).maybeSingle();
+    if (data && data.url) { const d = JSON.parse(data.url); if (d && typeof d === 'object') L = d; }
+  } catch (e) {}
+  try {
+    let r = await sb.from('packages').select('game_slug,name,region').eq('active', true).order('sort');
+    if (r.error) r = await sb.from('packages').select('game_slug,name').eq('active', true).order('sort');
+    const tmp = {};
+    (r.data || []).forEach(p => {
+      const s = p.game_slug;
+      if (p.region) { (tmp[s] = tmp[s] || []); if (!tmp[s].includes(p.region)) tmp[s].push(p.region); }
+      if (!SD[s]) { const u = unit(p.name); if (u) SD[s] = u; }
+    });
+    Object.keys(tmp).forEach(s => { RG[s] = tmp[s].join(' · '); });
+  } catch (e) {}
+  repaintAll();
+}
+cargar(); chk();
+sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
+})();
+</script>
 </body>
 </html>
