@@ -4306,7 +4306,7 @@ if (!window.VKF) addEventListener('load', wrap);
 (() => {
 /* ===== EDITA AQUÍ ===== */
 const ACTIVO = true;
-const HASTA = '2027-01-07T00:00:00';   // fecha en que se apaga solo
+const HASTA = '2026-12-28T00:00:00';   // fecha en que se apaga solo
 const MENSAJE = '¡Feliz Navidad!';
 const BANNER = '🎄 ¡Feliz Navidad de parte de VORKASTORE! Gracias por estar con nosotros ❄️';
 /* ======================= */
@@ -9824,6 +9824,312 @@ async function chk() {
 }
 chk();
 sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
+})();
+</script>
+  <script>
+/* VORKASTORE · Pantalla animada "Procesando pedido…" al comprar (recargas con USDT, CUP / saldo móvil y tarjetas de regalo).
+   PEGAR al FINAL, justo antes de </body>, debajo de todos los demás scripts.
+   - Sale sola cada vez que alguien hace un pedido, con los 3 pasos y la barra de progreso.
+   - El cliente puede MINIMIZAR (o tocar fuera con Atrás/Esc) y seguir navegando: queda una burbuja abajo y,
+     cuando el pedido se completa o se rechaza, le avisa.
+   - También añade a "Pedidos" los pedidos de CUP / saldo móvil y de tarjetas de regalo. */
+(() => {
+if (window.__vkOP) return; window.__vkOP = true;
+if (typeof sb === 'undefined' || !sb) return;
+
+const g = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+const until = async t => { const w = t - Date.now(); if (w > 0) await sleep(w); };
+const OKS = ['completed', 'delivered'], BADS = ['refunded', 'cancelled', 'canceled', 'rejected', 'failed'];
+const TBL = { o: 'orders', m: 'manual_orders', g: 'gift_orders' };
+const WA = typeof WHATSAPP === 'string' ? WHATSAPP : '#';
+const toast = m => { if (typeof window.vkToast === 'function') window.vkToast(m); };
+const gname = s => { const x = (typeof GAMES !== 'undefined' ? GAMES : []).find(a => a[0] === s); return x ? x[1] : String(s || 'Recarga'); };
+const pretty = s => String(s || '').replace(/-/g, ' ').replace(/\b\w/g, c => c.toUpperCase());
+
+const KIND = {
+  auto:   { t: 'o', s3: 'Preparando recarga', note: 'Las recargas pueden tardar de 1 a 10 minutos.', okT: '¡Recarga completada!', okS: 'Tu recarga fue entregada a tu cuenta de juego.', badS: 'No se pudo entregar tu pedido. Te devolvimos el saldo a tu billetera.' },
+  manual: { t: 'm', s3: 'Preparando recarga', note: 'Estamos revisando tu comprobante. Normalmente tarda menos de 30 minutos.', okT: '¡Recarga completada!', okS: 'Tu pago fue aprobado y tu recarga fue entregada.', badS: 'No pudimos verificar tu pago. Escríbenos por WhatsApp con tu comprobante.' },
+  gift:   { t: 'g', s3: 'Preparando tu código', note: 'Te enviaremos el código a tu WhatsApp o correo en pocos minutos.', okT: '¡Código enviado!', okS: 'Revisa tu WhatsApp o tu correo: ya te mandamos el código.', badS: 'No se pudo completar tu pedido. Te devolvimos el saldo a tu billetera.' }
+};
+
+/* ---------- Pedidos que siguen en marcha (se guardan para seguirlos aunque cierren la página) ---------- */
+const LS = 'vk_op_track';
+let TR = [];
+try { TR = JSON.parse(localStorage.getItem(LS)) || []; } catch (e) {}
+TR = TR.filter(x => x && TBL[x.t] && x.id && Date.now() - x.at < 864e5);
+const saveTR = () => { try { localStorage.setItem(LS, JSON.stringify(TR)); } catch (e) {} };
+
+/* ---------- Estilos ---------- */
+document.head.insertAdjacentHTML('beforeend', `<style>
+#rxo{width:100vw;height:100vh;height:100dvh;max-width:none;max-height:none;margin:0;inset:0;padding:0;border:0;border-radius:0;background:#07070a!important;color:#fff;overflow:auto;animation:none!important}
+#rxo::backdrop{background:#000}
+.rxw{--rxg:var(--rxa,255,90,31);position:relative;min-height:100%;padding:calc(env(safe-area-inset-top) + 14px) 18px calc(env(safe-area-inset-bottom) + 24px);background:radial-gradient(520px 420px at 50% 4%,rgba(var(--rxg),.22),transparent 70%),#07070a;font-family:Montserrat,system-ui,sans-serif}
+.rxw.ok{--rxg:62,207,142}
+.rxw.bad{--rxg:255,90,90}
+.rxm{position:absolute;top:calc(env(safe-area-inset-top) + 10px);right:14px;z-index:2;display:flex;align-items:center;gap:6px;height:40px;padding:0 14px;border-radius:99px;border:1px solid #ffffff44;background:#0009;color:#fff;font:800 12px Montserrat,sans-serif;cursor:pointer}
+.rxin{max-width:420px;margin:0 auto;padding-top:34px;text-align:center}
+.rxi{position:relative;width:100%;max-width:340px;height:170px;margin:0 auto 4px}
+.rxk{position:absolute;inset:0;width:100%;height:100%}
+.rxk path{fill:none;stroke:rgba(255,255,255,.38);stroke-width:2;stroke-dasharray:7 6}
+.rxk circle{fill:rgba(255,255,255,.6)}
+.rxr{position:absolute;left:50%;top:50%;width:122px;height:122px;margin:-61px 0 0 -61px;border-radius:50%;border:2px dashed rgba(255,255,255,.3)}
+.rxr::before{content:"";position:absolute;inset:-3px;border-radius:50%;background:conic-gradient(rgb(var(--rxg)) 0 24%,transparent 24% 100%);-webkit-mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));mask:radial-gradient(farthest-side,transparent calc(100% - 4px),#000 calc(100% - 3px));animation:rxsp 1.3s linear infinite}
+.rxw.ok .rxr::before,.rxw.bad .rxr::before{animation:none;background:conic-gradient(rgb(var(--rxg)) 0 100%)}
+.rxg{position:absolute;left:50%;top:50%;width:86px;height:86px;margin:-43px 0 0 -43px;border-radius:22px;object-fit:cover;background:#1a1a20;box-shadow:0 0 34px rgba(var(--rxg),.55),0 0 0 1px rgba(255,255,255,.16);animation:rxfl 2.4s ease-in-out infinite}
+.rxbd{position:absolute;right:calc(50% - 56px);top:calc(50% + 14px);display:none;place-items:center;width:34px;height:34px;border-radius:50%;background:rgb(var(--rxg));color:#06110b;font:800 18px/1 Montserrat,sans-serif;box-shadow:0 4px 14px #000a}
+.rxw.ok .rxbd,.rxw.bad .rxbd{display:grid}
+.rxin h2{margin:12px 0 4px;font-size:27px;line-height:1.15;font-weight:800}
+.rxsub{margin:0;color:#c3c3cd;font-size:14px;line-height:1.5}
+.rxname{display:inline-block;max-width:100%;margin:10px 0 0;padding:6px 14px;border-radius:99px;background:#ffffff12;color:#fff;font-weight:800;font-size:12px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.rxn{display:flex;align-items:center;gap:12px;margin-top:16px;padding:13px 14px;border:1px solid rgba(var(--rxg),.35);border-radius:16px;background:rgba(var(--rxg),.1);text-align:left;font-size:13px;font-weight:600;line-height:1.4;color:#e6e6ee}
+.rxn svg{flex:none;width:20px;height:20px;stroke:rgb(var(--rxg))}
+.rxp{height:5px;margin-top:16px;border-radius:9px;background:#ffffff1c;overflow:hidden}
+.rxp i{display:block;height:100%;width:8%;border-radius:9px;background:linear-gradient(90deg,rgba(var(--rxg),.55),rgb(var(--rxg)));transition:width 1.1s cubic-bezier(.3,.8,.3,1)}
+.rxs{display:flex;align-items:center;gap:14px;margin-top:10px;padding:13px 14px;border:1px solid rgba(var(--rxg),.32);border-radius:16px;background:rgba(var(--rxg),.06);text-align:left;font-weight:700;font-size:15px;color:#ededf3;transition:all .4s}
+.rxs .c{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;border:1.5px solid rgba(var(--rxg),.65);font-size:13px;font-weight:800;color:rgb(var(--rxg))}
+.rxs.act .c{animation:rxpl 1.4s ease-in-out infinite}
+.rxs.done{border-color:rgba(62,207,142,.5);background:rgba(62,207,142,.12);animation:rxpop .45s}
+.rxs.done .c{border:0;background:#3ecf8e;color:#06210f;font-size:15px}
+.rxs.x{border-color:rgba(255,90,90,.55);background:rgba(255,90,90,.1)}
+.rxs.x .c{border:0;background:#ff5a5a;color:#2a0707;font-size:15px}
+.rxs:not(.done):not(.act):not(.x){opacity:.5}
+.rxf{margin:16px 0 0;color:#a2a2ad;font-size:12.5px}
+.rxbt{display:flex;gap:10px;margin-top:18px}
+.rxbt .b{flex:1;display:grid;place-items:center;padding:15px 8px;border-radius:16px;border:1px solid #ffffff2e;background:#16161c;color:#fff;font:800 14px Montserrat,sans-serif;cursor:pointer;text-decoration:none}
+.rxbt .b.p{border-color:transparent;background:linear-gradient(180deg,rgba(var(--rxg),.9),rgb(var(--rxg)));color:#0a0a0a;box-shadow:0 8px 22px rgba(var(--rxg),.4)}
+#rxch{position:fixed;left:12px;bottom:calc(env(safe-area-inset-bottom) + 98px);z-index:99990;padding:11px 15px;border-radius:99px;border:1px solid rgba(var(--rxa,255,90,31),1);background:#111;color:#fff;font:800 12px Montserrat,sans-serif;box-shadow:0 8px 24px #000a;cursor:pointer}
+@keyframes rxsp{to{transform:rotate(360deg)}}
+@keyframes rxfl{50%{transform:translateY(-4px) scale(1.03)}}
+@keyframes rxpl{0%,100%{box-shadow:0 0 0 0 rgba(var(--rxg),.55)}50%{box-shadow:0 0 0 7px rgba(var(--rxg),0)}}
+@keyframes rxpop{0%{transform:scale(.97)}60%{transform:scale(1.02)}100%{transform:scale(1)}}
+</style>`);
+document.body.insertAdjacentHTML('beforeend', '<dialog id="rxo"></dialog><button type="button" id="rxch" hidden></button>');
+const D = g('rxo'), CH = g('rxch');
+const accRGB = () => {
+  const c = getComputedStyle(document.documentElement).getPropertyValue('--ac').trim(), m = /^#([0-9a-f]{6})$/i.exec(c);
+  return m ? [0, 2, 4].map(i => parseInt(m[1].substr(i, 2), 16)).join(',') : '255,90,31';
+};
+
+/* ---------- Pantalla ---------- */
+let O = null;   /* pedido que se está mostrando */
+
+function build(o) {
+  const K = KIND[o.kind];
+  let im = ''; try { im = o.slug ? (urls(o.slug)[0] || '') : ''; } catch (e) {}
+  D.style.setProperty('--rxa', accRGB()); CH.style.setProperty('--rxa', accRGB());
+  D.innerHTML = `<div class="rxw" id="rxw">
+<button type="button" class="rxm" data-a="min" aria-label="Minimizar">⌄ Minimizar</button>
+<div class="rxin">
+<div class="rxi"><svg class="rxk" viewBox="0 0 340 170" aria-hidden="true"><path d="M0 24H102V50L118 66"/><path d="M0 85H96"/><path d="M0 130H84L108 106"/><path d="M340 24H238V50L222 66"/><path d="M340 85H244"/><path d="M340 130H256L232 106"/><circle cx="118" cy="66" r="3.5"/><circle cx="96" cy="85" r="3.5"/><circle cx="108" cy="106" r="3.5"/><circle cx="222" cy="66" r="3.5"/><circle cx="244" cy="85" r="3.5"/><circle cx="232" cy="106" r="3.5"/></svg>
+<div class="rxr"></div><img class="rxg" src="${esc(im || 'logo.png.jpeg')}" alt="" onerror="this.onerror=null;this.src='logo.png.jpeg'"><span class="rxbd" id="rxbd"></span></div>
+<h2 id="rxh">Procesando pedido…</h2>
+<p class="rxsub" id="rxsub">Estamos trabajando en tu pedido</p>
+<span class="rxname">${esc(o.name)}</span>
+<div class="rxn" id="rxn"><svg viewBox="0 0 24 24" fill="none" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><span>${esc(K.note)}</span></div>
+<div class="rxp"><i id="rxbi"></i></div>
+${['Pedido recibido', 'Verificando pago', K.s3].map((t, i) => `<div class="rxs" data-i="${i}"><span class="c">${i + 1}</span><span>${esc(t)}</span></div>`).join('')}
+<p class="rxf" id="rxf">Puedes minimizar y seguir navegando</p>
+<div class="rxbt" id="rxbt"></div>
+</div></div>`;
+}
+function paint() {
+  const w = g('rxw'), o = O; if (!w || !o) return;
+  const K = KIND[o.kind], run = o.state === 'run';
+  w.classList.toggle('ok', o.state === 'ok'); w.classList.toggle('bad', o.state === 'bad');
+  g('rxh').textContent = o.state === 'ok' ? K.okT : o.state === 'bad' ? 'No se pudo completar' : 'Procesando pedido…';
+  g('rxsub').textContent = o.state === 'ok' ? K.okS : o.state === 'bad' ? K.badS : 'Estamos trabajando en tu pedido';
+  g('rxbd').textContent = o.state === 'ok' ? '✓' : o.state === 'bad' ? '✕' : '';
+  g('rxn').style.display = g('rxf').style.display = run ? '' : 'none';
+  w.querySelectorAll('.rxs').forEach(s => {
+    const i = +s.dataset.i, c = s.firstChild;
+    const done = o.state === 'ok' || i < o.level, act = run && i === o.level, bad = o.state === 'bad' && i === o.level;
+    s.className = 'rxs' + (done ? ' done' : act ? ' act' : bad ? ' x' : '');
+    c.textContent = done ? '✓' : bad ? '✕' : i + 1;
+  });
+  g('rxbi').style.width = (o.state === 'ok' ? 100 : [10, 38, 70][o.level] || 10) + '%';
+  g('rxbt').innerHTML = run
+    ? '<button type="button" class="b" data-a="min">Minimizar</button><button type="button" class="b p" data-a="ped">🧾 Ver mis pedidos</button>'
+    : o.state === 'ok'
+      ? '<button type="button" class="b p" data-a="ped">🧾 Ver mis pedidos</button><button type="button" class="b" data-a="min">Cerrar</button>'
+      : `<a class="b p" href="${esc(WA)}" target="_blank" rel="noopener">💬 Escribir por WhatsApp</a><button type="button" class="b" data-a="min">Cerrar</button>`;
+}
+const openD = () => { if (!O) return; paint(); if (!D.open) D.showModal(); drawChip(); };
+const leave = () => {
+  if (D.open) D.close();
+  const gm = g('game'); if (gm && gm.open) gm.close();
+  const py = g('pyv'); if (py && !py.hidden) { py.hidden = true; document.body.style.overflow = ''; }
+  const gv = g('gfv'); if (gv && !gv.hidden) { gv.hidden = true; document.body.style.overflow = ''; }
+};
+D.addEventListener('click', e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  if (b.dataset.a === 'min') D.close();
+  else if (b.dataset.a === 'ped') { leave(); if (window.VKM && VKM.o) VKM.o(); }
+});
+D.addEventListener('close', () => { if (O && O.state !== 'run') O.seen = true; drawChip(); });
+CH.addEventListener('click', () => { if (O && O.state !== 'cancel') openD(); else if (window.VKM && VKM.o) VKM.o(); });
+
+/* ---------- Burbuja cuando está minimizado ---------- */
+function drawChip() {
+  let txt = '';
+  if (!D.open) {
+    if (O && (O.state === 'ok' || O.state === 'bad') && !O.seen) txt = (O.state === 'ok' ? '✅ Pedido' : '❌ Pedido') + (O.id ? ' #' + O.id : '') + (O.state === 'ok' ? ' completado' : ' rechazado') + ' · toca para ver';
+    else if ((O && O.state === 'run') || TR.length) { const id = O && O.id ? O.id : (TR.length ? TR[TR.length - 1].id : ''); txt = '⏳ Pedido ' + (id ? '#' + id + ' ' : '') + 'en proceso · toca para ver'; }
+  }
+  CH.hidden = !txt; CH.textContent = txt;
+}
+
+/* ---------- Máquina de estados ---------- */
+function start(kind, name, slug) {
+  const o = { kind, t: KIND[kind].t, name, slug, id: null, level: 0, state: 'run', t0: Date.now(), seen: false };
+  O = o; build(o); paint();
+  if (!D.open) D.showModal();
+  drawChip();
+  setTimeout(() => lvl(o, 1), 900);
+  return o;
+}
+function lvl(o, n) { if (o.state !== 'run' || n <= o.level) return; o.level = n; if (O === o) paint(); drawChip(); }
+function finish(o, good) {
+  if (o.state !== 'run') return;
+  o.state = good ? 'ok' : 'bad';
+  if (good) o.level = 3;
+  if (O === o) paint();
+  if (navigator.vibrate) navigator.vibrate(good ? [60, 40, 60] : 120);
+  if (!D.open && O === o) { toast(good ? '✅ Tu pedido' + (o.id ? ' #' + o.id : '') + ' fue completado.' : '❌ Tu pedido' + (o.id ? ' #' + o.id : '') + ' no se pudo completar.'); setTimeout(() => { if (O === o) { o.seen = true; drawChip(); } }, 12000); }
+  drawChip();
+}
+function abort(o) {
+  if (o.state !== 'run') return;
+  o.state = 'cancel';
+  if (O === o) { O = null; if (D.open) D.close(); }
+  drawChip();
+}
+function track(o) {
+  if (!o.id) return;
+  TR.push({ t: o.t, id: o.id, name: o.name, at: Date.now(), err: 0 }); saveTR();
+  drawChip(); setTimeout(poll, 3500);
+}
+async function after(o, res) {
+  if (!res || res.error || (res.data && res.data.ok === false)) return abort(o);
+  const d = res.data || {};
+  o.id = d.order_id != null ? Number(d.order_id) : null;
+  await until(o.t0 + 2400);
+  lvl(o, 2);
+  if (o.kind === 'auto' && !d.pending) { await sleep(1800); return finish(o, true); }
+  track(o);
+}
+
+/* ---------- Seguimiento de pedidos en marcha ---------- */
+let polling = false;
+async function poll() {
+  if (polling || !TR.length) return;
+  polling = true;
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) {
+      for (const e of TR.slice()) {
+        const r = await sb.from(TBL[e.t]).select('status').eq('id', e.id).maybeSingle();
+        if (r.error) { if (++e.err > 6) { TR = TR.filter(x => x !== e); saveTR(); } continue; }
+        const st = r.data && r.data.status; if (!st) continue;
+        const good = OKS.includes(st), bad = BADS.includes(st);
+        if (!good && !bad) continue;
+        TR = TR.filter(x => x !== e); saveTR();
+        if (O && O.t === e.t && O.id === e.id) finish(O, good);
+        else toast(good ? '✅ Tu pedido #' + e.id + ' fue completado.' : '❌ Tu pedido #' + e.id + ' no se pudo completar. Revisa Pedidos o escríbenos.');
+      }
+    }
+  } catch (e) {} finally { polling = false; drawChip(); }
+}
+setInterval(poll, 7000);
+setTimeout(() => { poll(); drawChip(); }, 3500);
+
+/* ---------- Enganches: USDT / saldo (place_order) y tarjetas de regalo (place_gift_order) ---------- */
+const rpc1 = sb.rpc.bind(sb);
+sb.rpc = (name, args) => {
+  if (name !== 'place_order' && name !== 'place_gift_order') return rpc1(name, args);
+  const gift = name === 'place_gift_order';
+  let nm, slug = '';
+  if (gift) {
+    const t = document.querySelector('#gfv .gft b');
+    nm = ((t && t.textContent.trim()) || pretty(args && args.p_brand)) + ' · ' + String((args && args.p_label) || '');
+  } else {
+    slug = args && args.p_game;
+    let pk = ''; try { if (typeof pkgs !== 'undefined' && typeof sel !== 'undefined' && pkgs[sel]) pk = pkgs[sel].name; } catch (e) {}
+    nm = gname(slug) + (pk ? ' · ' + pk : '');
+  }
+  const o = start(gift ? 'gift' : 'auto', nm, slug);
+  const p = Promise.resolve(rpc1(name, args));   /* una sola petición: se convierte en promesa real */
+  p.then(res => after(o, res)).catch(() => abort(o));
+  return p;
+};
+
+/* ---------- Enganche: pagos manuales (CUP / saldo móvil) ---------- */
+function hookManual() {
+  if (!window.VKPY || VKPY.__op) return !!window.VKPY;
+  VKPY.__op = 1;
+  const go0 = VKPY.go;
+  VKPY.go = async function () {
+    const nmEl = document.querySelector('#pyv .pyc .nm'), gEl = document.querySelector('#pyv .pyc small');
+    const gtxt = gEl ? gEl.textContent.trim().toUpperCase() : '';
+    const gm = (typeof GAMES !== 'undefined' ? GAMES : []).find(x => String(x[1]).toUpperCase() === gtxt);
+    const o = start('manual', (gm ? gm[1] : (gEl ? gEl.textContent.trim() : 'Recarga')) + (nmEl ? ' · ' + nmEl.textContent.trim() : ''), gm ? gm[0] : '');
+    try { await go0.apply(this, arguments); } catch (e) {}
+    if (!document.querySelector('#pyv .pyic.ok')) return abort(o);   /* hubo un error: lo muestra la pantalla de pago */
+    const idEl = document.querySelector('#pyv .pyfin b');
+    o.id = idEl ? (parseInt(idEl.textContent.replace(/\D/g, ''), 10) || null) : null;
+    await until(o.t0 + 1800);
+    lvl(o, 1);
+    track(o);
+  };
+  return true;
+}
+if (!hookManual()) { let n = 0; const t = setInterval(() => { if (hookManual() || ++n > 20) clearInterval(t); }, 500); }
+
+/* ---------- "Pedidos": añade CUP / saldo móvil y tarjetas de regalo ---------- */
+const MS = { pending: 'En revisión', completed: 'Completado', rejected: 'Rechazado' };
+const GS = { pending: 'Esperando tu código', delivered: 'Código enviado', refunded: 'Rechazado · saldo devuelto' };
+const fnum = n => Number(n).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const fdt = t => t ? new Date(t).toLocaleString('es', { day: '2-digit', month: '2-digit', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+async function addExtra() {
+  const d = document.querySelector('dialog.gm');
+  if (!d || !d.open) return;
+  const h = d.querySelector('.gh h2');
+  if (!h || h.textContent.trim() !== 'Pedidos') return;
+  const f = d.querySelector('.gf'), fb = d.querySelector('.gf button.on');
+  if (!f) return;
+  const ft = fb ? fb.textContent : '';
+  if (/Dep[oó]sitos/.test(ft)) return;
+  const { data: { session } } = await sb.auth.getSession(); if (!session) return;
+  const uid = session.user.id;
+  const get = async tb => {
+    let r = await sb.from(tb).select('*').eq('user_id', uid).order('id', { ascending: false }).limit(15);
+    if (r.error) r = await sb.from(tb).select('*').order('id', { ascending: false }).limit(15);
+    return r.error ? [] : (r.data || []).filter(x => !x.user_id || x.user_id === uid);
+  };
+  const [mo, go] = await Promise.all([get('manual_orders'), get('gift_orders')]);
+  const rows = [
+    ...mo.map(x => ({ t: x.created_at, h: '📲 CUP/Saldo #' + x.id + ' · ' + esc(gname(x.game_slug)), a: fnum(x.price) + ' ' + (x.method === 'cup' ? 'CUP' : 'saldo'), s: MS[x.status] || esc(x.status) })),
+    ...go.map(x => ({ t: x.created_at, h: '🎁 Tarjeta #' + x.id + ' · ' + esc(pretty(x.brand)) + ' ' + esc(x.label || ''), a: fnum(x.amount) + ' USDT', s: GS[x.status] || esc(x.status) }))
+  ].sort((a, b) => new Date(b.t || 0) - new Date(a.t || 0));
+  d.querySelectorAll('[data-vkop]').forEach(x => x.remove());
+  if (!rows.length) return;
+  d.querySelectorAll('.gc').forEach(c => { if (/A[uú]n no hay pedidos/.test(c.textContent)) c.remove(); });
+  f.insertAdjacentHTML('afterend', rows.map(r => `<div class="gn" data-vkop="1"><b>${r.h}</b><div class="gd"><span>${fdt(r.t)}</span><strong>${r.a} · ${r.s}</strong></div></div>`).join(''));
+}
+function hookPedidos() {
+  if (!window.VKM || !VKM.o) return false;
+  if (VKM.__op) return true;
+  VKM.__op = 1;
+  const o0 = VKM.o;
+  VKM.o = async function () {
+    const r = await o0.apply(this, arguments);
+    try { await addExtra(); } catch (e) {}
+    return r;
+  };
+  return true;
+}
+if (!hookPedidos()) { let n = 0; const t = setInterval(() => { if (hookPedidos() || ++n > 20) clearInterval(t); }, 500); }
 })();
 </script>
 </body>
