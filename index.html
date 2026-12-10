@@ -9519,5 +9519,312 @@ chk();
 sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
 })();
 </script>
+  <script>
+/* VORKASTORE · Panel "💲 Precios y proveedor": CUP y saldo móvil de todos los juegos + costo del proveedor + ganancia.
+   PEGAR al FINAL, justo antes de </body>. Se abre desde 🛠️ Panel de administración. */
+(() => {
+if (window.__vkPP) return; window.__vkPP = true;
+if (typeof sb === 'undefined' || !sb) return;
+const g = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const ls = (k, d) => { try { const v = JSON.parse(localStorage.getItem(k)); return v == null ? d : v; } catch (e) { return d; } };
+const lset = (k, v) => { try { localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+const MANUAL = '_manual';
+let ROWS = [], PR = {}, CO = {}, COLS = [], SRC = MANUAL, CUR = '', Q = '', coErr = false;
+let CFG = Object.assign({ cup: 1260, mv: 360, sc: 5, sm: 5, extra: 0, over: false }, ls('vk_pp_cfg', {}));
+
+const pn = v => { const s = String(v ?? '').trim().replace(',', '.'); if (s === '') return ''; const x = Number(s); return isFinite(x) && x >= 0 ? x : NaN; };
+const fmtn = v => (v === '' || v == null || isNaN(v)) ? '' : String(Math.round(Number(v) * 10000) / 10000);
+const nombre = s => { const x = (typeof GAMES !== 'undefined' ? GAMES : []).find(a => a[0] === s); return x ? x[1] : s; };
+const mg = (eq, cost) => {
+  if (!(cost > 0) || !(eq > 0)) return '';
+  const p = (eq / cost - 1) * 100;
+  return `<span style="color:${p < 0 ? '#ff6b6b' : p < 5 ? '#f5c542' : '#5fe0a0'}">${p >= 0 ? '+' : ''}${p.toFixed(1)}%</span>`;
+};
+const say = t => { const e = g('vkpmsg'); if (e) e.textContent = t; };
+
+/* ---------- Estilos y panel ---------- */
+document.head.insertAdjacentHTML('beforeend', `<style>
+#vkpo{position:fixed;inset:0;z-index:99999;display:none;overflow:auto;background:#09090b;color:#fff;font:600 13px Montserrat,sans-serif}
+.vkph{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;border-bottom:1px solid #26262a;background:#0e0e11}
+.vkph b{flex:1;font-size:16px}
+.vkph .btn{padding:10px 12px;font-size:13px}
+.vkpb{max-width:640px;margin:0 auto;padding:12px 12px 120px}
+.vkpd{border:1px solid #2a2a30;border-radius:14px;background:#0f0f12;padding:12px}
+.vkpd summary{font-weight:800;font-size:14px;cursor:pointer}
+.vkpp{margin:8px 0;color:#9a9aa2;line-height:1.5;font-size:12px}
+.vkpgr{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.vkpgr label,.vkpg label,.vkps label{display:block;margin:0 0 4px;color:#9a9aa2;font-size:11px}
+.vkpo input,#vkpo input,#vkpo select{width:100%;padding:9px 8px;font-size:15px;border-radius:10px;border:1px solid #333;background:#0b0b0d;color:#fff}
+.vkpk{display:flex!important;align-items:center;gap:8px;margin:10px 0!important;font-size:12px!important;color:#fff!important}
+.vkpk input{width:20px;height:20px;padding:0}
+.vkr{display:flex;gap:8px;margin-top:6px}
+.vkr .btn{flex:1;padding:11px 8px;font-size:13px}
+.vkps{margin:12px 0}
+.vkps small{display:block;margin-top:5px;color:#9a9aa2;line-height:1.4}
+#vkpq{margin-bottom:8px}
+.vkpc{display:flex;gap:6px;overflow-x:auto;padding:2px 0 10px;scrollbar-width:none}
+.vkpc::-webkit-scrollbar{display:none}
+.vkpc button{flex:none;padding:9px 12px;border-radius:99px;border:1px solid #333;background:#0f0f12;color:#9a9aa2;font:800 12px Montserrat,sans-serif;cursor:pointer}
+.vkpc button.on{border-color:var(--ac,#e63946);color:#fff;background:#ff5a1f22}
+.vkpc em{margin-left:5px;padding:1px 6px;border-radius:99px;background:#f5c542;color:#111;font-style:normal;font-size:10px}
+.vkpr{margin-top:8px;padding:10px;border:1px solid #26262a;border-radius:14px;background:#0f0f12}
+.vkpn b{font-size:14px}
+.vkpn small{display:block;color:#9a9aa2;font-size:11px;margin-top:2px}
+.vkpg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.vkpg small{display:block;min-height:15px;margin-top:3px;font-size:11px}
+.vkpv{padding:9px 8px;font-size:15px;border-radius:10px;background:#16161a;color:#cfcfd6}
+#vkpmsg{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:5;max-width:620px;margin:0 auto;padding:12px 14px;border:1px solid #444;border-radius:14px;background:#111;line-height:1.5;word-break:break-word}
+#vkpmsg:empty{display:none}
+</style>`);
+document.body.insertAdjacentHTML('beforeend', `<div id="vkpo">
+<div class="vkph"><b>💲 Precios y proveedor</b><button type="button" class="btn p" id="vkpsv" data-a="save">💾 Guardar</button><button type="button" class="btn" data-a="x" aria-label="Cerrar">✕</button></div>
+<div class="vkpb">
+<details class="vkpd" open><summary>⚡ Rellenar CUP y saldo automáticamente</summary>
+<p class="vkpp">Calcula los precios desde el USDT de cada paquete. No se guarda nada hasta que pulses Guardar.</p>
+<div class="vkpgr">
+<div><label>1 USDT = … CUP</label><input id="vkc_cup" inputmode="decimal"></div>
+<div><label>1 USDT = … de saldo móvil</label><input id="vkc_mv" inputmode="decimal"></div>
+<div><label>Redondear CUP a múltiplos de</label><input id="vkc_sc" inputmode="decimal"></div>
+<div><label>Redondear saldo a múltiplos de</label><input id="vkc_sm" inputmode="decimal"></div>
+<div><label>Recargo extra %</label><input id="vkc_ex" inputmode="decimal"></div>
+</div>
+<label class="vkpk"><input type="checkbox" id="vkc_ov"> También cambiar los que ya tienen precio</label>
+<div class="vkr"><button type="button" class="btn p" data-a="fillall">⚡ Todos los juegos</button><button type="button" class="btn" data-a="fillone">⚡ Solo este juego</button></div>
+</details>
+<div class="vkps"><label for="vkpsrc">Precio del proveedor (costo)</label><select id="vkpsrc"></select><small id="vkpsh"></small></div>
+<input id="vkpq" placeholder="🔎 Buscar paquete…">
+<div class="vkpc" id="vkpch"></div>
+<div id="vkprows"></div>
+</div><div id="vkpmsg"></div></div>`);
+
+/* ---------- Carga de datos ---------- */
+async function all(table, cols) {
+  let out = [], from = 0;
+  for (;;) {
+    let qy = sb.from(table).select('*');
+    cols.forEach(c => { qy = qy.order(c); });
+    const { data, error } = await qy.range(from, from + 999);
+    if (error) return { data: out, error };
+    out = out.concat(data || []);
+    if (!data || data.length < 1000) break;
+    from += 1000;
+  }
+  return { data: out };
+}
+function setCosts() {
+  ROWS.forEach(r => {
+    let v = '';
+    if (SRC === MANUAL) { const x = CO[r.k]; v = x == null ? '' : x; }
+    else { const raw = r.raw[SRC], x = Number(raw); v = (raw == null || raw === '' || !isFinite(x)) ? '' : x; }
+    r.cost = v; r.cost0 = v;
+  });
+}
+async function cargar() {
+  say('Cargando precios…');
+  const [pk, pp, pc] = await Promise.all([all('packages', ['id']), all('package_prices', ['game_slug', 'package_name', 'method']), all('package_costs', ['game_slug', 'package_name'])]);
+  if (pk.error) { say('❌ No pude leer los paquetes: ' + pk.error.message); return; }
+  coErr = !!pc.error;
+  CO = {}; (pc.data || []).forEach(c => { CO[c.game_slug + '|' + c.package_name] = Number(c.cost); });
+  const cnt = {};
+  pk.data.forEach(r => Object.keys(r).forEach(k => { const v = r[k]; if (v !== null && v !== '' && typeof v !== 'boolean' && isFinite(Number(v))) cnt[k] = (cnt[k] || 0) + 1; }));
+  COLS = Object.keys(cnt).filter(k => !/(^id$|_id$|^sort$|^price_usdt$|^position$|^orden$)/i.test(k));
+  const guess = COLS.find(k => /cost|costo|proveed|provider|supplier|lvl|wholesale|mayor|buy/i.test(k));
+  SRC = ls('vk_pp_src', '') || guess || MANUAL;
+  if (SRC !== MANUAL && !COLS.includes(SRC)) SRC = guess || MANUAL;
+  ROWS = pk.data.map(p => { const u = pn(p.price_usdt); return { id: p.id, slug: p.game_slug, name: String(p.name ?? ''), region: p.region || '', active: p.active !== false, usdt: u, usdt0: u, raw: p, cost: '', cost0: '', k: p.game_slug + '|' + String(p.name ?? '') }; });
+  ROWS.sort((a, b) => (a.slug < b.slug ? -1 : a.slug > b.slug ? 1 : 0) || (Number(a.raw.sort) || 0) - (Number(b.raw.sort) || 0) || (a.id > b.id ? 1 : -1));
+  ROWS.forEach((r, i) => { r.i = i; });
+  PR = {};
+  (pp.data || []).forEach(x => {
+    const k = x.game_slug + '|' + x.package_name;
+    const p = PR[k] || (PR[k] = { slug: x.game_slug, name: x.package_name, cup: '', mv: '', cup0: '', mv0: '' });
+    if (x.method === 'cup') p.cup = p.cup0 = Number(x.price);
+    else if (x.method === 'movil') p.mv = p.mv0 = Number(x.price);
+  });
+  ROWS.forEach(r => { if (!PR[r.k]) PR[r.k] = { slug: r.slug, name: r.name, cup: '', mv: '', cup0: '', mv0: '' }; });
+  setCosts();
+  const slugs = slugList(); if (!slugs.includes(CUR)) CUR = slugs[0] || '';
+  drawSrc(); render(); say('');
+}
+const slugList = () => {
+  const a = (typeof GAMES !== 'undefined' ? GAMES : []).map(x => x[0]);
+  ROWS.forEach(r => { if (!a.includes(r.slug)) a.push(r.slug); });
+  return a;
+};
+
+/* ---------- Dibujo ---------- */
+function drawSrc() {
+  g('vkpsrc').innerHTML = COLS.map(c => `<option value="${esc(c)}"${c === SRC ? ' selected' : ''}>Columna «${esc(c)}» de la base de datos</option>`).join('') +
+    `<option value="${MANUAL}"${SRC === MANUAL ? ' selected' : ''}>✍️ Lo escribo yo (manual)</option>`;
+  g('vkpsh').textContent = SRC === MANUAL
+    ? (coErr ? '⚠️ Falta crear la tabla package_costs: ejecuta el SQL del Paso 1.' : 'Escribe el costo de cada paquete; se guarda solo para ti.')
+    : 'Lee el costo de la columna «' + SRC + '». Verifica que sea el precio del proveedor en USDT; si no, cámbiala aquí.';
+}
+function chips() {
+  g('vkpch').innerHTML = slugList().map(s => {
+    const miss = new Set(ROWS.filter(r => r.slug === s && r.usdt > 0 && (PR[r.k].cup === '' || PR[r.k].mv === '')).map(r => r.name)).size;
+    return `<button type="button" data-g="${esc(s)}" class="${s === CUR ? 'on' : ''}">${esc(nombre(s))}${miss ? `<em>${miss}</em>` : ''}</button>`;
+  }).join('');
+}
+const rowHtml = r => {
+  const p = PR[r.k], man = SRC === MANUAL;
+  const inp = (f, v) => `<input data-f="${f}" inputmode="decimal" value="${esc(fmtn(v))}" placeholder="—">`;
+  return `<div class="vkpr" data-i="${r.i}"><div class="vkpn"><b>${esc(r.name)}</b>${(r.region || !r.active) ? `<small>${esc(r.region)}${!r.active ? (r.region ? ' · ' : '') + 'inactivo' : ''}</small>` : ''}</div>
+<div class="vkpg"><div><label>Proveedor</label>${man ? inp('cost', r.cost) : `<div class="vkpv">${r.cost === '' ? '—' : esc(fmtn(r.cost))}</div>`}</div>
+<div><label>USDT</label>${inp('usdt', r.usdt)}<small data-m="usdt"></small></div>
+<div><label>CUP</label>${inp('cup', p.cup)}<small data-m="cup"></small></div>
+<div><label>Saldo móvil</label>${inp('mv', p.mv)}<small data-m="mv"></small></div></div></div>`;
+};
+function refresh(r) {
+  const el = document.querySelector('.vkpr[data-i="' + r.i + '"]'); if (!el) return;
+  const p = PR[r.k], c = r.cost;
+  const set = (m, h) => { const e = el.querySelector('[data-m="' + m + '"]'); if (e) e.innerHTML = h; };
+  set('usdt', mg(r.usdt, c));
+  set('cup', (p.cup !== '' && CFG.cup > 0) ? mg(p.cup / CFG.cup, c) : '');
+  set('mv', (p.mv !== '' && CFG.mv > 0) ? mg(p.mv / CFG.mv, c) : '');
+}
+function rows() {
+  const q = Q.trim().toLowerCase();
+  const list = ROWS.filter(r => r.slug === CUR && (!q || r.name.toLowerCase().includes(q)));
+  if (!list.length) {
+    g('vkprows').innerHTML = `<p class="vkpp">${q ? 'No hay paquetes con ese nombre.' : esc(nombre(CUR)) + ' aún no tiene paquetes en la base de datos.'}</p>` +
+      ((!q && typeof PRICES !== 'undefined' && PRICES[CUR]) ? '<button type="button" class="btn p" data-a="act" style="width:100%">Activar paquetes de este juego</button>' : '');
+    return;
+  }
+  g('vkprows').innerHTML = list.map(rowHtml).join('');
+  list.forEach(refresh);
+}
+function render() { chips(); rows(); upCount(); }
+
+/* ---------- Cambios y guardado ---------- */
+function cambios() {
+  const up = [], del = [], us = [], co = [], cod = [], seen = {};
+  Object.values(PR).forEach(p => {
+    [['cup', 'cup'], ['mv', 'movil']].forEach(([f, m]) => {
+      if (p[f] === p[f + '0']) return;
+      if (p[f] === '') del.push({ slug: p.slug, name: p.name, m });
+      else if (!isNaN(p[f])) up.push({ game_slug: p.slug, package_name: p.name, method: m, price: p[f] });
+    });
+  });
+  ROWS.forEach(r => {
+    if (r.id != null && r.usdt !== r.usdt0 && r.usdt !== '' && !isNaN(r.usdt)) us.push([r.id, r.usdt]);
+    if (SRC === MANUAL && r.cost !== r.cost0 && !seen[r.k]) {
+      seen[r.k] = 1;
+      if (r.cost === '') cod.push(r); else if (!isNaN(r.cost)) co.push({ game_slug: r.slug, package_name: r.name, cost: r.cost });
+    }
+  });
+  return { up, del, us, co, cod, n: up.length + del.length + us.length + co.length + cod.length };
+}
+function upCount() { const n = cambios().n; g('vkpsv').textContent = '💾 Guardar' + (n ? ' (' + n + ')' : ''); }
+async function guardar() {
+  const c = cambios();
+  if (!c.n) { say('No hay cambios que guardar.'); return; }
+  if (ROWS.some(r => isNaN(r.usdt) || isNaN(r.cost)) || Object.values(PR).some(p => isNaN(p.cup) || isNaN(p.mv))) { say('❌ Hay un número con formato no válido (borde rojo). Corrígelo y vuelve a guardar.'); return; }
+  say('Guardando ' + c.n + ' cambios…');
+  try {
+    if (c.up.length) { const e = (await sb.from('package_prices').upsert(c.up)).error; if (e) throw e; }
+    for (const d of c.del) { const e = (await sb.from('package_prices').delete().eq('game_slug', d.slug).eq('package_name', d.name).eq('method', d.m)).error; if (e) throw e; }
+    for (const [id, x] of c.us) { const e = (await sb.from('packages').update({ price_usdt: x }).eq('id', id)).error; if (e) throw e; }
+    if (c.co.length) { const e = (await sb.from('package_costs').upsert(c.co)).error; if (e) throw e; }
+    for (const r of c.cod) { const e = (await sb.from('package_costs').delete().eq('game_slug', r.slug).eq('package_name', r.name)).error; if (e) throw e; }
+    Object.values(PR).forEach(p => { p.cup0 = p.cup; p.mv0 = p.mv; });
+    ROWS.forEach(r => { r.usdt0 = r.usdt; r.cost0 = r.cost; if (SRC === MANUAL) { if (r.cost === '') delete CO[r.k]; else CO[r.k] = r.cost; } });
+    chips(); upCount(); say('✅ Guardado: ' + c.n + ' cambios. Ya se ven en la tienda.');
+  } catch (e) {
+    const m = String((e && e.message) || e);
+    say('❌ ' + m + (/package_costs/i.test(m) ? ' — ejecuta el SQL del Paso 1 (tabla package_costs).' : ''));
+  }
+}
+
+/* ---------- Relleno automático ---------- */
+function readCfg() {
+  const n = (id, d) => { const v = Number(String(g(id).value).replace(',', '.')); return isFinite(v) ? v : d; };
+  CFG = { cup: n('vkc_cup', 0), mv: n('vkc_mv', 0), sc: n('vkc_sc', 1) || 1, sm: n('vkc_sm', 1) || 1, extra: n('vkc_ex', 0), over: g('vkc_ov').checked };
+  lset('vk_pp_cfg', CFG);
+}
+const calc = (usdt, rate, extra, step) => Math.ceil(usdt * rate * (1 + extra / 100) / step - 1e-9) * step;
+function fill(solo) {
+  readCfg();
+  if (!(CFG.cup > 0) && !(CFG.mv > 0)) { say('Escribe cuánto vale 1 USDT en CUP y/o en saldo.'); return; }
+  let n = 0;
+  ROWS.forEach(r => {
+    if (solo && r.slug !== CUR) return;
+    if (!(r.usdt > 0)) return;
+    const p = PR[r.k];
+    if (CFG.cup > 0 && (CFG.over || p.cup === '')) { p.cup = calc(r.usdt, CFG.cup, CFG.extra, CFG.sc); n++; }
+    if (CFG.mv > 0 && (CFG.over || p.mv === '')) { p.mv = calc(r.usdt, CFG.mv, CFG.extra, CFG.sm); n++; }
+  });
+  render();
+  say(n ? '✅ Se calcularon ' + n + ' precios. Revísalos y pulsa Guardar.' : 'No había nada que rellenar (todos tienen precio). Marca «También cambiar los que ya tienen precio» si quieres recalcular.');
+}
+
+/* ---------- Eventos ---------- */
+const initCfg = () => {
+  g('vkc_cup').value = CFG.cup; g('vkc_mv').value = CFG.mv; g('vkc_sc').value = CFG.sc; g('vkc_sm').value = CFG.sm; g('vkc_ex').value = CFG.extra; g('vkc_ov').checked = !!CFG.over;
+};
+initCfg();
+const cerrar = () => {
+  if (cambios().n && !confirm('Tienes cambios sin guardar. ¿Salir sin guardar?')) return;
+  g('vkpo').style.display = 'none'; document.body.style.overflow = '';
+};
+g('vkpo').addEventListener('click', async e => {
+  const ch = e.target.closest('[data-g]');
+  if (ch) { CUR = ch.dataset.g; chips(); rows(); return; }
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a;
+  if (a === 'x') cerrar();
+  else if (a === 'save') guardar();
+  else if (a === 'fillall') fill(false);
+  else if (a === 'fillone') fill(true);
+  else if (a === 'act') {
+    const list = (PRICES[CUR] || []).map(([name, p], i) => ({ game_slug: CUR, name, price_usdt: p, active: true, sort: i + 1 }));
+    const { error } = await sb.from('packages').insert(list);
+    if (error) say('❌ No se pudo activar: ' + error.message); else cargar();
+  }
+});
+g('vkpo').addEventListener('input', e => {
+  const t = e.target;
+  if (t.id && t.id.startsWith('vkc_')) { readCfg(); document.querySelectorAll('.vkpr').forEach(el => refresh(ROWS[+el.dataset.i])); return; }
+  if (t.id === 'vkpq') { Q = t.value; rows(); return; }
+  const f = t.dataset && t.dataset.f; if (!f) return;
+  const r = ROWS[+t.closest('.vkpr').dataset.i], v = pn(t.value);
+  t.style.borderColor = isNaN(v) ? '#e44' : '';
+  if (f === 'usdt') r.usdt = v;
+  else if (f === 'cost') { ROWS.forEach(o => { if (o.k === r.k) o.cost = v; }); }
+  else PR[r.k][f] = v;
+  ROWS.forEach(o => {
+    if (o.k !== r.k) return;
+    const el = document.querySelector('.vkpr[data-i="' + o.i + '"]');
+    if (el && o !== r && f !== 'usdt') { const inp = el.querySelector('[data-f="' + f + '"]'); if (inp) inp.value = fmtn(v); }
+    refresh(o);
+  });
+  upCount();
+});
+g('vkpsrc').addEventListener('change', e => {
+  SRC = e.target.value; lset('vk_pp_src', SRC); setCosts(); drawSrc(); rows(); upCount();
+});
+
+/* ---------- Botón en el menú de administración ---------- */
+let bar = g('adbar');
+if (!bar) { bar = document.createElement('div'); bar.id = 'adbar'; bar.hidden = true; bar.style.cssText = 'display:flex;gap:8px;margin:12px 0 0'; document.querySelector('main').prepend(bar); }
+bar.insertAdjacentHTML('beforeend', '<button class="adb" id="vkpbtn" hidden style="position:static;flex:none;padding:10px 14px;font-size:13px">💲 Precios y proveedor</button>');
+g('vkpbtn').addEventListener('click', () => {
+  g('vkpo').style.display = 'block'; document.body.style.overflow = 'hidden';
+  if (!cambios().n) cargar();
+});
+async function chk() {
+  let ok = false;
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) { const { data } = await sb.rpc('is_admin'); ok = data === true; }
+  } catch (e) {}
+  g('vkpbtn').hidden = !ok;
+  if (ok) bar.hidden = false; else g('vkpo').style.display = 'none';
+}
+chk();
+sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
+})();
+</script>
 </body>
 </html>
