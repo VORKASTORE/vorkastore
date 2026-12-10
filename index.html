@@ -9048,5 +9048,476 @@ chk();
 sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
 })();
 </script>
+  <script>
+/* VORKASTORE · DISEÑO DE RECARGA para TODOS los juegos.
+   PEGAR al FINAL, justo antes de </body>, debajo de todos los demás scripts.
+
+   Qué hace (en cada juego):
+   - Banner del juego arriba (el de su tarjeta; con ✏️ puedes poner uno propio).
+   - ID de jugador con botón "Pegar".
+   - Método de pago en un panel con iconos (CUP / USDT / Saldo móvil).
+   - Pestañas automáticas: "Diamantes" (o la moneda del juego) y "Ofertas extra".
+   - Paquetes en tarjetas: imagen de la moneda al lado, número grande y precio.
+   - Resumen del paquete elegido + botón "Crear pedido" siempre visible abajo.
+   Solo cambia el aspecto: comprar funciona igual que antes.
+
+   Panel de admin:
+   - 🛠️ Panel de administración > 🎨 Diseño de recarga: cambia los colores (con ejemplos listos) y guarda para todos.
+   - Dentro de cualquier juego (como admin) ves ✏️ en cada paquete para ponerle imagen, "🖼 Icono de moneda"
+     para poner una sola imagen a todos los paquetes del juego, y "🖼 Banner" para un banner propio. */
+(() => {
+if (window.__rxDesign) return; window.__rxDesign = true;
+const dlg = document.getElementById('game');
+if (!dlg || typeof sb === 'undefined' || !sb || typeof GAMES === 'undefined' || !document.getElementById('pk')) return;
+
+const g = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const okU = u => typeof u === 'string' && /^(https:\/\/|data:image\/)/.test(u);
+const HEX = /^#[0-9a-f]{6}$/i;
+const TKEY = 'recargatheme:v1', LS = 'rx_theme';
+
+/* ================= COLORES ================= */
+const DEF_T = { bg: '#0d0d10', panel: '#16161b', card: '#1a1a21', line: '#2b2b35', acc: '#ff5a1f' };
+const FIELDS = [['bg', 'Fondo de la ventana'], ['panel', 'Paneles (ID y pagos)'], ['card', 'Tarjetas de paquetes'], ['line', 'Bordes'], ['acc', 'Color principal (botones y precios)']];
+const PRE = [
+  ['🟠 Naranja', DEF_T],
+  ['🔵 Azul', { bg: '#080c18', panel: '#0e1428', card: '#111a33', line: '#22305c', acc: '#3b82f6' }],
+  ['🟣 Morado', { bg: '#0e0a18', panel: '#171026', card: '#1b1330', line: '#33255a', acc: '#8b5cf6' }],
+  ['🟢 Verde', { bg: '#08120d', panel: '#0e1a14', card: '#11201a', line: '#1f3d2e', acc: '#22c55e' }],
+  ['🔴 Rojo', { bg: '#140a0c', panel: '#1c1013', card: '#211317', line: '#43202a', acc: '#ef4444' }],
+  ['🩷 Rosa', { bg: '#14080f', panel: '#1e0e18', card: '#241120', line: '#4a1f3a', acc: '#ec4899' }],
+  ['⚪ Gris', { bg: '#0f0f10', panel: '#18181a', card: '#1d1d20', line: '#2e2e33', acc: '#e5e5e5' }]
+];
+const rgb = c => [1, 3, 5].map(i => parseInt(c.substr(i, 2), 16));
+const mix = (c, k) => '#' + rgb(c).map(v => Math.round(Math.max(0, Math.min(255, k >= 0 ? v + (255 - v) * k : v * (1 + k)))).toString(16).padStart(2, '0')).join('');
+const rgba = (c, a) => 'rgba(' + rgb(c).join(',') + ',' + a + ')';
+const lum = c => { const v = rgb(c); return (0.299 * v[0] + 0.587 * v[1] + 0.114 * v[2]) / 255; };
+const cleanT = o => { const r = {}; FIELDS.forEach(f => { if (o && HEX.test(o[f[0]] || '')) r[f[0]] = o[f[0]]; }); return r; };
+let TH = {};
+try { TH = cleanT(JSON.parse(localStorage.getItem(LS))); } catch (e) {}
+const aplicar = t => {
+  t = Object.assign({}, DEF_T, t || {});
+  const light = lum(t.bg) > 0.6;
+  const v = {
+    '--rx-bg': t.bg, '--rx-panel': t.panel, '--rx-card': t.card, '--rx-line': t.line, '--rx-acc': t.acc,
+    '--rx-acc2': mix(t.acc, 0.3), '--rx-glow': rgba(t.acc, 0.45), '--rx-tint': rgba(t.acc, 0.16),
+    '--rx-tx': light ? '#15151a' : '#f4f4f5', '--rx-mu': light ? '#5b6070' : '#9a9aa2', '--rx-on': lum(t.acc) > 0.72 ? '#111' : '#fff'
+  };
+  Object.keys(v).forEach(k => dlg.style.setProperty(k, v[k]));
+};
+aplicar(TH);
+
+/* ================= ESTILOS ================= */
+const CSS = `
+#game{width:min(480px,96vw);max-height:94vh;max-height:94dvh;padding:0 16px;border-radius:26px;border:1px solid var(--rx-line);background:var(--rx-bg)!important;color:var(--rx-tx);overflow-x:hidden;overflow-y:auto;overscroll-behavior:contain}
+#game::backdrop{background:#000c}
+#game [hidden]{display:none!important}
+#game .gth,#game #gt,#game #pk,#game #pkdefw{display:none!important}
+#game label{display:block;margin:16px 2px 8px;color:var(--rx-mu);font:800 12px/1 Montserrat,sans-serif;letter-spacing:.16em;text-transform:uppercase}
+/* banner */
+#rxban{position:relative;height:158px;margin:0 -16px 12px;overflow:hidden;background:linear-gradient(150deg,var(--rx-gc,#2e6fdb),#0c0c0e 85%)}
+#rxban .bi{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+#rxban .sh{position:absolute;inset:0;background:linear-gradient(to top,var(--rx-bg) 0%,rgba(0,0,0,.45) 52%,rgba(0,0,0,.12))}
+#rxban .bt{position:absolute;left:16px;right:64px;bottom:12px;display:flex;align-items:center;gap:12px;color:#fff}
+#rxban .lg{flex:none;width:54px;height:54px;border-radius:15px;object-fit:cover;border:2px solid #ffffffd0;background:#222;box-shadow:0 4px 14px #000a}
+#rxban .tx{min-width:0}
+#rxban .tx small{display:block;color:var(--rx-acc2);font:800 10px/1 Montserrat,sans-serif;letter-spacing:.24em}
+#rxban .tx b{display:block;margin-top:4px;font:800 21px/1.1 Montserrat,sans-serif;text-shadow:0 2px 10px #000;overflow-wrap:anywhere}
+#rxban .x{position:absolute;top:12px;right:12px;width:40px;height:40px;padding:0;border-radius:50%;border:1px solid #ffffff66;background:#000a;color:#fff;font:800 15px Montserrat,sans-serif;cursor:pointer}
+/* barra del admin */
+#rxadm{display:none;flex-wrap:wrap;gap:6px;margin:0 0 4px}
+#game.rx-isadm #rxadm{display:flex}
+#rxadm button{padding:8px 11px;border-radius:99px;border:1px dashed var(--rx-acc);background:var(--rx-tint);color:var(--rx-tx);font:800 11px Montserrat,sans-serif;cursor:pointer}
+/* ID con Pegar */
+#rxid{position:relative}
+#game #rxid #pid{height:54px;padding:0 118px 0 16px;border-radius:16px;font:700 16px Montserrat,sans-serif}
+#rxpaste{position:absolute;top:7px;right:7px;height:40px;padding:0 14px;border-radius:12px;border:1px solid var(--rx-line);background:var(--rx-card);color:var(--rx-acc2);font:800 13px Montserrat,sans-serif;cursor:pointer}
+#game input:not([type=color]):not([type=file]),#game select{border-radius:14px;border:1px solid var(--rx-line);background:var(--rx-panel);color:var(--rx-tx)}
+#game input:not([type=color]):not([type=file]):focus,#game select:focus{outline:0;border-color:var(--rx-acc);box-shadow:0 0 0 3px var(--rx-tint)}
+#game .notice{margin:12px 0 0;padding:11px 13px;border:1px solid var(--rx-line);border-radius:14px;background:var(--rx-panel);color:var(--rx-mu);font-size:12px;line-height:1.5}
+#game #gnote{border-color:var(--rx-acc);color:var(--rx-tx)}
+#game #gbal{margin:12px 2px 0;color:var(--rx-tx);font-weight:800;font-size:13px}
+/* métodos de pago */
+#game #pmx{display:grid;grid-template-columns:repeat(auto-fit,minmax(0,1fr));gap:8px;margin:0;padding:10px;border:1px solid var(--rx-line);border-radius:20px;background:var(--rx-panel)}
+#game #pmx button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:6px;min-height:68px;padding:10px 4px;border-radius:14px;border:1px solid transparent;background:var(--rx-card);color:var(--rx-mu);font:800 12px Montserrat,sans-serif;cursor:pointer}
+#game #pmx button.on{border-color:transparent;background:linear-gradient(180deg,var(--rx-acc2),var(--rx-acc));color:var(--rx-on);box-shadow:0 6px 18px var(--rx-glow)}
+.rx-mi{display:grid;place-items:center;width:30px;height:30px;border-radius:50%;color:#fff;font:800 17px/1 Montserrat,sans-serif}
+.rx-mi.m-cup{background:#2e6fdb;font-size:9px}
+.rx-mi.m-usdt{background:#26a17b}
+.rx-mi.m-movil{background:#e67e22}
+#game #vkd{margin-top:10px}
+/* regiones */
+#game #vkrn{display:flex;flex-wrap:wrap;gap:8px;max-height:none;overflow:visible}
+#game #vkrn button{padding:10px 16px;border-radius:99px;border:1px solid var(--rx-line);background:var(--rx-panel);color:var(--rx-tx);font:800 12px Montserrat,sans-serif;cursor:pointer}
+#game #vkrn button.on{border-color:var(--rx-acc);background:var(--rx-tint)}
+/* pestañas */
+#rxtabs{display:flex;margin:18px 0 14px;border-bottom:1px solid var(--rx-line)}
+#rxtabs button{flex:1;display:flex;align-items:center;justify-content:center;gap:8px;margin-bottom:-1px;padding:12px 6px;border:0;border-bottom:3px solid transparent;background:none;color:var(--rx-mu);font:800 14px Montserrat,sans-serif;cursor:pointer}
+#rxtabs button.on{color:var(--rx-acc2);border-bottom-color:var(--rx-acc)}
+#rxtabs svg{width:20px;height:20px;flex:none}
+/* tarjetas de paquetes */
+#rxgrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin-top:6px}
+.rx-empty{grid-column:1/-1;padding:24px 8px;text-align:center;color:var(--rx-mu)}
+.rxc{position:relative;cursor:pointer;-webkit-tap-highlight-color:transparent;transition:transform .12s}
+.rxc:active{transform:scale(.97)}
+.rxc.on{filter:drop-shadow(0 0 8px var(--rx-glow))}
+.rxc.off{opacity:.45;cursor:not-allowed}
+.rxc .b{padding:1.5px;background:var(--rx-line);clip-path:polygon(0 0,calc(100% - 16px) 0,100% 16px,100% 100%,16px 100%,0 calc(100% - 16px))}
+.rxc.on .b{background:linear-gradient(135deg,var(--rx-acc2),var(--rx-acc))}
+.rxc .in{display:flex;align-items:center;gap:8px;min-height:96px;padding:10px 10px 10px 8px;background:var(--rx-card);clip-path:polygon(0 0,calc(100% - 15px) 0,100% 15px,100% 100%,15px 100%,0 calc(100% - 15px))}
+.rxc.on .in{background:linear-gradient(var(--rx-tint),var(--rx-tint)),var(--rx-card)}
+.rxc .i{flex:none;display:grid;place-items:center;width:58px;height:58px;color:var(--rx-acc)}
+.rxc .i img{width:100%;height:100%;object-fit:contain;filter:drop-shadow(0 4px 8px #0008)}
+.rxc .i svg{width:44px;height:44px}
+.rxc .t{min-width:0;flex:1;display:flex;flex-direction:column;align-items:flex-start;gap:3px}
+.rxc .n{color:var(--rx-tx);font:800 26px/1 Montserrat,sans-serif;letter-spacing:-.02em}
+.rxc .n em{margin-left:4px;color:var(--rx-acc2);font-size:13px;font-style:normal;letter-spacing:0}
+.rxc .n.o{display:-webkit-box;-webkit-line-clamp:3;-webkit-box-orient:vertical;overflow:hidden;overflow-wrap:anywhere;font-size:14px;line-height:1.2;letter-spacing:0}
+.rxc .u{color:var(--rx-mu);font:700 12px/1.1 Montserrat,sans-serif;overflow-wrap:anywhere}
+.rxc .p{display:inline-flex;align-items:baseline;gap:4px;margin-top:4px;padding:5px 11px;border-radius:11px;background:linear-gradient(180deg,var(--rx-acc2),var(--rx-acc));color:var(--rx-on);font:800 14px Montserrat,sans-serif;box-shadow:0 4px 12px var(--rx-glow)}
+.rxc .p small{font-size:9px;font-weight:800;letter-spacing:.04em}
+.rxc .p.x{background:var(--rx-line);color:var(--rx-mu);box-shadow:none;font-size:11px}
+.rx-ed{display:none;position:absolute;top:4px;left:4px;z-index:3;width:28px;height:28px;padding:0;border-radius:50%;border:1px solid #fff6;background:#000c;font-size:13px;place-items:center;cursor:pointer}
+.rx-ed.x{left:36px;background:#b8321fcc}
+#game.rx-isadm .rx-ed{display:grid}
+/* barra de abajo */
+#game .row{position:sticky;bottom:0;z-index:3;flex-wrap:wrap;gap:8px;margin:14px -16px 0;padding:12px 16px calc(14px + env(safe-area-inset-bottom));background:linear-gradient(to top,var(--rx-bg) 78%,transparent)}
+#game .row .btn{flex:1;padding:15px 10px;border-radius:16px;border:1px solid var(--rx-line);background:var(--rx-panel);color:var(--rx-tx);font-weight:800}
+#game .row .btn.p{flex:1.7;border-color:transparent;background:linear-gradient(180deg,var(--rx-acc2),var(--rx-acc));color:var(--rx-on);box-shadow:0 8px 22px var(--rx-glow)}
+#rxsum{flex:1 0 100%;display:flex;justify-content:space-between;gap:10px;padding:0 4px;color:var(--rx-mu);font:800 13px Montserrat,sans-serif}
+#rxsum b{color:var(--rx-acc2)}
+#game #gmsg{margin-top:14px;color:var(--rx-tx)}
+/* panel de colores y aviso */
+#rxsheet{position:fixed;left:8px;right:8px;bottom:8px;z-index:11;max-height:48vh;overflow:auto;padding:14px;border:1px solid #555;border-radius:20px;background:#0c0c0e;color:#fff;font:600 13px Montserrat,sans-serif;box-shadow:0 12px 40px #000c}
+#rxsheet .pre{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+#rxsheet button{padding:10px 12px;border-radius:12px;border:1px solid #444;background:#1a1a1e;color:#fff;font:800 12px Montserrat,sans-serif;cursor:pointer}
+#rxsheet button.p{border-color:#ff5a1f;background:#ff5a1f}
+#rxsheet .row2{display:flex;align-items:center;gap:10px;margin:8px 0}
+#rxsheet .row2 span{flex:1}
+#rxsheet input[type=color]{flex:none;width:58px;height:38px;padding:0;border:1px solid #555;border-radius:10px;background:none;cursor:pointer}
+#rxsheet .bt{display:flex;flex-wrap:wrap;gap:6px;margin-top:10px}
+#rxsm{min-height:18px;margin-top:8px;color:#9fe0b0;line-height:1.5;word-break:break-word}
+#rxtoast{position:fixed;left:50%;bottom:96px;z-index:12;width:max-content;max-width:88vw;padding:10px 14px;border:1px solid #fff4;border-radius:12px;background:#000e;color:#fff;font:700 13px Montserrat,sans-serif;text-align:center;transform:translateX(-50%);opacity:0;transition:opacity .25s;pointer-events:none}
+`;
+document.head.insertAdjacentHTML('beforeend', '<style id="rxcss">' + CSS + '</style>');
+
+/* ================= DATOS (precios e imágenes guardadas) ================= */
+const D = { pp: {}, pk: {}, def: {}, dlg: {}, game: {}, gc: {}, t: 0 };
+const rows = r => (r && r.data) || [];
+async function cargar(first) {
+  D.t = Date.now();
+  try {
+    const R = await Promise.all([
+      sb.from('package_prices').select('*'),
+      sb.from('site_images').select('key,url').like('key', 'pkg%'),
+      sb.from('site_images').select('key,url').like('key', 'dlgbanner:%'),
+      sb.from('site_images').select('key,url').like('key', 'game:%'),
+      sb.from('site_images').select('key,url').in('key', ['gamecards:v1', TKEY])
+    ]);
+    if (!R[0].error) { const pp = {}; rows(R[0]).forEach(r => { pp[r.game_slug + '|' + r.package_name + '|' + r.method] = Number(r.price); }); D.pp = pp; }
+    if (!R[1].error) {
+      const pk = {}, def = {};
+      rows(R[1]).forEach(r => { if (r.key.indexOf('pkgdef:') === 0) def[r.key.slice(7)] = r.url; else if (r.key.indexOf('pkg:') === 0) pk[r.key.slice(4)] = r.url; });
+      D.pk = pk; D.def = def;
+    }
+    if (!R[2].error) { const d = {}; rows(R[2]).forEach(r => { d[r.key.slice(10)] = r.url; }); D.dlg = d; }
+    if (!R[3].error) { const d = {}; rows(R[3]).forEach(r => { d[r.key.slice(5)] = r.url; }); D.game = d; }
+    if (!R[4].error) {
+      rows(R[4]).forEach(r => {
+        try {
+          if (r.key === 'gamecards:v1') D.gc = JSON.parse(r.url) || {};
+          else if (first && r.key === TKEY) { TH = cleanT(JSON.parse(r.url)); try { localStorage.setItem(LS, JSON.stringify(TH)); } catch (x) {} aplicar(TH); }
+        } catch (x) {}
+      });
+    }
+  } catch (e) {}
+}
+
+/* ================= ARMAR LA VENTANA ================= */
+const MI = {
+  cup: 'CUP', usdt: '₮',
+  movil: '<svg viewBox="0 0 24 24" width="17" height="17" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="7" y="2" width="10" height="20" rx="2"/><path d="M11 18h2"/></svg>'
+};
+const GEM = '<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M12 6h24l8 11-20 25L4 17z" fill="currentColor"/><path d="M4 17h40M16 17l8 25 8-25M12 6l4 11M36 6l-4 11" stroke="#fff" stroke-opacity=".6" stroke-width="1.6" fill="none" stroke-linejoin="round"/></svg>';
+const GIFT = '<svg viewBox="0 0 48 48" aria-hidden="true"><rect x="6" y="20" width="36" height="22" rx="3" fill="currentColor"/><rect x="4" y="13" width="40" height="9" rx="2" fill="currentColor"/><path d="M24 13v29" stroke="#fff" stroke-opacity=".65" stroke-width="3"/><path d="M24 13c-5-9-13-5-9 0M24 13c5-9 13-5 9 0" stroke="#fff" stroke-opacity=".75" stroke-width="2.4" fill="none" stroke-linecap="round"/></svg>';
+
+dlg.insertAdjacentHTML('afterbegin', '<div id="rxban"></div><div id="rxadm"></div>');
+const pid = g('pid');
+if (pid && !g('rxid')) {
+  const w = document.createElement('div'); w.id = 'rxid';
+  pid.parentNode.insertBefore(w, pid); w.appendChild(pid);
+  w.insertAdjacentHTML('beforeend', '<button type="button" id="rxpaste">📋 Pegar</button>');
+}
+document.querySelectorAll('#pmx button').forEach(b => {
+  if (!b.querySelector('.rx-mi')) b.insertAdjacentHTML('afterbegin', '<span class="rx-mi m-' + esc(b.dataset.m) + '">' + (MI[b.dataset.m] || '') + '</span>');
+});
+const pkEl = g('pk');
+pkEl.insertAdjacentHTML('beforebegin', '<div id="rxtabs" hidden></div>');
+pkEl.insertAdjacentHTML('afterend', '<div id="rxgrid"></div>');
+const rowEl = dlg.querySelector('.row');
+if (rowEl) rowEl.insertAdjacentHTML('afterbegin', '<div id="rxsum"></div>');
+dlg.querySelectorAll('label').forEach(l => { if (l.textContent.trim() === 'Paquete') l.style.display = 'none'; });
+dlg.insertAdjacentHTML('beforeend', '<div id="rxsheet" hidden></div>');
+const fileIn = document.createElement('input'); fileIn.type = 'file'; fileIn.accept = 'image/*'; fileIn.hidden = true; dlg.append(fileIn);
+
+let tt;
+const toast = m => {
+  let t = g('rxtoast');
+  if (!t) { dlg.insertAdjacentHTML('beforeend', '<div id="rxtoast"></div>'); t = g('rxtoast'); }
+  t.textContent = m; t.style.opacity = 1;
+  clearTimeout(tt); tt = setTimeout(() => { t.style.opacity = 0; }, 3500);
+};
+
+/* ================= BANNER ================= */
+function paintBanner(s) {
+  const ban = g('rxban'); if (!ban) return;
+  const gm = GAMES.find(x => x[0] === s) || [s, s, '', '#2e6fdb'];
+  ban.style.setProperty('--rx-gc', HEX.test(gm[3]) ? gm[3] : '#2e6fdb');
+  const gc = D.gc[s] || {}, ov = D.game[s];
+  let def = ''; try { def = urls(s)[0] || ''; } catch (e) {}
+  const pick = a => a.find(okU) || '';
+  const img = (cls, src) => src
+    ? '<img class="' + cls + '" src="' + esc(src) + '" alt="" onerror="this.onerror=null;this.remove()">'
+    : (def ? '<img class="' + cls + '" src="' + esc(def) + '" alt="" onerror="nextImg(this,\'' + esc(s) + '\')">' : '');
+  ban.innerHTML = img('bi', pick([D.dlg[s], gc.b, ov])) + '<div class="sh"></div><div class="bt">' + img('lg', pick([gc.l, ov])) +
+    '<div class="tx"><small>RECARGAR</small><b>' + esc(gm[1]) + '</b></div></div><button type="button" class="x" data-a="bx" aria-label="Cerrar">✕</button>';
+}
+function paintAdm(s) {
+  const a = g('rxadm'); if (!a) return;
+  a.innerHTML = '<button type="button" data-a="th">🎨 Diseño</button><button type="button" data-a="ban">🖼 Banner</button>' +
+    (D.dlg[s] ? '<button type="button" data-a="banx">✕ Quitar banner</button>' : '') +
+    '<button type="button" data-a="def">🖼 Icono de moneda</button>' + (D.def[s] ? '<button type="button" data-a="defx">✕ Quitar icono</button>' : '');
+}
+
+/* ================= PAQUETES ================= */
+const metodo = () => { const b = document.querySelector('#pmx button.on'); return (b && b.dataset.m) || 'usdt'; };
+const precio = (p, s, m) => {
+  if (m === 'usdt') return p.price_usdt == null ? null : Number(p.price_usdt);
+  const v = D.pp[s + '|' + p.name + '|' + m];
+  return v == null ? null : v;
+};
+const UN = { usdt: 'USDT', cup: 'CUP', movil: 'SALDO' };
+const money = (v, m) => m === 'usdt' && typeof fmt === 'function' ? fmt(v) : Number(v).toLocaleString('en-US', { maximumFractionDigits: 2 });
+/* "110 Diamantes" -> número 110 y unidad Diamantes. "300 + 30 Cristales" -> 300 con bono +30 */
+const parse = n => { const m = String(n).match(/^(\d+)(?:\s*\+\s*(\d+))?\s+(\D.*)$/); return m ? { n: m[1], b: m[2] || '', u: m[3].trim() } : null; };
+
+let TAB = 'c', TK = '';
+function cardHtml(x, s, m) {
+  const on = typeof sel !== 'undefined' && sel === x.i, off = x.v == null;
+  const own = D.pk[s + '|' + x.p.name], img = [own, x.p.image_url, D.def[s]].find(okU);
+  const ico = img ? '<img src="' + esc(img) + '" alt="" loading="lazy" onerror="this.remove()">' : (x.coin ? GEM : GIFT);
+  const body = x.coin
+    ? '<b class="n">' + esc(x.pr.n) + (x.pr.b ? '<em>+' + esc(x.pr.b) + '</em>' : '') + '</b><span class="u">' + esc(x.pr.u) + '</span>'
+    : '<b class="n o">' + esc(x.p.name) + '</b>';
+  const pill = off ? '<span class="p x">Sin precio</span>' : '<span class="p">' + esc(money(x.v, m)) + '<small>' + (UN[m] || '') + '</small></span>';
+  const k = esc(s + '|' + x.p.name);
+  const ed = '<button type="button" class="rx-ed" data-k="' + k + '" aria-label="Cambiar imagen">✏️</button>' +
+    (own ? '<button type="button" class="rx-ed x" data-k="' + k + '" data-x="1" aria-label="Quitar imagen">✕</button>' : '');
+  return '<div class="rxc' + (on ? ' on' : '') + (off ? ' off' : '') + '" data-i="' + x.i + '"><div class="b"><div class="in"><div class="i">' + ico + '</div><div class="t">' + body + pill + '</div></div></div>' + ed + '</div>';
+}
+function refrescar() {
+  const grid = g('rxgrid'); if (!grid) return;
+  if (typeof pkgs === 'undefined' || typeof cur === 'undefined' || !cur) return;
+  const s = cur[0], m = metodo(), rn = g('vkrn');
+  const rg = rn && rn.style.display !== 'none' ? ((rn.querySelector('button.on') || {}).textContent || '').trim() : '';
+  const list = [];
+  pkgs.forEach((p, i) => { if (!rg || String(p.region || '').trim() === rg) list.push({ p, i, v: precio(p, s, m), pr: parse(p.name), coin: false }); });
+  /* la unidad que más se repite (Diamantes, BC, Tokens…) forma la 1.ª pestaña; lo demás son ofertas */
+  const cnt = {}; let main = '', best = 1;
+  list.forEach(x => { if (x.pr) { const k = x.pr.u.toLowerCase(); cnt[k] = (cnt[k] || 0) + 1; } });
+  Object.keys(cnt).forEach(k => { if (cnt[k] > best) { best = cnt[k]; main = k; } });
+  list.forEach(x => { x.coin = !!(main && x.pr && x.pr.u.toLowerCase() === main); });
+  const nc = list.filter(x => x.coin).length, hasT = nc > 0 && nc < list.length;
+  if (s + '|' + rg !== TK) { TK = s + '|' + rg; TAB = 'c'; }
+  const tabs = g('rxtabs');
+  tabs.hidden = !hasT;
+  if (hasT) {
+    const u = list.find(x => x.coin).pr.u;
+    tabs.innerHTML = '<button type="button" data-t="c" class="' + (TAB === 'c' ? 'on' : '') + '">' + GEM + esc(u) + '</button><button type="button" data-t="o" class="' + (TAB === 'o' ? 'on' : '') + '">' + GIFT + 'Ofertas extra</button>';
+  }
+  const show = hasT ? list.filter(x => (TAB === 'c') === x.coin) : list;
+  grid.innerHTML = show.map(x => cardHtml(x, s, m)).join('') || '<div class="rx-empty">Este juego aún no tiene paquetes.</div>';
+  const sp = typeof sel !== 'undefined' && sel != null ? pkgs[sel] : null, sm = g('rxsum');
+  if (sm) {
+    if (sp) { const v = precio(sp, s, m); sm.innerHTML = '<span>' + esc(sp.name) + '</span><b>' + (v == null ? 'Sin precio' : esc(money(v, m)) + ' ' + (UN[m] || '')) + '</b>'; }
+    else sm.innerHTML = '<span>Elige un paquete</span>';
+  }
+  paintAdm(s);
+}
+
+/* ================= SUBIR IMÁGENES (solo admin) ================= */
+const shrink = (f, max, png, q) => new Promise((ok, no) => {
+  const img = new Image(), u = URL.createObjectURL(f);
+  img.onload = () => {
+    const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+    c.toBlob(b => b ? ok(b) : no(new Error('No se pudo procesar la imagen')), png ? 'image/png' : 'image/jpeg', q || .85);
+  };
+  img.onerror = () => no(new Error('No se pudo leer la imagen (prueba con JPG o PNG)'));
+  img.src = u;
+});
+async function subir(f, carpeta, max) {
+  const png = /png|webp|gif/.test(f.type);
+  const blob = await shrink(f, max, png, .85);
+  const path = carpeta + '/' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + (png ? '.png' : '.jpg');
+  let why = '';
+  try {
+    const up = await sb.storage.from('imagenes').upload(path, blob, { contentType: png ? 'image/png' : 'image/jpeg' });
+    if (up.error) throw up.error;
+    return sb.storage.from('imagenes').getPublicUrl(path).data.publicUrl;
+  } catch (e) { why = String((e && e.message) || e); }
+  const small = await shrink(f, Math.min(max, 200), png, .7);   /* plan B: se guarda dentro de la tabla */
+  if (small.size > 200 * 1024) throw new Error('No se pudo subir (' + why + ') y la imagen pesa demasiado.');
+  return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(small); });
+}
+const setLocal = (key, url) => {
+  if (key.indexOf('pkgdef:') === 0) { if (url) D.def[key.slice(7)] = url; else delete D.def[key.slice(7)]; }
+  else if (key.indexOf('pkg:') === 0) { if (url) D.pk[key.slice(4)] = url; else delete D.pk[key.slice(4)]; }
+  else if (key.indexOf('dlgbanner:') === 0) { if (url) D.dlg[key.slice(10)] = url; else delete D.dlg[key.slice(10)]; }
+};
+const redraw = () => { if (typeof cur !== 'undefined' && cur) paintBanner(cur[0]); refrescar(); };
+let SLOT = null;
+const elegir = (key, max) => { SLOT = { key, max }; fileIn.value = ''; fileIn.click(); };
+fileIn.addEventListener('change', async () => {
+  const f = fileIn.files && fileIn.files[0];
+  if (!f || !SLOT) return;
+  if (!/^image\//.test(f.type)) { toast('Elige una imagen.'); return; }
+  const { key, max } = SLOT;
+  toast('Subiendo imagen…');
+  try {
+    const url = await subir(f, key.indexOf('dlgbanner:') === 0 ? 'recarga' : 'monedas', max);
+    const { error } = await sb.from('site_images').upsert({ key, url, updated_at: new Date().toISOString() });
+    if (error) throw error;
+    setLocal(key, url); redraw(); toast('✅ Imagen guardada. Ya la ven todos.');
+  } catch (e) { toast('❌ ' + ((e && e.message) || e)); }
+});
+async function quitarImg(key) {
+  if (!confirm('¿Quitar esta imagen?')) return;
+  const { error } = await sb.from('site_images').delete().eq('key', key);
+  if (error) { toast('❌ ' + error.message); return; }
+  setLocal(key, ''); redraw(); toast('Imagen quitada.');
+}
+
+/* ================= PANEL DE COLORES ================= */
+const sheet = g('rxsheet');
+function drawSheet() {
+  const t = Object.assign({}, DEF_T, TH);
+  sheet.innerHTML = '<b style="font-size:16px">🎨 Diseño de recarga</b><div style="margin:4px 0 6px;color:#9a9aa2;line-height:1.5">Toca un color y se ve al instante en esta ventana. Cuando te guste, pulsa Guardar.</div>' +
+    '<div class="pre">' + PRE.map((p, i) => '<button type="button" data-p="' + i + '">' + p[0] + '</button>').join('') + '</div>' +
+    FIELDS.map(f => '<div class="row2"><span>' + f[1] + '</span><input type="color" data-k="' + f[0] + '" value="' + t[f[0]] + '"></div>').join('') +
+    '<div class="bt"><button type="button" class="p" data-a="tsave">💾 Guardar para todos</button><button type="button" data-a="treset">Restablecer</button><button type="button" data-a="sx">Cerrar</button></div><div id="rxsm"></div>';
+}
+sheet.addEventListener('input', e => {
+  const i = e.target.closest('input[data-k]'); if (!i) return;
+  TH[i.dataset.k] = i.value; aplicar(TH);
+});
+async function guardarTema() {
+  const m = g('rxsm'); m.textContent = 'Guardando…';
+  const v = JSON.stringify(cleanT(Object.assign({}, DEF_T, TH)));
+  try { localStorage.setItem(LS, v); } catch (e) {}
+  const { error } = await sb.from('site_images').upsert({ key: TKEY, url: v, updated_at: new Date().toISOString() });
+  m.textContent = error ? '⚠️ Solo se guardó en este teléfono: ' + error.message : '✅ Guardado. Ya lo ven todos.';
+}
+async function resetTema() {
+  if (!confirm('¿Volver a los colores originales para todos?')) return;
+  TH = {}; aplicar(TH); drawSheet();
+  try { localStorage.removeItem(LS); } catch (e) {}
+  const { error } = await sb.from('site_images').delete().eq('key', TKEY);
+  g('rxsm').textContent = error ? '❌ ' + error.message : '✅ Colores originales restaurados.';
+}
+
+/* ================= EVENTOS ================= */
+dlg.addEventListener('click', e => {
+  const t = e.target;
+  const ed = t.closest('.rx-ed');
+  if (ed) {
+    e.stopPropagation();
+    if (ed.dataset.x) quitarImg('pkg:' + ed.dataset.k); else elegir('pkg:' + ed.dataset.k, 320);
+    return;
+  }
+  const c = t.closest('.rxc');
+  if (c) { if (!c.classList.contains('off')) { sel = +c.dataset.i; window.drawPk(); } return; }
+  const tb = t.closest('#rxtabs button');
+  if (tb) { TAB = tb.dataset.t; refrescar(); return; }
+  const pb = t.closest('[data-p]');
+  if (pb && sheet.contains(pb)) { TH = Object.assign({}, PRE[+pb.dataset.p][1]); aplicar(TH); drawSheet(); return; }
+  const a = t.closest('[data-a]');
+  if (!a) return;
+  const s = typeof cur !== 'undefined' && cur ? cur[0] : '';
+  switch (a.dataset.a) {
+    case 'bx': dlg.close(); break;
+    case 'th': drawSheet(); sheet.hidden = false; break;
+    case 'sx': sheet.hidden = true; break;
+    case 'tsave': guardarTema(); break;
+    case 'treset': resetTema(); break;
+    case 'ban': if (s) elegir('dlgbanner:' + s, 1200); break;
+    case 'banx': if (s) quitarImg('dlgbanner:' + s); break;
+    case 'def': if (s) elegir('pkgdef:' + s, 320); break;
+    case 'defx': if (s) quitarImg('pkgdef:' + s); break;
+  }
+});
+const pasteBtn = g('rxpaste');
+if (pasteBtn) pasteBtn.addEventListener('click', async () => {
+  try {
+    const t = ((await navigator.clipboard.readText()) || '').trim();
+    if (!t) { toast('El portapapeles está vacío.'); return; }
+    pid.value = t; pid.dispatchEvent(new Event('input', { bubbles: true }));
+  } catch (e) { toast('No pude leer el portapapeles. Pega a mano en el campo.'); }
+});
+dlg.addEventListener('close', () => { sheet.hidden = true; });
+
+/* ================= ENGANCHES CON LA TIENDA ================= */
+new MutationObserver(() => refrescar()).observe(pkEl, { childList: true });
+const dp = window.drawPk;
+if (typeof dp === 'function') {
+  const mine = function () { const r = dp.apply(this, arguments); try { refrescar(); } catch (e) {} return r; };
+  try { Object.defineProperty(window, 'drawPk', { configurable: true, get: () => mine, set: () => {} }); } catch (e) { window.drawPk = mine; }
+}
+const og = window.openGame;
+if (typeof og === 'function') window.openGame = async function () {
+  const r = await og.apply(this, arguments);
+  try {
+    redraw();
+    if (Date.now() - D.t > 20000) cargar(false).then(redraw);
+  } catch (e) {}
+  return r;
+};
+
+/* ================= ADMIN ================= */
+let bar = g('adbar');
+if (!bar) {
+  bar = document.createElement('div'); bar.id = 'adbar'; bar.hidden = true;
+  bar.style.cssText = 'display:flex;gap:8px;margin:12px 0 0';
+  document.querySelector('main').prepend(bar);
+}
+bar.insertAdjacentHTML('beforeend', '<button class="adb" id="rxdb" hidden style="position:static;flex:none;padding:10px 14px;font-size:13px">🎨 Diseño de recarga</button>');
+g('rxdb').addEventListener('click', async () => {
+  if (!dlg.open) {
+    for (const x of GAMES) {
+      if (x[4]) continue;
+      try { await window.openGame(x[0]); } catch (e) {}
+      if (dlg.open) break;
+    }
+  }
+  if (dlg.open) { drawSheet(); sheet.hidden = false; }
+  else alert('No pude abrir un juego para mostrarte el diseño. Abre cualquier juego y toca 🎨 Diseño.');
+});
+async function chk() {
+  let ok = false;
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) { const { data } = await sb.rpc('is_admin'); ok = data === true; }
+  } catch (e) {}
+  dlg.classList.toggle('rx-isadm', ok);
+  g('rxdb').hidden = !ok;
+  if (ok) bar.hidden = false;
+}
+
+cargar(true).then(() => { redraw(); chk(); });
+chk();
+sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
+})();
+</script>
 </body>
 </html>
