@@ -10362,5 +10362,221 @@ new MutationObserver(ms => ms.forEach(m => m.addedNodes.forEach(n => {
 }))).observe(document.body, { childList: true, subtree: true });
 })();
 </script>
+  <script>
+/* VORKASTORE · Tarjeta "Granja Vorka 3D": imagen de fondo + textos editables (solo admin).
+   PEGAR al FINAL, justo antes de </body>, debajo de todos los demás scripts.
+   - Añade en 🛠️ Panel de administración el botón "🌾 Editar Granja".
+   - Tarjeta del inicio: imagen de fondo (con oscuridad ajustable para que se lea el texto),
+     y puedes cambiar el icono, el título, el TEXTO LARGO y el texto del botón "Jugar".
+   - Pantalla de carga del juego ("GRANJA DE VORKA / Cargando tu granja…"): imagen de fondo opcional.
+   Lo que dejes vacío se queda como estaba. Lo que guardes lo ven todos los clientes. */
+(() => {
+if (window.__vkGranjaEd) return; window.__vkGranjaEd = true;
+if (typeof sb === 'undefined' || !sb) return;
+
+const K = 'granjacard:v1', LS = 'vk_granja_card';   /* se guarda en tu tabla site_images */
+const g = id => document.getElementById(id);
+const okU = u => typeof u === 'string' && /^(https:\/\/|data:image\/)/.test(u);
+const cl = (v, a, b) => Math.max(a, Math.min(b, +v || 0));
+const limpiar = o => {
+  o = o || {};
+  return {
+    bg: okU(o.bg) ? o.bg : '', dim: cl(o.dim === undefined ? 55 : o.dim, 0, 90),
+    lbg: okU(o.lbg) ? o.lbg : '', ldim: cl(o.ldim === undefined ? 50 : o.ldim, 0, 90),
+    t: String(o.t || '').slice(0, 60), d: String(o.d || '').slice(0, 500), b: String(o.b || '').slice(0, 24), e: String(o.e || '').slice(0, 8)
+  };
+};
+let S = limpiar();
+try { S = limpiar(JSON.parse(localStorage.getItem(LS))); } catch (e) {}
+
+/* ---------- Aplicar a la tarjeta del inicio ---------- */
+const dimBg = (u, d) => 'linear-gradient(rgba(6,10,8,' + d / 100 + '),rgba(6,10,8,' + d / 100 + ')),url("' + u.replace(/"/g, '%22') + '") center/cover no-repeat';
+const tnode = el => el ? [...el.childNodes].find(n => n.nodeType === 3 && n.nodeValue.trim()) : null;   /* solo el texto: no toca otros elementos */
+const val = el => { const n = tnode(el); return n ? n.nodeValue : ''; };
+const put = (el, v) => { const n = tnode(el); if (n && n.nodeValue !== v) n.nodeValue = v; };
+
+function aplicarCard() {
+  document.querySelectorAll('.fgcard').forEach(c => {
+    const em = c.querySelector(':scope > span'), tt = c.querySelector('b'), ds = c.querySelector('small'), bt = c.querySelector('button');
+    if (c.dataset.rxo === undefined) c.dataset.rxo = JSON.stringify({ e: val(em), t: val(tt), d: val(ds), b: val(bt) });
+    let o = {}; try { o = JSON.parse(c.dataset.rxo); } catch (e) {}
+    put(em, S.e || o.e || ''); put(tt, S.t || o.t || ''); put(ds, S.d || o.d || ''); put(bt, S.b || o.b || '');
+    const has = okU(S.bg);
+    c.classList.toggle('rx-img', has);
+    if (has) {
+      const v = dimBg(S.bg, S.dim);
+      if (c.dataset.rxbg !== v || !c.style.background) { c.dataset.rxbg = v; c.style.setProperty('background', v, 'important'); }
+    } else if (c.dataset.rxbg) { delete c.dataset.rxbg; c.style.removeProperty('background'); }
+  });
+}
+
+/* ---------- Aplicar a la pantalla de carga ---------- */
+const st = document.createElement('style'); st.id = 'rxgst'; document.head.append(st);
+function aplicarCarga() {
+  st.textContent = '.fgcard small{white-space:pre-line}.fgcard.rx-img b,.fgcard.rx-img small{text-shadow:0 1px 6px #000}.fgcard.rx-img small{color:#e5e7eb}' +
+    (okU(S.lbg) ? '#tyld{background:' + dimBg(S.lbg, S.ldim) + '!important}' : '');
+}
+const todo = () => { aplicarCard(); aplicarCarga(); };
+
+/* ---------- Imágenes: se achican y se suben ---------- */
+const shrink = (f, max, png, q) => new Promise((ok, no) => {
+  const img = new Image(), u = URL.createObjectURL(f);
+  img.onload = () => {
+    const k = Math.min(1, max / Math.max(img.width, img.height)), c = document.createElement('canvas');
+    c.width = Math.max(1, Math.round(img.width * k)); c.height = Math.max(1, Math.round(img.height * k));
+    c.getContext('2d').drawImage(img, 0, 0, c.width, c.height); URL.revokeObjectURL(u);
+    c.toBlob(b => b ? ok(b) : no(new Error('No se pudo procesar la imagen')), png ? 'image/png' : 'image/jpeg', q || .82);
+  };
+  img.onerror = () => no(new Error('No se pudo leer la imagen (prueba con JPG o PNG)'));
+  img.src = u;
+});
+async function subir(f) {
+  const blob = await shrink(f, 1400, false, .8);
+  const path = 'granja/' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '.jpg';
+  let why = '';
+  try {
+    const up = await sb.storage.from('imagenes').upload(path, blob, { contentType: 'image/jpeg' });
+    if (up.error) throw up.error;
+    return sb.storage.from('imagenes').getPublicUrl(path).data.publicUrl;
+  } catch (e) { why = String((e && e.message) || e); }
+  const small = await shrink(f, 700, false, .6);   /* plan B: se guarda dentro de la tabla */
+  if (small.size > 200 * 1024) throw new Error('No se pudo subir al almacenamiento (' + why + ') y la imagen pesa demasiado.');
+  return await new Promise(r => { const fr = new FileReader(); fr.onload = () => r(fr.result); fr.readAsDataURL(small); });
+}
+async function persistir() {
+  const v = JSON.stringify(S);
+  try { localStorage.setItem(LS, v); } catch (e) {}
+  const { error } = await sb.from('site_images').upsert({ key: K, url: v, updated_at: new Date().toISOString() });
+  return error ? error.message : '';
+}
+
+/* ---------- Panel del admin ---------- */
+document.head.insertAdjacentHTML('beforeend', `<style>
+#rxgbox textarea{width:100%;min-height:120px;padding:12px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:var(--tx);font:500 14px/1.5 Montserrat,sans-serif}
+.rxg-s{margin-top:12px;padding:12px;border:1px solid #2a2a30;border-radius:14px;background:#0c0c0e}
+.rxg-s>b{display:block;font-size:15px}
+.rxg-p{height:110px;margin-top:10px;border:1px dashed #444;border-radius:12px;display:grid;place-items:center;color:#777;background-size:cover;background-position:center}
+.rxg-r{display:flex;gap:8px;margin-top:10px}
+.rxg-r .btn{flex:1;padding:12px 8px;font-size:13px}
+#rxgm{min-height:20px;margin-top:12px;color:#9fe0b0;line-height:1.5;word-break:break-word}
+</style>`);
+const wrap = 'position:fixed;inset:0;z-index:99999;background:#000d;display:none;padding:16px;overflow:auto';
+const card = 'max-width:520px;margin:auto;background:#111;border:1px solid #333;border-radius:16px;padding:14px;color:#fff;font:13px Montserrat,sans-serif';
+document.body.insertAdjacentHTML('beforeend', `<div id="rxgbox" style="${wrap}"><div style="${card}">
+<b style="font-size:18px">🌾 Granja Vorka · editar</b>
+<div class="rxg-s"><b>🖼️ Tarjeta del inicio</b>
+<div class="rxg-p" id="rxgp1">Sin imagen</div>
+<div class="rxg-r"><button type="button" class="btn p" data-a="bg">📷 Elegir imagen</button><button type="button" class="btn" data-a="bgx">Quitar</button></div>
+<label>Oscuridad de la imagen: <b id="rxgv1" style="color:#fff"></b></label>
+<input type="range" id="rxgd1" min="0" max="90" step="5" style="padding:0">
+<label for="rxge">Icono (emoji)</label><input id="rxge" maxlength="8">
+<label for="rxgt">Título</label><input id="rxgt" maxlength="60">
+<label for="rxgd">Texto largo</label><textarea id="rxgd" maxlength="500"></textarea>
+<label for="rxgb">Texto del botón</label><input id="rxgb" maxlength="24"></div>
+<div class="rxg-s"><b>⏳ Pantalla de carga del juego</b>
+<div class="rxg-p" id="rxgp2">Sin imagen</div>
+<div class="rxg-r"><button type="button" class="btn p" data-a="lbg">📷 Elegir imagen</button><button type="button" class="btn" data-a="lbgx">Quitar</button></div>
+<label>Oscuridad de la imagen: <b id="rxgv2" style="color:#fff"></b></label>
+<input type="range" id="rxgd2" min="0" max="90" step="5" style="padding:0"></div>
+<div id="rxgm"></div>
+<div class="rxg-r"><button type="button" class="btn p" data-a="save">💾 Guardar para todos</button><button type="button" class="btn" data-a="reset">Restablecer</button><button type="button" class="btn" data-a="x">Cerrar</button></div>
+</div></div><input type="file" id="rxgf" accept="image/*" hidden>`);
+
+const msg = t => { g('rxgm').textContent = t; };
+function pintar() {
+  const o = (() => { const c = document.querySelector('.fgcard'); try { return JSON.parse(c.dataset.rxo); } catch (e) { return {}; } })();
+  g('rxge').value = S.e; g('rxge').placeholder = o.e || '';
+  g('rxgt').value = S.t; g('rxgt').placeholder = o.t || '';
+  g('rxgd').value = S.d; g('rxgd').placeholder = o.d || '';
+  g('rxgb').value = S.b; g('rxgb').placeholder = o.b || '';
+  g('rxgd1').value = S.dim; g('rxgv1').textContent = S.dim + '%';
+  g('rxgd2').value = S.ldim; g('rxgv2').textContent = S.ldim + '%';
+  [['rxgp1', S.bg], ['rxgp2', S.lbg]].forEach(x => {
+    const p = g(x[0]);
+    p.style.backgroundImage = okU(x[1]) ? 'url("' + x[1].replace(/"/g, '%22') + '")' : '';
+    p.textContent = okU(x[1]) ? '' : 'Sin imagen';
+  });
+}
+let SLOT = '';
+const box = g('rxgbox'), file = g('rxgf');
+box.addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a;
+  if (a === 'x') { box.style.display = 'none'; return; }
+  if (a === 'bg' || a === 'lbg') { SLOT = a; file.value = ''; file.click(); return; }
+  if (a === 'bgx' || a === 'lbgx') {
+    S[a === 'bgx' ? 'bg' : 'lbg'] = ''; todo(); pintar(); msg('Guardando…');
+    const er = await persistir(); msg(er ? '⚠️ Solo se quitó en este teléfono: ' + er : '✅ Imagen quitada.'); return;
+  }
+  if (a === 'save') { msg('Guardando…'); const er = await persistir(); msg(er ? '⚠️ Solo se guardó en este teléfono: ' + er : '✅ Guardado. Ya lo ven todos.'); return; }
+  if (a === 'reset') {
+    if (!confirm('¿Volver a la tarjeta y la pantalla de carga originales para todos?')) return;
+    S = limpiar(); todo(); pintar();
+    try { localStorage.removeItem(LS); } catch (x) {}
+    const { error } = await sb.from('site_images').delete().eq('key', K);
+    msg(error ? '❌ ' + error.message : '✅ Todo volvió al original.');
+  }
+});
+box.addEventListener('input', e => {
+  const id = e.target.id;
+  if (id === 'rxge') S.e = e.target.value.slice(0, 8);
+  else if (id === 'rxgt') S.t = e.target.value.slice(0, 60);
+  else if (id === 'rxgd') S.d = e.target.value.slice(0, 500);
+  else if (id === 'rxgb') S.b = e.target.value.slice(0, 24);
+  else if (id === 'rxgd1') { S.dim = cl(e.target.value, 0, 90); g('rxgv1').textContent = S.dim + '%'; }
+  else if (id === 'rxgd2') { S.ldim = cl(e.target.value, 0, 90); g('rxgv2').textContent = S.ldim + '%'; }
+  else return;
+  todo();
+});
+file.addEventListener('change', async () => {
+  const f = file.files && file.files[0];
+  if (!f || !SLOT) return;
+  if (!/^image\//.test(f.type)) { msg('Elige una imagen.'); return; }
+  msg('Subiendo imagen…');
+  try {
+    S[SLOT] = await subir(f); todo(); pintar();
+    const er = await persistir();
+    msg(er ? '⚠️ Se aplicó solo en este teléfono: ' + er : '✅ Imagen guardada. Ya la ven todos.');
+  } catch (err) { msg('❌ ' + ((err && err.message) || err)); }
+});
+
+/* ---------- Botón en el panel de admin ---------- */
+let bar = g('adbar');
+if (!bar) {
+  bar = document.createElement('div'); bar.id = 'adbar'; bar.hidden = true;
+  bar.style.cssText = 'display:flex;gap:8px;margin:12px 0 0';
+  document.querySelector('main').prepend(bar);
+}
+bar.insertAdjacentHTML('beforeend', '<button class="adb" id="rxgb0" hidden style="position:static;flex:none;padding:10px 14px;font-size:13px">🌾 Editar Granja</button>');
+g('rxgb0').addEventListener('click', () => { msg(''); aplicarCard(); pintar(); box.style.display = 'block'; });
+async function chk() {
+  let ok = false;
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) { const { data } = await sb.rpc('is_admin'); ok = data === true; }
+  } catch (e) {}
+  g('rxgb0').hidden = !ok;
+  if (ok) bar.hidden = false;
+}
+
+/* ---------- Arranque: la tarjeta se crea al cargar la página; todos los clientes cargan lo guardado ---------- */
+const init = () => {
+  todo();
+  const m = document.querySelector('main');
+  if (m) new MutationObserver(aplicarCard).observe(m, { childList: true });
+  setInterval(aplicarCard, 2000);
+  (async () => {
+    try {
+      const { data } = await sb.from('site_images').select('url').eq('key', K).maybeSingle();
+      if (data && data.url) { S = limpiar(JSON.parse(data.url)); try { localStorage.setItem(LS, JSON.stringify(S)); } catch (x) {} }
+    } catch (e) {}
+    todo();
+  })();
+  chk();
+  sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
+};
+if (document.readyState === 'loading') addEventListener('DOMContentLoaded', init); else init();
+})();
+</script>
 </body>
 </html>
