@@ -10782,7 +10782,7 @@ chk();
 sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
 })();
 </script>
- <script>
+<script>
 /* VORKASTORE · MEMBRESÍA VIP (tarjeta en la billetera + precios VIP + panel admin "👑 Precios VIP").
    PEGAR al FINAL, justo antes de </body>, debajo de TODOS los demás scripts.
    Antes ejecuta vip.sql en Supabase. */
@@ -10923,10 +10923,11 @@ const wrap = 'position:fixed;inset:0;z-index:99999;background:#000d;display:none
 const box = 'max-width:560px;margin:auto;background:#111;border:1px solid #333;border-radius:16px;padding:14px;color:#fff;font:13px Montserrat,sans-serif';
 document.body.insertAdjacentHTML('beforeend', `<div id="vkpm" style="${wrap}"><div style="${box}">
 <b style="font-size:18px">👑 Precios VIP</b>
-<p style="color:#9a9aa2;line-height:1.5;margin:8px 0">Es lo que paga un cliente VIP por cada paquete. Déjalo vacío si ese paquete no tiene descuento. «Costo + ${GANANCIA_VIP}» usa el costo que guardaste en 💲 Precios y proveedor.</p>
+<p style="color:#9a9aa2;line-height:1.5;margin:8px 0">Es lo que paga un cliente VIP por cada paquete. Déjalo vacío si ese paquete no tiene descuento. El botón de arriba lo hace solo para todos los juegos; «Costo + ${GANANCIA_VIP}» solo para el juego que estás viendo.</p>
+<button type="button" class="btn p" id="vkpa" style="width:100%;margin:0 0 10px">🔄 Traer costos de lvlkey y poner VIP en TODOS los juegos</button>
 <div id="vkpc" style="display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px"></div>
 <div id="vkpr"></div>
-<div id="vkpmm" style="min-height:20px;margin:10px 0;color:#9fe0b0;line-height:1.5;word-break:break-word"></div>
+<div id="vkpmm" style="min-height:20px;max-height:240px;overflow:auto;margin:10px 0;color:#9fe0b0;line-height:1.5;word-break:break-word;white-space:pre-wrap"></div>
 <div style="display:flex;gap:6px"><button type="button" class="btn" id="vkpf" style="flex:1">⚡ Costo + ${GANANCIA_VIP}</button><button type="button" class="btn p" id="vkps" style="flex:1">💾 Guardar</button></div>
 <button type="button" class="btn" id="vkpx" style="width:100%;margin-top:8px">Cerrar</button></div></div>`);
 
@@ -10971,6 +10972,17 @@ g('vkvb').addEventListener('click', () => {
   g('vkpm').style.display = 'block'; say(''); loadG();
 });
 g('vkpx').addEventListener('click', () => { g('vkpm').style.display = 'none'; });
+g('vkpa').addEventListener('click', async () => {
+  if (!confirm('¿Traer el costo de lvlkey de TODOS los juegos y poner el precio VIP = costo + ' + GANANCIA_VIP + '?\nEsto reemplaza los precios VIP y los costos que tengas guardados de esos paquetes.')) return;
+  say('Consultando a lvlkey… puede tardar unos segundos.');
+  try {
+    const { data, error } = await sb.functions.invoke('comprar-usdt', { body: { accion: 'vipauto', ganancia: GANANCIA_VIP } });
+    if (error) throw new Error('La función comprar-usdt no responde. ¿Ya pegaste la versión v7 y diste Deploy?');
+    if (!data || data.ok === false) throw new Error((data && data.error) || 'Sin datos');
+    await cargar(); await loadG();
+    say(data.texto);
+  } catch (e) { say('❌ ' + ((e && e.message) || e)); }
+});
 g('vkpc').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { G = b.dataset.g; say(''); loadG(); } });
 g('vkpr').addEventListener('input', e => {
   const i = e.target.dataset && e.target.dataset.i; if (i == null) return;
@@ -11020,6 +11032,6 @@ cargar();
 sb.auth.onAuthStateChange(() => setTimeout(cargar, 400));
 setInterval(() => { if (!document.hidden) cargar(); }, 300000);
 })();
-</script> 
+</script>
 </body>
 </html>
