@@ -10613,5 +10613,174 @@ const init = () => {
 if (document.readyState === 'loading') addEventListener('DOMContentLoaded', init); else init();
 })();
 </script>
+  <script>
+/* VORKASTORE · Panel "🔔 Cambios del proveedor" (lvlkey): aprobar/ignorar cambios, ajustes y "Revisar ahora".
+   PEGAR al FINAL, justo antes de </body>. Se abre desde 🛠️ Panel de administración. */
+(() => {
+if (window.__vkSP) return; window.__vkSP = true;
+if (typeof sb === 'undefined' || !sb) return;
+const g = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const nombre = s => { const x = (typeof GAMES !== 'undefined' ? GAMES : []).find(a => a[0] === s); return x ? x[1] : s; };
+const n4 = v => v == null ? '—' : String(Math.round(Number(v) * 10000) / 10000);
+const dt = x => x ? new Date(x).toLocaleString('es', { day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' }) : 'nunca';
+let ROWS = [], CFG = null, TAB = 'pending', BUSY = false, prev = null;
+const seenGet = () => { try { return Number(localStorage.getItem('vk_sp_seen')) || 0; } catch (e) { return 0; } };
+const seenSet = n => { try { localStorage.setItem('vk_sp_seen', String(n)); } catch (e) {} };
+const say = t => { const e = g('vksmsg'); if (e) e.textContent = t; };
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+#vkso{position:fixed;inset:0;z-index:99999;display:none;overflow:auto;background:#09090b;color:#fff;font:600 13px Montserrat,sans-serif}
+.vksh{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:8px;padding:calc(env(safe-area-inset-top) + 10px) 12px 10px;border-bottom:1px solid #26262a;background:#0e0e11}
+.vksh b{flex:1;font-size:16px}
+.vksh .btn{padding:10px 12px;font-size:13px}
+.vksb2{max-width:640px;margin:0 auto;padding:12px 12px 130px}
+.vksc{padding:12px;border:1px solid #2a2a30;border-radius:14px;background:#0f0f12}
+.vksr{display:flex;align-items:center;justify-content:space-between;gap:10px;margin-bottom:6px}
+.vksc small{display:block;color:#9a9aa2;line-height:1.5}
+.vksc details{margin-top:10px}
+.vksc summary{cursor:pointer;font-weight:800}
+.vksc label{display:block;margin:10px 0 4px;color:#9a9aa2;font-size:11px}
+.vksc input[type=text],.vksc input:not([type]){width:100%;padding:9px 8px;font-size:15px;border-radius:10px;border:1px solid #333;background:#0b0b0d;color:#fff}
+.vkss{display:flex;align-items:center;gap:8px}
+.vkss input{width:20px;height:20px}
+.vkst{display:flex;gap:6px;overflow-x:auto;margin:12px 0 4px;scrollbar-width:none}
+.vkst button{flex:none;padding:10px 12px;border-radius:99px;border:1px solid #333;background:#0f0f12;color:#9a9aa2;font:800 12px Montserrat,sans-serif;cursor:pointer}
+.vkst button.on{border-color:var(--ac,#e63946);color:#fff;background:#ff5a1f22}
+.vkst em{margin-left:5px;padding:1px 6px;border-radius:99px;background:#f5c542;color:#111;font-style:normal;font-size:10px}
+.vksp{margin:8px 0;color:#9a9aa2;line-height:1.5;font-size:12px}
+.vksi{margin-top:10px;padding:12px;border:1px solid #26262a;border-radius:14px;background:#0f0f12}
+.vksi .t{display:flex;justify-content:space-between;gap:8px}
+.vksi .t span{flex:none;color:#cfcfd6;font-size:12px}
+.vksg{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:8px 0}
+.vksg small{display:block;color:#9a9aa2;font-size:11px}
+.vksg b{font-size:14px}
+.vksg em{margin-left:6px;font-style:normal;font-size:12px}
+.vksg em.up{color:#ff6b6b}.vksg em.dn{color:#5fe0a0}
+.vksi>small{display:block;color:#9a9aa2;font-size:11px;margin-top:2px}
+.vksbt{display:flex;gap:8px;margin-top:10px}
+.vksbt .btn{flex:1;padding:11px 8px;font-size:13px}
+#vksmsg{position:fixed;left:10px;right:10px;bottom:calc(env(safe-area-inset-bottom) + 10px);z-index:5;max-width:620px;margin:0 auto;padding:12px 14px;border:1px solid #444;border-radius:14px;background:#111;line-height:1.5;white-space:pre-wrap;word-break:break-word}
+#vksmsg:empty{display:none}
+</style>`);
+document.body.insertAdjacentHTML('beforeend', `<div id="vkso">
+<div class="vksh"><b>🔔 Cambios del proveedor</b><button type="button" class="btn p" data-a="run">🔄 Revisar ahora</button><button type="button" class="btn" data-a="x" aria-label="Cerrar">✕</button></div>
+<div class="vksb2"><div class="vksc" id="vkscfg"></div><div class="vkst" id="vkstabs"></div><div id="vksl"></div></div><div id="vksmsg"></div></div>`);
+
+const item = r => {
+  const warn = r.status === 'warning', open = r.status === 'pending' || warn;
+  const dc = r.old_cost > 0 ? (r.new_cost / r.old_cost - 1) * 100 : 0;
+  const badge = { pending: '⏳ Por aprobar', warning: '⚠️ Margen bajo', applied: '✅ Aplicado', rejected: '✖ Ignorado' }[r.status] || r.status;
+  const costo = warn ? `<small>Costo del proveedor</small><b>${n4(r.new_cost)}</b>` : `<small>Costo del proveedor</small><b>${n4(r.old_cost)} → ${n4(r.new_cost)}</b><em class="${dc > 0 ? 'up' : 'dn'}">${dc >= 0 ? '+' : ''}${dc.toFixed(1)}%</em>`;
+  const precio = warn ? `<small>Vendes / sugerido</small><b>${n4(r.old_price)} → ${n4(r.new_price)}</b>` : `<small>Tu precio USDT</small><b>${n4(r.old_price)} → ${n4(r.new_price)}</b>`;
+  return `<div class="vksi"><div class="t"><b>${esc(nombre(r.game_slug))}${r.region ? ' · ' + esc(r.region) : ''}</b><span>${badge}</span></div>
+<div>${esc(r.package_name)}</div><div class="vksg"><div>${costo}</div><div>${precio}</div></div>
+${r.note ? `<small>${esc(r.note)}</small>` : ''}<small>${dt(r.created_at)}</small>
+${open ? `<div class="vksbt"><button type="button" class="btn p" data-a="ap" data-id="${r.id}">✅ Aplicar</button><button type="button" class="btn" data-a="rj" data-id="${r.id}">✖ Ignorar</button></div>` : ''}</div>`;
+};
+function pintar() {
+  const c = CFG || {}, on = c.enabled !== false, cnt = s => ROWS.filter(r => r.status === s).length;
+  g('vkscfg').innerHTML = `<div class="vksr"><b>Revisión automática (cada 15 min)</b><label class="vkss"><input type="checkbox" id="vkse" ${on ? 'checked' : ''}>${on ? 'Activada' : 'Apagada'}</label></div>
+<small>Última revisión: ${dt(c.last_run)}${c.last_status ? '<br>' + esc(c.last_status) : ''}</small>
+<details><summary>⚙️ Ajustes</summary>
+<label>Margen estándar % (se usa si un paquete tiene menos del mínimo)</label><input id="vksm1" inputmode="decimal" value="${esc(c.margin_pct ?? 8)}">
+<label>Margen mínimo %</label><input id="vksm2" inputmode="decimal" value="${esc(c.min_margin_pct ?? 3)}">
+<label>Salto máximo % (si el costo cambia más, espera tu aprobación)</label><input id="vksm3" inputmode="decimal" value="${esc(c.max_jump_pct ?? 25)}">
+<button type="button" class="btn p" data-a="cfg" style="width:100%;margin-top:10px">💾 Guardar ajustes</button></details>`;
+  g('vkstabs').innerHTML = [['pending', '⏳ Por aprobar'], ['warning', '⚠️ Margen bajo'], ['hist', '📜 Historial']].map(([k, l]) =>
+    `<button type="button" data-t="${k}" class="${TAB === k ? 'on' : ''}">${l}${(k !== 'hist' && cnt(k)) ? `<em>${cnt(k)}</em>` : ''}</button>`).join('');
+  const lista = TAB === 'hist' ? ROWS.filter(r => r.status === 'applied' || r.status === 'rejected') : ROWS.filter(r => r.status === TAB);
+  const ayuda = TAB === 'pending' ? 'El proveedor cambió un costo más de lo permitido. «Aplicar» actualiza tu precio; «Ignorar» mantiene tu precio y acepta el nuevo costo.'
+    : TAB === 'warning' ? 'Estos paquetes se venden con poco margen o con pérdida. «Aplicar» pone el precio sugerido.' : 'Últimos cambios aplicados e ignorados.';
+  g('vksl').innerHTML = `<p class="vksp">${ayuda}</p>` +
+    (TAB !== 'hist' && lista.length ? `<button type="button" class="btn p" data-a="all" style="width:100%">✅ Aplicar todos (${lista.length})</button>` : '') +
+    (lista.map(item).join('') || '<p class="vksp">No hay nada aquí. 🎉</p>');
+}
+async function cargar() {
+  const [r, c] = await Promise.all([
+    sb.from('price_changes').select('*').order('id', { ascending: false }).limit(300),
+    sb.from('sync_config').select('*').eq('id', 1).maybeSingle()
+  ]);
+  if (r.error) { say('❌ ' + r.error.message + ' (¿ejecutaste el SQL del Paso 1?)'); return; }
+  ROWS = r.data || []; CFG = c.data; pintar();
+  seenSet(Math.max(seenGet(), ...ROWS.map(x => x.id))); contar();
+}
+async function revisar() {
+  if (BUSY) return;
+  BUSY = true; say('Revisando lvlkey… puede tardar un poco.');
+  try {
+    const { data, error } = await sb.functions.invoke('sync-precios', { body: { accion: 'run' } });
+    if (error) throw new Error('La función sync-precios no responde (¿ya la desplegaste y apagaste Verify JWT?)');
+    if (!data || data.ok === false) throw new Error((data && data.error) || 'No se pudo revisar');
+    say('✅ ' + data.texto);
+  } catch (e) { say('❌ ' + e.message); }
+  BUSY = false; await cargar();
+}
+async function aplicarUno(a, id) {
+  const { error } = await sb.rpc(a === 'ap' ? 'admin_price_apply' : 'admin_price_reject', { p_id: id });
+  if (error) throw error;
+}
+g('vkso').addEventListener('click', async e => {
+  const t = e.target.closest('[data-t]');
+  if (t) { TAB = t.dataset.t; pintar(); return; }
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a;
+  if (a === 'x') { g('vkso').style.display = 'none'; document.body.style.overflow = ''; return; }
+  if (a === 'run') return revisar();
+  if (a === 'cfg') {
+    const n = id => { const x = Number(String(g(id).value).replace(',', '.')); return isFinite(x) && x >= 0 ? x : null; };
+    const m = n('vksm1'), mn = n('vksm2'), j = n('vksm3');
+    if (m == null || mn == null || j == null || j <= 0) { say('❌ Revisa los números.'); return; }
+    const { error } = await sb.from('sync_config').update({ margin_pct: m, min_margin_pct: mn, max_jump_pct: j }).eq('id', 1);
+    say(error ? '❌ ' + error.message : '✅ Ajustes guardados.'); cargar(); return;
+  }
+  try {
+    if (a === 'ap' || a === 'rj') { await aplicarUno(a, Number(b.dataset.id)); say(a === 'ap' ? '✅ Precio aplicado.' : '✔ Ignorado.'); }
+    else if (a === 'all') {
+      const ids = ROWS.filter(r => r.status === TAB).map(r => r.id);
+      if (!ids.length || !confirm('¿Aplicar los ' + ids.length + ' cambios de esta lista?')) return;
+      let ok = 0;
+      for (const id of ids) { say('Aplicando ' + (ok + 1) + ' de ' + ids.length + '…'); await aplicarUno('ap', id); ok++; }
+      say('✅ Se aplicaron ' + ok + ' cambios.');
+    }
+  } catch (err) { say('❌ ' + ((err && err.message) || err)); }
+  cargar();
+});
+g('vkso').addEventListener('change', async e => {
+  if (e.target.id !== 'vkse') return;
+  const { error } = await sb.from('sync_config').update({ enabled: e.target.checked }).eq('id', 1);
+  say(error ? '❌ ' + error.message : (e.target.checked ? '✅ Revisión automática activada.' : '⏸️ Revisión automática apagada.')); cargar();
+});
+
+/* ---------- Botón en el menú de administración + aviso ---------- */
+let bar = g('adbar');
+if (!bar) { bar = document.createElement('div'); bar.id = 'adbar'; bar.hidden = true; bar.style.cssText = 'display:flex;gap:8px;margin:12px 0 0'; document.querySelector('main').prepend(bar); }
+bar.insertAdjacentHTML('beforeend', '<button class="adb" id="vksb" hidden style="position:static;flex:none;padding:10px 14px;font-size:13px">🔔 Cambios del proveedor</button>');
+const btn = g('vksb');
+btn.addEventListener('click', () => { g('vkso').style.display = 'block'; document.body.style.overflow = 'hidden'; say(''); cargar(); });
+async function contar() {
+  try {
+    const { count } = await sb.from('price_changes').select('id', { count: 'exact', head: true }).gt('id', seenGet());
+    const n = count || 0;
+    btn.textContent = '🔔 Cambios del proveedor' + (n ? ' · ' + n : '');
+    if (prev !== null && n > prev && window.vkToast) window.vkToast('🔔 lvlkey cambió precios: ' + (n - prev) + ' novedad(es).');
+    prev = n;
+  } catch (e) {}
+}
+let timer = null;
+async function chk() {
+  let ok = false;
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) { const { data } = await sb.rpc('is_admin'); ok = data === true; }
+  } catch (e) {}
+  btn.hidden = !ok;
+  if (ok) { bar.hidden = false; contar(); if (!timer) timer = setInterval(contar, 60000); }
+  else { g('vkso').style.display = 'none'; if (timer) { clearInterval(timer); timer = null; } }
+}
+chk();
+sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
+})();
+</script>
 </body>
 </html>
