@@ -10782,5 +10782,244 @@ chk();
 sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
 })();
 </script>
+ <script>
+/* VORKASTORE · MEMBRESÍA VIP (tarjeta en la billetera + precios VIP + panel admin "👑 Precios VIP").
+   PEGAR al FINAL, justo antes de </body>, debajo de TODOS los demás scripts.
+   Antes ejecuta vip.sql en Supabase. */
+(() => {
+if (window.__vkVip) return; window.__vkVip = true;
+if (typeof sb === 'undefined' || !sb) return;
+
+/* ===== EDITA AQUÍ ===== */
+const VIP_PUBLICO = true;    // true = TODOS tus clientes ven la tarjeta VIP (el cobro con descuento ya está activo en place_order).
+const PRECIO_VIP = 10;       // solo para mostrar; el precio real se cambia en vip.sql (vip_precio_membresia)
+const GANANCIA_VIP = 0.01;   // lo que ganas por paquete con VIP (precio VIP = costo + esto)
+/* ======================= */
+
+const g = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const f2 = n => typeof fmt === 'function' ? fmt(n) : Number(n).toFixed(2);
+const usd = n => '$' + Number(n).toFixed(2);
+const fecha = t => new Date(t).toLocaleDateString('es', { day: 'numeric', month: 'long', year: 'numeric' });
+const note = t => { if (typeof window.vkToast === 'function') window.vkToast(t); };
+
+let ST = { active: false, until: null, auto: false, price: PRECIO_VIP, err: '' };
+let VP = {}, ADM = false, MSG = '', busy = false;
+const visible = () => VIP_PUBLICO || ADM;
+
+/* ---------- Estilos ---------- */
+document.head.insertAdjacentHTML('beforeend', `<style>
+.vkv{margin-top:14px;padding:20px;border:1px solid #8a6a2a;border-radius:24px;background:linear-gradient(160deg,#241d0d,#101010 70%);text-align:left;box-shadow:0 0 30px -14px #f4c430}
+.vkv h3{margin:0 0 10px;color:#f1c75b;font:800 24px Montserrat,sans-serif;text-transform:uppercase}
+.vkv p{margin:0 0 12px;color:#a9a9b3;font-size:15px;line-height:1.6}
+.vkv p b{color:#f1c75b}
+.vkv ul{margin:0 0 16px;padding-left:20px;color:#8f8f9b;font-size:15px;line-height:1.7}
+.vkv button{display:block;padding:16px 22px;border:0;border-radius:18px;font:800 16px Montserrat,sans-serif;text-transform:uppercase;cursor:pointer}
+.vkb1{background:#e6c46b;color:#111;box-shadow:0 0 22px -6px #e6c46b}
+.vkb2{background:#1a1a1e;color:#e6c46b;border:1px solid #8a6a2a!important}
+.vkm{min-height:18px;margin-top:10px;color:#ffd98a;font-size:13px;line-height:1.5}
+.vkt{margin-top:14px;padding:8px 12px;border:1px dashed #8a6a2a;border-radius:12px;color:#f1c75b;font:700 12px Montserrat,sans-serif;text-align:center}
+.vkx{display:block}
+.vkx.old{color:#7f8a8d;font:700 11px Montserrat,sans-serif;text-decoration:line-through}
+.vkx.tz{color:#f1c75b;font:800 11px Montserrat,sans-serif}
+.vkpv{padding:8px;border-radius:10px;background:#16161a;color:#cfcfd6}
+</style>`);
+
+/* ---------- Tarjeta VIP en la billetera ---------- */
+const card = () => {
+  const p = usd(ST.price);
+  const test = !VIP_PUBLICO ? '<div class="vkt" style="margin:0 0 12px">🧪 Modo prueba: solo tú ves esta tarjeta</div>' : '';
+  let inner;
+  if (ST.active) inner = `<p>👑 <b>Eres VIP</b> hasta el <b>${esc(fecha(ST.until))}</b>.</p>
+<p>${ST.auto ? 'Se renovará automáticamente con tu saldo (' + p + ') cada 30 días.' : 'Cancelaste la renovación: sigues siendo VIP hasta esa fecha.'}</p>
+<button type="button" class="vkb2" data-vk="${ST.auto ? 'off' : 'on'}">${ST.auto ? 'Cancelar renovación' : 'Reactivar renovación'}</button>`;
+  else inner = `<p>Obtén nuestros precios más bajos. Por ${p} cada 30 días, todos los paquetes de la tienda te salen más baratos.</p>
+<ul><li>Precios más bajos en todos los paquetes de todos los juegos</li><li>Se renueva automáticamente con tu saldo cada 30 días</li><li>Cancela la renovación cuando quieras; sigues siendo VIP hasta el final del periodo</li></ul>
+<button type="button" class="vkb1" data-vk="buy">HAZTE VIP — ${p}</button>`;
+  return `<div class="vkv">${test}<h3>Membresía VIP</h3>${inner}<div class="vkm">${esc(ST.err || MSG)}</div></div>`;
+};
+const paint = () => { const w = g('vkvip'); if (w) w.innerHTML = card(); };
+const vi = g('vi');
+function inject() {
+  if (!vi || !visible() || !vi.querySelector('.vq') || g('vkvip')) return;
+  const w = document.createElement('div'); w.id = 'vkvip'; w.innerHTML = card();
+  const ref = vi.querySelector('.vmsg');
+  if (ref) ref.before(w); else vi.append(w);
+}
+if (vi) {
+  new MutationObserver(inject).observe(vi, { childList: true });
+  vi.addEventListener('click', e => {
+    const b = e.target.closest('[data-vk]'); if (!b) return;
+    const a = b.dataset.vk;
+    if (a === 'buy') comprar(); else renov(a === 'on');
+  });
+}
+
+async function comprar() {
+  if (busy) return;
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) { const l = g('login'); if (l) l.showModal(); return; }
+  if (!confirm('¿Hacerte VIP por ' + usd(ST.price) + ' USDT?\nSe descuentan de tu saldo y dura 30 días. Se renueva solo y puedes cancelar cuando quieras.')) return;
+  busy = true; MSG = 'Procesando…'; paint();
+  const { error } = await sb.rpc('comprar_vip');
+  busy = false;
+  if (error) {
+    MSG = /Saldo insuficiente/.test(error.message) ? 'Saldo insuficiente. Deposita y vuelve a intentarlo.' : /Ya eres VIP/.test(error.message) ? 'Ya eres VIP.' : 'No se pudo activar: ' + error.message;
+    paint(); return;
+  }
+  MSG = '';
+  if (typeof loadBal === 'function') await loadBal();
+  await cargar();
+  note('👑 ¡Ya eres VIP por 30 días!');
+  if (window.VK && VK.w) VK.w();
+}
+async function renov(on) {
+  if (busy) return;
+  if (!on && !confirm('¿Cancelar la renovación automática?\nSeguirás siendo VIP hasta el final del periodo.')) return;
+  busy = true; MSG = 'Guardando…'; paint();
+  const { error } = await sb.rpc('vip_renovacion', { p_on: on });
+  busy = false;
+  MSG = error ? 'No se pudo: ' + error.message : (on ? '✅ Renovación reactivada.' : '✅ Renovación cancelada. Sigues siendo VIP hasta el final del periodo.');
+  await cargar();
+}
+
+/* ---------- Precios VIP dentro de la ventana de recarga ---------- */
+const dlg = g('game');
+let painting = false;
+const metodo = () => { const b = document.querySelector('#pmx button.on'); return (b && b.dataset.m) || 'usdt'; };
+function vipPaint() {
+  if (painting || !dlg || !visible()) return;
+  if (typeof pkgs === 'undefined' || typeof cur === 'undefined' || !cur) return;
+  painting = true;
+  try {
+    const usdt = metodo() === 'usdt', s = cur[0];
+    if (!usdt) return;
+    dlg.querySelectorAll('#rxgrid .rxc').forEach(c => {
+      const p = pkgs[+c.dataset.i]; if (!p) return;
+      const v = VP[s + '|' + p.name], n = Number(p.price_usdt), pill = c.querySelector('.p'), t = c.querySelector('.t');
+      if (v == null || !(v < n) || !pill || !t || pill.classList.contains('x') || pill.dataset.vk) return;
+      pill.dataset.vk = '1';
+      if (ST.active) {
+        pill.innerHTML = esc(f2(v)) + '<small>USDT</small>';
+        t.insertAdjacentHTML('beforeend', '<span class="vkx old">' + esc(f2(n)) + '</span>');
+      } else t.insertAdjacentHTML('beforeend', '<span class="vkx tz">👑 VIP: ' + esc(f2(v)) + '</span>');
+    });
+    const sm = g('rxsum'), b = sm && sm.querySelector('b');
+    if (b && ST.active && typeof sel !== 'undefined' && sel != null && pkgs[sel]) {
+      const p = pkgs[sel], v = VP[s + '|' + p.name];
+      if (v != null && v < Number(p.price_usdt)) b.textContent = f2(v) + ' USDT';
+    }
+  } finally { obs.takeRecords(); painting = false; }
+}
+const obs = new MutationObserver(() => { if (!painting) vipPaint(); });
+['rxgrid', 'rxsum'].forEach(id => { const n = g(id); if (n) obs.observe(n, { childList: true }); });
+
+/* ---------- Panel admin: 👑 Precios VIP ---------- */
+let bar = g('adbar');
+if (!bar) { bar = document.createElement('div'); bar.id = 'adbar'; bar.hidden = true; bar.style.cssText = 'display:flex;gap:8px;margin:12px 0 0'; document.querySelector('main').prepend(bar); }
+bar.insertAdjacentHTML('beforeend', '<button class="adb" id="vkvb" hidden style="position:static;flex:none;padding:10px 14px;font-size:13px">👑 Precios VIP</button>');
+
+const wrap = 'position:fixed;inset:0;z-index:99999;background:#000d;display:none;padding:16px;overflow:auto';
+const box = 'max-width:560px;margin:auto;background:#111;border:1px solid #333;border-radius:16px;padding:14px;color:#fff;font:13px Montserrat,sans-serif';
+document.body.insertAdjacentHTML('beforeend', `<div id="vkpm" style="${wrap}"><div style="${box}">
+<b style="font-size:18px">👑 Precios VIP</b>
+<p style="color:#9a9aa2;line-height:1.5;margin:8px 0">Es lo que paga un cliente VIP por cada paquete. Déjalo vacío si ese paquete no tiene descuento. «Costo + ${GANANCIA_VIP}» usa el costo que guardaste en 💲 Precios y proveedor.</p>
+<div id="vkpc" style="display:flex;gap:6px;overflow-x:auto;padding:4px 0 10px"></div>
+<div id="vkpr"></div>
+<div id="vkpmm" style="min-height:20px;margin:10px 0;color:#9fe0b0;line-height:1.5;word-break:break-word"></div>
+<div style="display:flex;gap:6px"><button type="button" class="btn" id="vkpf" style="flex:1">⚡ Costo + ${GANANCIA_VIP}</button><button type="button" class="btn p" id="vkps" style="flex:1">💾 Guardar</button></div>
+<button type="button" class="btn" id="vkpx" style="width:100%;margin-top:8px">Cerrar</button></div></div>`);
+
+let G = '', R = [];
+const nombre = s => ((typeof GAMES !== 'undefined' ? GAMES : []).find(x => x[0] === s) || [])[1] || s;
+const say = t => { g('vkpmm').textContent = t; };
+const stat = r => {
+  if (r.vip == null || isNaN(r.vip)) return '';
+  if (r.usdt > 0 && r.vip >= r.usdt) return '<span style="color:#ff8a8a">⚠️ Sin descuento: el VIP no es menor que el normal</span>';
+  if (r.cost != null) { const gan = r.vip - r.cost; return gan < 0 ? '<span style="color:#ff8a8a">⚠️ Pierdes ' + Math.abs(gan).toFixed(4) + ' con VIP</span>' : '<span style="color:#7ddc9a">Ganas ' + gan.toFixed(4) + ' con VIP</span>'; }
+  return '<span style="color:#9a9aa2">Sin costo guardado: no sé cuánto ganas</span>';
+};
+const draw = () => {
+  g('vkpc').innerHTML = (typeof GAMES !== 'undefined' ? GAMES : []).map(x => `<button type="button" class="btn${x[0] === G ? ' p' : ''}" data-g="${esc(x[0])}" style="flex:none;padding:9px 12px;font-size:12px">${esc(x[1])}</button>`).join('');
+  g('vkpr').innerHTML = R.length ? R.map((r, i) => `<div style="padding:10px;margin:8px 0;border:1px solid #2a2a30;border-radius:12px;background:#0c0c0e"><b>${esc(r.name)}</b>
+<div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;margin-top:8px">
+<div><small style="color:#9a9aa2">Normal</small><div class="vkpv">${f2(r.usdt)}</div></div>
+<div><small style="color:#9a9aa2">Costo</small><div class="vkpv">${r.cost == null ? '—' : f2(r.cost)}</div></div>
+<div><small style="color:#9a9aa2">VIP</small><input data-i="${i}" inputmode="decimal" value="${r.vip == null ? '' : r.vip}" style="width:100%;padding:8px"></div></div>
+<small data-n="${i}" style="display:block;margin-top:6px">${stat(r)}</small></div>`).join('') : '<p style="color:#9a9aa2">Este juego no tiene paquetes.</p>';
+};
+async function loadG() {
+  g('vkpr').innerHTML = 'Cargando…';
+  const [pk, co, vp] = await Promise.all([
+    sb.from('packages').select('name,price_usdt,sort').eq('game_slug', G).order('sort'),
+    sb.from('package_costs').select('package_name,cost').eq('game_slug', G),
+    sb.from('vip_prices').select('package_name,price').eq('game_slug', G)
+  ]);
+  if (pk.error) { g('vkpr').textContent = 'Error: ' + pk.error.message; return; }
+  const C = {}, V = {}, seen = {};
+  (co.data || []).forEach(x => { C[x.package_name] = Number(x.cost); });
+  (vp.data || []).forEach(x => { V[x.package_name] = Number(x.price); });
+  R = [];
+  (pk.data || []).forEach(p => {
+    if (seen[p.name]) return; seen[p.name] = 1;
+    R.push({ name: p.name, usdt: Number(p.price_usdt), cost: C[p.name] != null ? C[p.name] : null, vip: V[p.name] != null ? V[p.name] : null });
+  });
+  draw();
+}
+g('vkvb').addEventListener('click', () => {
+  if (!G) G = ((typeof GAMES !== 'undefined' ? GAMES : [])[0] || [])[0] || '';
+  g('vkpm').style.display = 'block'; say(''); loadG();
+});
+g('vkpx').addEventListener('click', () => { g('vkpm').style.display = 'none'; });
+g('vkpc').addEventListener('click', e => { const b = e.target.closest('[data-g]'); if (b) { G = b.dataset.g; say(''); loadG(); } });
+g('vkpr').addEventListener('input', e => {
+  const i = e.target.dataset && e.target.dataset.i; if (i == null) return;
+  const t = e.target.value.trim().replace(',', '.'), r = R[+i];
+  r.vip = t === '' ? null : Number(t);
+  if (r.vip != null && (isNaN(r.vip) || r.vip < 0)) { e.target.style.borderColor = '#e44'; return; }
+  e.target.style.borderColor = '';
+  g('vkpr').querySelector('[data-n="' + i + '"]').innerHTML = stat(r);
+});
+g('vkpf').addEventListener('click', () => {
+  let n = 0;
+  R.forEach(r => { if (r.cost > 0) { r.vip = Math.round((r.cost + GANANCIA_VIP) * 10000) / 10000; n++; } });
+  draw();
+  say(n ? '✅ Se calcularon ' + n + ' precios VIP. Revísalos y pulsa Guardar.' : 'Ningún paquete tiene costo guardado. Pon el costo en 💲 Precios y proveedor, o escribe el VIP a mano.');
+});
+g('vkps').addEventListener('click', async () => {
+  if (R.some(r => r.vip != null && (isNaN(r.vip) || r.vip < 0))) { say('❌ Hay un número no válido (borde rojo).'); return; }
+  say('Guardando…');
+  try {
+    const up = [], del = [];
+    R.forEach(r => { if (r.vip == null) del.push(r.name); else up.push({ game_slug: G, package_name: r.name, price: r.vip, updated_at: new Date().toISOString() }); });
+    if (up.length) { const e = (await sb.from('vip_prices').upsert(up)).error; if (e) throw e; }
+    if (del.length) { const e = (await sb.from('vip_prices').delete().eq('game_slug', G).in('package_name', del)).error; if (e) throw e; }
+    R.forEach(r => { if (r.vip == null) delete VP[G + '|' + r.name]; else VP[G + '|' + r.name] = r.vip; });
+    say('✅ Guardado: ' + up.length + ' precios VIP' + (del.length ? ' (' + del.length + ' sin descuento)' : '') + '.');
+  } catch (e) { say('❌ ' + ((e && e.message) || e) + (/vip_prices/i.test(String((e && e.message) || e)) ? ' — ejecuta vip.sql en Supabase.' : '')); }
+});
+
+/* ---------- Carga del estado ---------- */
+async function cargar() {
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) {
+      const [e, a] = await Promise.all([sb.rpc('vip_estado'), sb.rpc('is_admin')]);
+      ADM = a.data === true;
+      if (e.error) ST.err = /function|does not exist|schema/i.test(e.error.message) ? 'Falta ejecutar vip.sql en Supabase.' : e.error.message;
+      else { const d = e.data || {}; ST = { active: !!d.active, until: d.until, auto: !!d.auto_renew, price: Number(d.price) || PRECIO_VIP, err: '' }; }
+    } else { ADM = false; ST = { active: false, until: null, auto: false, price: PRECIO_VIP, err: '' }; }
+    const r = await sb.from('vip_prices').select('game_slug,package_name,price');
+    if (!r.error) { VP = {}; (r.data || []).forEach(x => { VP[x.game_slug + '|' + x.package_name] = Number(x.price); }); }
+  } catch (e) {}
+  g('vkvb').hidden = !ADM;
+  if (ADM) bar.hidden = false;
+  paint(); inject(); vipPaint();
+}
+cargar();
+sb.auth.onAuthStateChange(() => setTimeout(cargar, 400));
+setInterval(() => { if (!document.hidden) cargar(); }, 300000);
+})();
+</script> 
 </body>
 </html>
