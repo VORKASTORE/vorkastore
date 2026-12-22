@@ -11358,5 +11358,265 @@ pintarCard();
 sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
 })();
 </script>
+  <script>
+/* VORKASTORE · PEDIDOS y DEPÓSITOS con diseño de app:
+   "Mis órdenes" (Compras / Depósitos), resumen con números, filtros, pedidos agrupados por día con su imagen,
+   y depósitos con barra de color, método, fecha y estado.
+   Junta tus recargas (con saldo, CUP y saldo móvil) y tus tarjetas de regalo en una sola lista.
+   PEGAR al FINAL, justo antes de </body>, debajo de todos los demás scripts. */
+(() => {
+if (window.__vkOrd) return; window.__vkOrd = true;
+if (typeof sb === 'undefined' || !sb) return;
+
+const g = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const n2 = x => Number(x).toLocaleString('en-US', { maximumFractionDigits: 2 });
+const ic = (p, c) => `<svg class="vko-i ${c || ''}" viewBox="0 0 24 24" aria-hidden="true">${p}</svg>`;
+const I = {
+  ok: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  bad: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6M9 9l6 6"/>',
+  zap: '<path d="M13 2 3 14h9l-1 8 10-12h-9z"/>',
+  cal: '<rect x="3" y="4" width="18" height="18" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/>',
+  wal: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  filt: '<path d="M3 6h18M7 12h10M10 18h4"/>',
+  back: '<path d="m12 19-7-7 7-7M19 12H5"/>',
+  next: '<path d="m9 18 6-6-6-6"/>',
+  plus: '<path d="M5 12h14M12 5v14"/>'
+};
+
+document.head.insertAdjacentHTML('beforeend', `<style>
+body.vkor-on .tab{z-index:30}
+#vkor{position:fixed;inset:0;z-index:25;overflow:auto;overscroll-behavior:contain;padding:calc(env(safe-area-inset-top) + 14px) 14px calc(132px + env(safe-area-inset-bottom));
+  background:radial-gradient(560px 400px at 50% -8%,rgba(77,240,160,.16),transparent 70%),radial-gradient(500px 400px at 100% 100%,rgba(22,163,160,.12),transparent 70%),#060d0c;animation:fi .25s}
+#vkor[hidden]{display:none}
+.vko-in{max-width:560px;margin:0 auto}
+#vkor .vko-i{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round;flex:none}
+.vko-top{display:flex;align-items:center;justify-content:space-between;gap:12px}
+.vko-top h1{margin:0;font-size:clamp(28px,8vw,36px);font-weight:800;letter-spacing:-.02em}
+.vko-hd{display:flex;align-items:center;gap:14px;padding:12px;border:1px solid #1f5a45;border-radius:30px;background:linear-gradient(160deg,#10302a,#0a1c1a)}
+.vko-hd h1{margin:0;font-size:30px;font-weight:800}
+.vko-bk{width:52px;height:52px;border-radius:50%;border:1px solid #1f5a45;background:#0b211c;color:#fff;display:grid;place-items:center;cursor:pointer}
+.vko-row{display:flex;align-items:center;justify-content:space-between;gap:12px;margin-top:16px}
+.vko-seg{display:inline-flex;padding:5px;border:1.5px solid #1f5a45;border-radius:99px;background:#0a1c18}
+.vko-seg button{padding:11px 20px;border:0;border-radius:99px;background:none;color:#8fd8b4;font:800 16px Montserrat,sans-serif;cursor:pointer;transition:background .2s,color .2s}
+.vko-seg button.on{background:linear-gradient(180deg,#63f5ae,#2fcf86);color:#04150d;box-shadow:0 6px 20px -6px rgba(77,240,160,.7)}
+.vko-dep{display:inline-flex;align-items:center;gap:8px;padding:15px 22px;border:0;border-radius:99px;background:linear-gradient(180deg,#63f5ae,#2fcf86);color:#04150d;font:800 17px Montserrat,sans-serif;cursor:pointer;box-shadow:0 10px 26px -8px rgba(77,240,160,.8)}
+.vko-st{display:grid;grid-template-columns:repeat(3,1fr);margin-top:16px;padding:20px 6px;border:1px solid #17352f;border-radius:30px;background:radial-gradient(120% 150% at 100% 0%,rgba(77,240,160,.16),transparent 60%),linear-gradient(135deg,#0d1b22,#06100f 70%)}
+.vko-st div{text-align:center;padding:0 6px;border-left:1px solid #1b3a34}
+.vko-st div:first-child{border-left:0}
+.vko-st .vko-i{color:#5fe0a8;margin-bottom:6px}
+.vko-st b{display:block;font-size:34px;line-height:1.1}
+.vko-st span{display:block;margin-top:2px;color:#9bb5ae;font-size:14px;font-weight:600}
+.vko-ch{display:flex;gap:10px;margin:18px -14px 0;padding:2px 14px 6px;overflow-x:auto;scrollbar-width:none}
+.vko-ch::-webkit-scrollbar{display:none}
+.vko-ch button{flex:none;display:inline-flex;align-items:center;gap:9px;padding:15px 20px;border:1.5px solid #1f5a45;border-radius:99px;background:#0a1c18;color:#e8fff4;font:800 16px Montserrat,sans-serif;cursor:pointer}
+.vko-ch button.on{background:linear-gradient(180deg,#63f5ae,#2fcf86);border-color:#63f5ae;color:#04150d;box-shadow:0 8px 22px -8px rgba(77,240,160,.8)}
+.vko-ch .vko-i{width:22px;height:22px}
+.vko-ch em{font-style:normal;min-width:26px;padding:2px 8px;border-radius:99px;background:rgba(255,255,255,.18);font-size:14px;text-align:center}
+.vko-gr{margin-top:18px;border:1px solid #2a6a52;border-radius:34px;overflow:hidden;background:linear-gradient(180deg,#123a30,#0a1f1b);box-shadow:0 18px 50px -28px #000}
+.vko-gh{display:flex;align-items:center;justify-content:space-between;gap:10px;padding:20px 22px;border-bottom:1px solid #2a6a52}
+.vko-gh h3{margin:0;display:flex;align-items:center;gap:12px;font-size:23px;font-weight:800}
+.vko-gh h3::before{content:"";width:5px;height:26px;border-radius:4px;background:#63f5ae;box-shadow:0 0 12px rgba(77,240,160,.7)}
+.vko-gh span{padding:8px 14px;border-radius:99px;background:rgba(255,255,255,.1);color:#9fe9c6;font-size:14px;font-weight:700}
+#vkor .vko-it{display:flex;align-items:center;gap:14px;width:100%;margin:0;padding:16px 18px;border:0;border-radius:0;border-top:1px solid #1d4a3b;background:none;color:inherit;text-align:left;cursor:pointer;font:inherit}
+#vkor .vko-it:first-of-type{border-top:0}
+#vkor .vko-it:active{background:rgba(77,240,160,.06)}
+.vko-th{position:relative;flex:none;width:68px;height:68px;border-radius:20px;overflow:hidden;display:grid;place-items:center;background:linear-gradient(135deg,#1c5a46,#0d2a24);font:800 26px Montserrat,sans-serif;color:#d7ffec}
+.vko-th img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.vko-if{flex:1;min-width:0}
+.vko-if b{display:block;font-size:19px;line-height:1.2;overflow-wrap:anywhere}
+.vko-if small{display:block;margin-top:3px;color:#9bb5ae;font-size:14px;line-height:1.35;overflow-wrap:anywhere}
+.vko-if .m{font-size:13px;letter-spacing:.02em;opacity:.8}
+.vko-rt{flex:none;text-align:right;max-width:44%}
+.vko-rt b{display:block;font-size:19px;margin-bottom:8px;overflow-wrap:anywhere}
+.vko-pill{display:inline-flex;align-items:center;gap:6px;padding:7px 12px;border-radius:99px;font-size:14px;font-weight:800;white-space:nowrap}
+.vko-pill .vko-i{width:18px;height:18px}
+.vko-pill.ok{background:rgba(6,30,22,.8);color:#6bf5b4}
+.vko-pill.wait{background:rgba(48,38,8,.85);color:#f5c542}
+.vko-pill.bad{background:rgba(46,12,20,.9);color:#ff7a8a}
+.vko-ar{flex:none;color:#9bb5ae}.vko-ar .vko-i{width:22px;height:22px}
+.vko-dc{position:relative;display:flex;align-items:center;gap:14px;width:100%;margin-top:14px;padding:16px 16px 16px 24px;border:1px solid #2a6a52;border-radius:28px;overflow:hidden;background:linear-gradient(160deg,#10302a,#0a1c1a);color:inherit;text-align:left;cursor:pointer;font:inherit}
+.vko-dc::before{content:"";position:absolute;left:0;top:0;bottom:0;width:7px;background:var(--bar,#63f5ae)}
+.vko-dc.bad{--bar:#ff6b7f}.vko-dc.wait{--bar:#f5c542}
+.vko-dm{flex:none;width:64px;height:64px;border-radius:20px;display:grid;place-items:center;background:#133a2f}
+.vko-dm i{display:grid;place-items:center;width:44px;height:44px;border-radius:50%;font-style:normal;font-size:22px;font-weight:800;color:#fff;background:linear-gradient(135deg,#5db5ff,#2b6fd0);box-shadow:inset 0 0 0 3px rgba(255,255,255,.35)}
+.vko-dm i.u{background:linear-gradient(135deg,#34d6a0,#1b8a64)}
+.vko-dm i.t{background:linear-gradient(135deg,#ffc24d,#e08a1e)}
+.vko-dc .vko-if b{color:#6bf5b4;font-size:26px}
+.vko-dc.bad .vko-if b{color:#ff8b9a}
+.vko-dc .vko-if small{font-size:16px;color:#cfe8de}
+.vko-em{margin-top:40px;text-align:center;color:#9bb5ae}
+.vko-em div{font-size:52px}
+.vko-em b{display:block;margin-top:8px;color:#fff;font-size:20px}
+dialog#vkod{width:min(480px,94vw);max-height:88vh}
+</style>`);
+
+const V = document.createElement('div'); V.id = 'vkor'; V.hidden = true; document.body.append(V);
+const D = document.createElement('dialog'); D.id = 'vkod'; D.className = 'gm'; document.body.append(D);
+
+let TAB = 'ord', F = 'all', ORD = [], DEP = [], tm = null, token = 0;
+const GI = {};   /* imágenes de juegos subidas por el admin */
+
+/* ---------- fechas ---------- */
+const dk = t => { const d = new Date(t); return d.getFullYear() + '-' + d.getMonth() + '-' + d.getDate(); };
+const dlabel = t => {
+  const n = new Date(), y = new Date(n); y.setDate(n.getDate() - 1);
+  if (dk(t) === dk(n)) return 'Hoy';
+  if (dk(t) === dk(y)) return 'Ayer';
+  return new Date(t).toLocaleDateString('es', { day: 'numeric', month: 'long' });
+};
+const hm = t => new Date(t).toLocaleTimeString('es', { hour: '2-digit', minute: '2-digit', hour12: false });
+const dshort = t => new Date(t).toLocaleDateString('es', { day: 'numeric', month: 'short' }).replace('.', '') + ', ' + hm(t);
+
+/* ---------- estados ---------- */
+const OKS = ['completed', 'delivered', 'approved'], BADS = ['refunded', 'cancelled', 'canceled', 'rejected', 'failed'];
+const kind = s => OKS.includes(String(s)) ? 'ok' : BADS.includes(String(s)) ? 'bad' : 'wait';
+const pick = (o, re) => { const k = Object.keys(o).find(k => re.test(k) && o[k] != null && o[k] !== ''); return k ? o[k] : null; };
+const gname = s => (typeof GAMES !== 'undefined' && (GAMES.find(x => x[0] === s) || [])[1]) || s || 'Recarga';
+const gimg = s => GI[s] || (typeof urls === 'function' && IMG && IMG[s] ? urls(s)[0] : '');
+
+/* ---------- datos ---------- */
+async function rows(table, uid) {
+  let r = await sb.from(table).select('*').eq('user_id', uid).order('id', { ascending: false }).limit(80);
+  if (r.error) r = await sb.from(table).select('*').order('id', { ascending: false }).limit(80);
+  return r.data || [];
+}
+async function load() {
+  const { data: { session } } = await sb.auth.getSession();
+  if (!session) return false;
+  const uid = session.user.id;
+  const [o, m, gf, dp, pk, im, gc] = await Promise.all([
+    rows('orders', uid), rows('manual_orders', uid), rows('gift_orders', uid), rows('deposits', uid),
+    sb.from('packages').select('id,name').then(r => r.data || [], () => []),
+    sb.from('site_images').select('key,url').like('key', 'game:%').then(r => r.data || [], () => []),
+    sb.from('site_images').select('url').eq('key', 'gamecards:v1').maybeSingle().then(r => r.data, () => null)
+  ]);
+  const PK = {}; pk.forEach(p => { PK[String(p.id)] = p.name; });
+  im.forEach(r => { GI[r.key.slice(5)] = r.url; });
+  try { const L = JSON.parse(gc && gc.url); Object.keys(L || {}).forEach(s => { const u = L[s].l || L[s].b; if (u && !GI[s]) GI[s] = u; }); } catch (e) {}
+
+  const E = [];
+  o.forEach(x => {
+    const pkv = x.package_id ?? x.package ?? x.package_slug ?? pick(x, /^package/i);
+    const title = x.package_name || PK[String(pkv)] || (typeof pkv === 'string' && isNaN(pkv) ? pkv : null) || gname(x.game_slug);
+    const pid = pick(x, /player|jugador|account|game_id/i), st = kind(x.status);
+    E.push({ k: 'ord', id: x.id, t: x.created_at, title, sub: gname(x.game_slug) + (pid ? ' · ID ' + pid : ''), ref: 'VK' + String(x.id).padStart(6, '0'),
+      amt: n2(x.amount) + ' USDT', st, lb: st === 'ok' ? 'Completada' : st === 'bad' ? (x.status === 'refunded' ? 'Reembolsada' : 'Rechazada') : 'En curso', img: gimg(x.game_slug), raw: x });
+  });
+  m.forEach(x => {
+    const st = kind(x.status), mt = x.method === 'cup' ? 'CUP' : 'saldo';
+    E.push({ k: 'man', id: x.id, t: x.created_at, title: x.package_name, sub: gname(x.game_slug) + ' · ID ' + x.player_id, ref: (x.method === 'cup' ? 'CUP' : 'MOV') + '-' + String(x.id).padStart(5, '0'),
+      amt: n2(x.price) + ' ' + mt, st, lb: st === 'ok' ? 'Completada' : st === 'bad' ? 'Rechazada' : 'En revisión', img: gimg(x.game_slug), raw: x });
+  });
+  gf.forEach(x => {
+    const st = kind(x.status);
+    E.push({ k: 'gift', id: x.id, t: x.created_at, title: x.brand + ' ' + x.label + (x.qty > 1 ? ' × ' + x.qty : ''), sub: 'Código a: ' + x.contact, ref: 'GC-' + String(x.id).padStart(5, '0'),
+      amt: n2(x.amount) + ' USDT', st, lb: st === 'ok' ? 'Código enviado' : st === 'bad' ? 'Rechazada' : 'Esperando código', img: '', ini: String(x.brand || 'G')[0].toUpperCase(), raw: x });
+  });
+  ORD = E.filter(e => e.t).sort((a, b) => new Date(b.t) - new Date(a.t));
+  DEP = dp.map(x => {
+    const st = kind(x.status), mth = x.method === 'movil' ? ['Saldo móvil', 'm'] : x.method === 'tarjeta' ? ['Tarjeta', 't'] : ['USDT BEP20', 'u'];
+    return { id: x.id, t: x.created_at, amt: Number(x.amount) || 0, mth: mth[0], mk: mth[1], st, lb: st === 'ok' ? 'Completado' : st === 'bad' ? 'Rechazado' : 'En revisión', raw: x };
+  });
+  return true;
+}
+
+/* ---------- dibujo ---------- */
+const thumb = e => `<span class="vko-th">${esc(e.ini || String(e.title || '?')[0].toUpperCase())}${e.img ? `<img src="${esc(e.img)}" alt="" onerror="this.remove()">` : ''}</span>`;
+const pill = (st, lb) => `<span class="vko-pill ${st}">${ic(st === 'ok' ? I.ok : st === 'bad' ? I.bad : I.clock)}${esc(lb)}</span>`;
+
+function viewOrders() {
+  const ini = new Date(); ini.setDate(1); ini.setHours(0, 0, 0, 0);
+  const c = { ok: 0, wait: 0, bad: 0, mes: 0 };
+  ORD.forEach(e => { c[e.st]++; if (new Date(e.t) >= ini) c.mes++; });
+  const list = ORD.filter(e => F === 'all' || e.st === F);
+  const groups = [];
+  list.forEach(e => { const k = dk(e.t), l = groups[groups.length - 1]; if (l && l.k === k) l.a.push(e); else groups.push({ k, t: e.t, a: [e] }); });
+  const chips = [['all', 'Todas', I.filt, ORD.length], ['wait', 'En curso', I.clock, c.wait], ['ok', 'Completadas', I.ok, c.ok], ['bad', 'Rechazadas', I.bad, c.bad]];
+  return `<div class="vko-top"><h1>Mis órdenes</h1>${seg()}</div>
+<div class="vko-st"><div>${ic(I.ok)}<b>${c.ok}</b><span>Entregadas</span></div><div>${ic(I.zap)}<b>${c.wait}</b><span>En curso</span></div><div>${ic(I.cal)}<b>${c.mes}</b><span>Este mes</span></div></div>
+<div class="vko-ch">${chips.map(x => `<button type="button" data-f="${x[0]}" class="${F === x[0] ? 'on' : ''}">${ic(x[2])}${x[1]}<em>${x[3]}</em></button>`).join('')}</div>` +
+    (groups.map(gr => `<div class="vko-gr"><div class="vko-gh"><h3>${esc(dlabel(gr.t))}</h3><span>${gr.a.length} ${gr.a.length === 1 ? 'orden' : 'órdenes'}</span></div>${gr.a.map(e => {
+      const i = ORD.indexOf(e);
+      return `<button type="button" class="vko-it${e.k === 'ord' ? ' gn' : ''}" ${e.k === 'ord' ? `data-rc="${e.id}"` : `data-i="${i}"`}>${thumb(e)}<div class="vko-if"><b>${esc(e.title)}</b><small>${esc(e.sub)}</small><small class="m">${hm(e.t)} · ${esc(e.ref)}</small></div><div class="vko-rt"><b>${esc(e.amt)}</b>${pill(e.st, e.lb)}</div><span class="vko-ar">${ic(I.next)}</span></button>`;
+    }).join('')}</div>`).join('') || `<div class="vko-em"><div>🧾</div><b>Aún no hay pedidos</b>Cuando hagas tu primera recarga aparecerá aquí.</div>`);
+}
+function viewDeps() {
+  const ok = DEP.filter(d => d.st === 'ok'), cargado = ok.reduce((a, d) => a + d.amt, 0), pend = DEP.filter(d => d.st === 'wait').length;
+  return `<div class="vko-hd"><button type="button" class="vko-bk" data-a="back" aria-label="Volver">${ic(I.back)}</button><h1>Depósitos</h1></div>
+<div class="vko-row">${seg()}<button type="button" class="vko-dep" data-a="dep">${ic(I.plus)}Depositar</button></div>
+<div class="vko-st"><div>${ic(I.wal)}<b>${n2(cargado)}</b><span>USDT cargados</span></div><div>${ic(I.ok)}<b>${ok.length}</b><span>Completados</span></div><div>${ic(I.clock)}<b>${pend}</b><span>Por confirmar</span></div></div>` +
+    (DEP.map((d, i) => `<button type="button" class="vko-dc ${d.st}" data-d="${i}"><span class="vko-dm"><i class="${d.mk}">${d.mk === 'u' ? '₮' : d.mk === 't' ? '💳' : '📱'}</i></span><div class="vko-if"><b>+${n2(d.amt)} USDT</b><small>${esc(d.mth)} · ${esc(dshort(d.t))}</small></div>${pill(d.st, d.lb)}<span class="vko-ar">${ic(I.next)}</span></button>`).join('')
+      || `<div class="vko-em"><div>👛</div><b>Aún no hay depósitos</b>Toca Depositar para cargar saldo.</div>`);
+}
+const seg = () => `<div class="vko-seg"><button type="button" data-t="ord" class="${TAB === 'ord' ? 'on' : ''}">Compras</button><button type="button" data-t="dep" class="${TAB === 'dep' ? 'on' : ''}">Depósitos</button></div>`;
+function draw() {
+  const y = V.scrollTop;
+  V.innerHTML = `<div class="vko-in">${TAB === 'dep' ? viewDeps() : viewOrders()}</div>`;
+  V.scrollTop = y;
+}
+
+/* ---------- detalle (recargas por CUP / saldo móvil, tarjetas y depósitos) ---------- */
+const kv = (a, b) => b ? `<div class="gc" style="margin-top:8px"><small>${esc(a)}</small><b style="word-break:break-word">${b}</b></div>` : '';
+function detail(title, html) {
+  D.innerHTML = `<div class="gh"><div style="flex:1;min-width:0"><small>VORKASTORE</small><h2>${esc(title)}</h2></div><button class="gx" onclick="this.closest('dialog').close()" aria-label="Cerrar">✕</button></div>${html}`;
+  if (!D.open) D.showModal();
+}
+const shot = u => u ? `<div class="gc" style="margin-top:8px"><small>Comprobante</small><a href="${esc(u)}" target="_blank" rel="noopener"><img src="${esc(u)}" alt="Comprobante" style="display:block;width:100%;max-height:300px;object-fit:contain;margin-top:8px;border-radius:12px;background:#000"></a></div>` : '';
+function openItem(e) {
+  const x = e.raw;
+  if (e.k === 'gift') return detail('Tarjeta de regalo', `${kv('Pedido', esc(e.ref))}${kv('Tarjeta', esc(x.brand + ' ' + x.label + ' × ' + x.qty))}${kv('Región', esc(x.region))}${kv('Total', esc(e.amt))}${kv('Enviar código a', esc(x.contact))}${kv('Estado', esc(e.lb))}${kv('Fecha', esc(dshort(e.t)))}`);
+  detail('Pedido ' + e.ref, `${kv('Paquete', esc(e.title))}${kv('Juego', esc(gname(x.game_slug)))}${kv('ID del jugador', esc(x.player_id))}${kv('Total', esc(e.amt))}${kv('Pagado desde', esc(x.sender_phone))}${kv('Nº de transacción', esc(x.txn_ref))}${kv('Estado', esc(e.lb))}${kv('Fecha', esc(dshort(e.t)))}${shot(x.receipt_url)}`);
+}
+function openDep(d) {
+  const x = d.raw, man = x.method === 'movil' || x.method === 'tarjeta';
+  detail('Depósito #' + d.id, `${kv('Monto', '+' + n2(d.amt) + ' USDT')}${kv('Método', esc(d.mth))}${kv('Estado', esc(d.lb))}${kv('Fecha', esc(dshort(d.t)))}${man && x.local_amount ? kv('Enviado', n2(x.local_amount) + (x.method === 'movil' ? ' de saldo' : ' CUP')) : ''}${!man && x.txhash ? kv('Transacción', `<a style="color:var(--ac)" href="https://bscscan.com/tx/${esc(x.txhash)}" target="_blank" rel="noopener">Ver en BscScan →</a>`) : ''}${shot(x.receipt_url)}`);
+}
+
+/* ---------- abrir / cerrar ---------- */
+const hl = () => document.querySelectorAll('.tab a').forEach((a, i) => a.classList.toggle('on', i === 3));
+async function open(t) {
+  TAB = t === 'dep' ? 'dep' : 'ord'; F = 'all';
+  V.hidden = false; document.body.classList.add('vkor-on'); document.body.style.overflow = 'hidden';
+  hl(); clearInterval(tm); tm = setInterval(hl, 500);
+  const my = ++token;
+  if (!ORD.length && !DEP.length) V.innerHTML = '<div class="vko-in"><div class="vko-em"><div>⏳</div>Cargando…</div></div>';
+  const ok = await load();
+  if (my !== token || V.hidden) return;
+  if (!ok) { close(); const l = g('login'); if (l) l.showModal(); return; }
+  draw(); V.scrollTop = 0;
+}
+function close() {
+  V.hidden = true; token++; clearInterval(tm);
+  document.body.classList.remove('vkor-on'); document.body.style.overflow = '';
+}
+V.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  const D0 = b.dataset;
+  if (D0.rc) return;                         /* el comprobante lo abre el script de comprobantes */
+  if (D0.t) { TAB = D0.t; F = 'all'; draw(); V.scrollTop = 0; }
+  else if (D0.f) { F = D0.f; draw(); }
+  else if (D0.a === 'back') { TAB = 'ord'; draw(); V.scrollTop = 0; }
+  else if (D0.a === 'dep') { close(); if (window.VKM && VKM.dep) VKM.dep(); }
+  else if (D0.i) openItem(ORD[+D0.i]);
+  else if (D0.d) openDep(DEP[+D0.d]);
+});
+/* tocar otra pestaña de la barra de abajo cierra esta pantalla */
+document.addEventListener('click', e => {
+  const a = e.target.closest && e.target.closest('.tab a');
+  if (!a || V.hidden) return;
+  if ([...a.parentNode.children].indexOf(a) !== 3) close();
+});
+
+/* conecta con el resto de la tienda: barra "Pedidos", menú de arriba, perfil y notificaciones */
+const hook = () => {
+  if (window.VKM) VKM.o = f => open(f === 'dep' ? 'dep' : 'ord');
+  const p0 = window.panel;
+  if (typeof p0 === 'function') window.panel = k => k === 'orders' ? open('ord') : p0(k);
+};
+hook(); addEventListener('load', () => { hook(); setTimeout(hook, 1200); });
+})();
+</script>
 </body>
 </html>
