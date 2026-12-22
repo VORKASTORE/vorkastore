@@ -11630,25 +11630,25 @@ dialog#game{width:100vw!important;max-width:none!important;height:100vh!importan
   padding:0 max(16px,calc((100vw - 720px)/2)) 0!important;background:radial-gradient(720px 440px at 50% -8%,var(--rx-tint),transparent 70%),var(--rx-bg)!important}
 dialog#game .row{margin:14px calc(-1 * max(16px,calc((100vw - 720px)/2))) 0!important;padding:12px max(16px,calc((100vw - 720px)/2)) calc(16px + env(safe-area-inset-bottom))!important}
 /* ---- banner grande ---- */
-dialog#game #rxban{height:min(230px,32vh);margin:calc(env(safe-area-inset-top) + 12px) 0 8px!important;border-radius:28px;border:2px solid var(--rx-acc);box-shadow:0 0 28px -8px var(--rx-glow)}
-dialog#game #rxban .bt{left:18px;bottom:16px;gap:14px}
-dialog#game #rxban .lg{width:72px;height:72px;border-radius:20px}
+dialog#game #rxban{height:min(150px,22vh);margin:calc(env(safe-area-inset-top) + 12px) 0 8px!important;border-radius:28px;border:2px solid var(--rx-acc);box-shadow:0 0 28px -8px var(--rx-glow)}
+dialog#game #rxban .bt{left:14px;bottom:12px;gap:12px}
+dialog#game #rxban .lg{width:56px;height:56px;border-radius:16px}
 dialog#game #rxban .tx small{display:none}
-dialog#game #rxban .tx b{font-size:34px;line-height:1}
-dialog#game #rxban .tx b::after{content:"Recarga por ID";display:block;margin-top:6px;color:#e3ece9;font:600 15px Montserrat,sans-serif;text-shadow:none}
-dialog#game #rxban .x{top:14px;right:14px;width:44px;height:44px}
+dialog#game #rxban .tx b{font-size:25px;line-height:1}
+dialog#game #rxban .tx b::after{content:"Recarga por ID";display:block;margin-top:4px;color:#e3ece9;font:600 13px Montserrat,sans-serif;text-shadow:none}
+dialog#game #rxban .x{top:10px;right:10px;width:38px;height:38px}
 /* ---- paneles ---- */
-dialog#game .rxp{margin-top:14px;padding:18px 16px 16px;border:1.5px solid var(--rx-line);border-radius:30px;background:linear-gradient(165deg,var(--rx-panel),var(--rx-bg))}
-dialog#game .rxp>label{margin:0 0 12px;color:var(--rx-tx);font:700 18px/1.1 Montserrat,sans-serif;letter-spacing:0;text-transform:none}
-dialog#game .rxp>label[for="pid"]::before{content:"👤  "}
-dialog#game .rxp>label:not([for])::before{content:"💳  "}
-dialog#game .rxp #rxid #pid{height:60px;border-radius:20px;font-size:17px}
-dialog#game .rxp #rxpaste{top:9px;right:9px;height:42px;padding:0 16px;font-size:14px}
-dialog#game .rxp #pmx{margin:0;padding:0;border:0;background:none;gap:10px}
-dialog#game .rxp #pmx button{min-height:92px;border-radius:20px;font-size:14px;gap:8px}
-dialog#game .rxp #pmx .rx-mi{width:38px;height:38px}
-dialog#game .rxp #vkrl{margin-top:14px}
-dialog#game .rxp #vkrn button{padding:12px 18px;font-size:13px}
+dialog#game .vkpan{margin-top:14px;padding:18px 16px 16px;border:1.5px solid var(--rx-line);border-radius:30px;background:linear-gradient(165deg,var(--rx-panel),var(--rx-bg))}
+dialog#game .vkpan>label{margin:0 0 12px;color:var(--rx-tx);font:700 18px/1.1 Montserrat,sans-serif;letter-spacing:0;text-transform:none}
+dialog#game .vkpan>label[for="pid"]::before{content:"👤  "}
+dialog#game .vkpan>label:not([for])::before{content:"💳  "}
+dialog#game .vkpan #rxid #pid{height:60px;border-radius:20px;font-size:17px}
+dialog#game .vkpan #rxpaste{top:9px;right:9px;height:42px;padding:0 16px;font-size:14px}
+dialog#game .vkpan #pmx{margin:0;padding:0;border:0;background:none;gap:10px}
+dialog#game .vkpan #pmx button{min-height:92px;border-radius:20px;font-size:14px;gap:8px}
+dialog#game .vkpan #pmx .rx-mi{width:38px;height:38px}
+dialog#game .vkpan #vkrl{margin-top:14px}
+dialog#game .vkpan #vkrn button{padding:12px 18px;font-size:13px}
 /* ---- pestañas ---- */
 dialog#game #rxtabs{margin:22px 0 16px}
 dialog#game #rxtabs button{padding:16px 6px;font-size:17px}
@@ -11660,14 +11660,15 @@ dialog#game .rxc .in{flex:1;min-height:148px;clip-path:none;padding:18px 12px 12
 dialog#game .rxc .i{width:64px;height:64px}
 dialog#game .rxc .i svg{width:54px;height:54px}
 dialog#game .rxc .t{gap:4px}
-dialog#game .rxc .n{font-size:32px}
+dialog#game .rxc .n{font-size:30px}
 dialog#game .rxc .n em{font-size:14px}
 dialog#game .rxc .n.o{font-size:17px}
 dialog#game .rxc .u{font-size:15px}
-dialog#game .rxc .p{margin-top:6px;padding:8px 14px;border-radius:15px;font-size:20px}
+dialog#game .rxc .p{margin-top:6px;padding:7px 11px;border-radius:14px;font-size:17px;max-width:100%}
 dialog#game .rxc .p small{font-size:10px}
 dialog#game .rxc .vkx{font-size:12px}
-dialog#game .rxc .b::after{content:"⚡ Entrega rápida";display:block;padding:10px 14px;background:var(--rx-tint);color:var(--rx-mu);font:700 13px Montserrat,sans-serif}
+dialog#game .rxc .b::after{content:"⚡ Entrega inmediata";display:block;padding:10px 14px;background:var(--rx-tint);color:var(--rx-mu);font:700 13px Montserrat,sans-serif}
+dialog#game[data-vkm="cup"] .rxc .b::after,dialog#game[data-vkm="movil"] .rxc .b::after{content:"🕒 Manual"}
 /* ---- barra de abajo ---- */
 dialog#game .row .btn{padding:19px 10px;border-radius:22px;font-size:17px}
 dialog#game #rxsum{font-size:14px}
@@ -11680,13 +11681,17 @@ const armar = () => {
   const lp = d.querySelector('label[for="pid"]'), id = document.getElementById('rxid'), pm = document.getElementById('pmx');
   const lm = [...d.querySelectorAll('label')].find(l => l.textContent.trim().toLowerCase() === 'método de pago');
   if (!lp || !id || !pm || !lm) return false;
-  const a = document.createElement('div'); a.className = 'rxp'; lp.before(a); a.append(lp, id);
+  const a = document.createElement('div'); a.className = 'vkpan'; lp.before(a); a.append(lp, id);
   const rl = document.getElementById('vkrl'), rn = document.getElementById('vkrn');
   if (rl && rn) a.append(rl, rn);
-  const b = document.createElement('div'); b.className = 'rxp'; lm.before(b); b.append(lm, pm);
+  const b = document.createElement('div'); b.className = 'vkpan'; lm.before(b); b.append(lm, pm);
   d.dataset.vkp = '1';
   return true;
 };
+/* la franja de cada paquete dice "Entrega inmediata" (USDT) o "Manual" (CUP / saldo móvil) */
+const sync = () => { const d = document.getElementById('game'), b = document.querySelector('#pmx button.on'); if (d && b) d.dataset.vkm = b.dataset.m || 'usdt'; };
+sync(); setInterval(sync, 500);
+document.addEventListener('click', e => { if (e.target.closest && e.target.closest('#pmx')) setTimeout(sync, 0); }, true);
 if (!armar()) { let n = 0; const t = setInterval(() => { if (armar() || ++n > 30) clearInterval(t); }, 400); }
 })();
 </script>
