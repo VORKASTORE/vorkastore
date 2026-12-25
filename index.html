@@ -11698,6 +11698,523 @@ const listo = () => { if (document.readyState === 'complete') quitar(); else { a
 setTimeout(listo, rm ? 900 : DURACION);
 el.addEventListener('click', quitar);   /* tocar = saltar */
 })();
- </script>     
+ </script> 
+  <script>
+/* VORKASTORE · EXTRAS (3 en 1): bienvenida con saldo + sin emojis (iconos de línea) + selector de temas de color.
+   PEGAR al FINAL, justo antes de </body>, debajo de TODOS los demás scripts. Si ya pegaste "vk-temas" antes, bórralo: este lo incluye. */
+
+/* ============================================================
+   1) BIENVENIDA: tarjeta con usuario y saldo en lugar del bloque de Free Fire
+   (si hay sesión). Sin sesión se sigue viendo el bloque de Free Fire.
+   ============================================================ */
+(() => { try {
+if (window.__vkWl) return; window.__vkWl = true;
+if (typeof sb === 'undefined' || !sb) return;
+const run = () => {
+if (document.getElementById('wl') || document.getElementById('vkwl')) return;   /* la tarjeta original ya existe: no se duplica */
+const q = s => document.querySelector(s);
+const hero = q('.hero');
+if (!hero) return;
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+
+document.head.insertAdjacentHTML('beforeend', `<style id="vkwl-css">
+#wl{display:none!important}
+body.vkw-on .hero{display:none!important}
+#vkwl{margin:20px 0 12px}
+#vkwl[hidden]{display:none}
+.vkw-c{padding:28px 22px 24px;border:1px solid #4df0a033;border-radius:26px;background:radial-gradient(120% 140% at 92% 0%,#4df0a02e,transparent 60%),linear-gradient(160deg,#0f2a26,#09141a 70%);animation:vkwin .5s both}
+.vkw-pill{display:inline-flex;align-items:center;gap:10px;padding:8px 14px;border:1px solid #4df0a03d;border-radius:99px;color:var(--ac);font:800 11px Montserrat,sans-serif;letter-spacing:.24em}
+.vkw-pill i{width:8px;height:8px;border-radius:50%;background:var(--ac);animation:vkwbl 1.4s infinite}
+.vkw-c small{display:block;margin:20px 0 4px;color:var(--mu);font:800 12px Montserrat,sans-serif;letter-spacing:.28em}
+.vkw-c h1{margin:0;font-size:clamp(34px,10vw,56px);font-weight:800;line-height:1.05}
+.vkw-c h1 b{color:var(--ac)}
+.vkw-c p{margin:12px 0 0;max-width:520px;color:var(--mu);line-height:1.55}
+.vkw-c p.vkw-u{color:var(--tx);font-weight:700;letter-spacing:.06em;text-transform:uppercase}
+.vkw-c p.vkw-u b{color:var(--ac);font-weight:800;word-break:break-all}
+.vkw-c p.vkw-q{color:var(--ac);font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
+.vkw-c .btn{margin-top:14px;width:100%;max-width:340px}
+.vkw-b{display:flex;align-items:center;gap:14px;margin-top:12px;padding:16px;border:1px solid #4df0a026;border-radius:24px;background:linear-gradient(160deg,#0e1d22,#09141a);animation:vkwin .5s .1s both}
+.vkw-ic{flex:none;display:grid;place-items:center;width:56px;height:56px;border-radius:18px;background:linear-gradient(160deg,#6bf5b4,#17855a);color:#04150d}
+.vkw-ic svg{width:28px;height:28px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.vkw-b>div{flex:1;min-width:0}
+.vkw-b small{display:block;color:var(--mu);font:800 11px Montserrat,sans-serif;letter-spacing:.22em}
+.vkw-b b{display:block;font-size:30px;line-height:1.2}
+.vkw-b span.s{color:var(--mu);font-size:12px}
+.vkw-b .btn{flex:none;white-space:nowrap}
+@keyframes vkwin{from{opacity:0;transform:translateY(14px)}}
+@keyframes vkwbl{50%{opacity:.3}}
+</style>`);
+
+hero.insertAdjacentHTML('beforebegin', `<section id="vkwl" hidden>
+<div class="vkw-c"><span class="vkw-pill"><i></i>TU CENTRO GAMING</span><small>BIENVENIDO DE NUEVO</small><h1>VORKA<b>STORE</b></h1>
+<p class="vkw-u">Hola, <b id="vkwu"></b></p>
+<p>Todo lo que necesitas para tus juegos favoritos está aquí. Explora nuestros servicios y disfruta de tu experiencia gaming.</p>
+<p class="vkw-q">¿No sabes cómo utilizar VORKASTORE? Presiona el botón y consulta tus dudas.</p>
+<button type="button" class="btn p" id="vkwh">Cómo usar VORKASTORE →</button></div>
+<div class="vkw-b"><span class="vkw-ic"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg></span>
+<div><small>SALDO DISPONIBLE</small><b id="vkwm">$0.00</b><span class="s">Tu billetera VORKASTORE</span></div>
+<button type="button" class="btn p" id="vkwd">+ Depositar</button></div></section>`);
+
+q('#vkwh').addEventListener('click', () => {
+  if (window.VKM && typeof VKM.gd === 'function') VKM.gd();
+  else if (typeof WHATSAPP === 'string') window.open(WHATSAPP, '_blank', 'noopener');
+});
+q('#vkwd').addEventListener('click', () => { if (typeof panel === 'function') panel('wallet'); });
+
+async function upd() {
+  const w = q('#vkwl'); if (!w) return;
+  let s = null;
+  try { s = (await sb.auth.getSession()).data.session; } catch (e) {}
+  document.body.classList.toggle('vkw-on', !!s);
+  w.hidden = !s;
+  if (!s) return;
+  const u = s.user, m = u.user_metadata || {};
+  q('#vkwu').textContent = '@' + String(m.username || m.user_name || (u.email || 'jugador').split('@')[0]).replace(/^@/, '');
+  let b = '$…';
+  try { if (typeof bal !== 'undefined' && bal != null) b = '$' + (typeof fmt === 'function' ? fmt(bal) : Number(bal).toFixed(2)); } catch (e) {}
+  q('#vkwm').textContent = b;
+}
+const pa = window.paintAuth;
+if (typeof pa === 'function') window.paintAuth = function () { const r = pa.apply(this, arguments); upd(); return r; };
+sb.auth.onAuthStateChange(() => setTimeout(upd, 300));
+setInterval(upd, 4000);
+upd();
+};
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(run, 0)); else setTimeout(run, 0);
+} catch (e) { console.warn('bienvenida', e); } })();
+
+/* ============================================================
+   2) SIN EMOJIS: cambia los emojis de botones y textos por iconos de línea (como los de la barra de abajo)
+   y pule un poco el aspecto. El juego Granja Vorka 3D conserva sus dibujos porque son parte del juego.
+   ============================================================ */
+(() => { try {
+if (window.__vkNoEmoji) return; window.__vkNoEmoji = true;
+
+/* ===== EDITA AQUÍ ===== */
+const PROFESIONAL = true;   // true = brillos más suaves, encabezado sin chocar con la barra del teléfono, botón de WhatsApp sobre la barra
+/* ======================= */
+
+const P = {
+  wallet: '<path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/>',
+  home: '<path d="M3 11l9-8 9 8"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/>',
+  game: '<line x1="6" x2="10" y1="11" y2="11"/><line x1="8" x2="8" y1="9" y2="13"/><line x1="15" x2="15.01" y1="12" y2="12"/><line x1="18" x2="18.01" y1="10" y2="10"/><path d="M17.32 5H6.68a4 4 0 0 0-3.978 3.59C2.604 9.416 2 14.456 2 16a3 3 0 0 0 3 3c1 0 1.5-.5 2-1l1.414-1.414A2 2 0 0 1 9.828 16h4.344a2 2 0 0 1 1.414.586L17 18c.5.5 1 1 2 1a3 3 0 0 0 3-3c0-1.545-.604-6.584-.685-7.258A4 4 0 0 0 17.32 5z"/>',
+  store: '<path d="M3 9h18l-1.5-5h-15z"/><path d="M5 9v11h14V9"/><path d="M10 20v-6h4v6"/>',
+  cart: '<circle cx="8" cy="21" r="1"/><circle cx="19" cy="21" r="1"/><path d="M2.05 2.05h2l2.66 12.42a2 2 0 0 0 2 1.58h9.78a2 2 0 0 0 1.95-1.57l1.65-7.43H5.12"/>',
+  receipt: '<path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/>',
+  bell: '<path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/>',
+  alert: '<path d="m21.73 18-8-14a2 2 0 0 0-3.48 0l-8 14A2 2 0 0 0 4 21h16a2 2 0 0 0 1.73-3"/><path d="M12 9v4"/><path d="M12 17h.01"/>',
+  ok: '<circle cx="12" cy="12" r="10"/><path d="m9 12 2 2 4-4"/>',
+  no: '<circle cx="12" cy="12" r="10"/><path d="m15 9-6 6"/><path d="m9 9 6 6"/>',
+  check: '<path d="M20 6 9 17l-5-5"/>',
+  x: '<path d="M18 6 6 18"/><path d="m6 6 12 12"/>',
+  cam: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+  img: '<rect width="18" height="18" x="3" y="3" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-3.09-3.09a2 2 0 0 0-2.82 0L6 21"/>',
+  pen: '<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+  undo: '<path d="M9 14 4 9l5-5"/><path d="M4 9h10.5a5.5 5.5 0 0 1 5.5 5.5 5.5 5.5 0 0 1-5.5 5.5H11"/>',
+  folder: '<path d="M20 20a2 2 0 0 0 2-2V8a2 2 0 0 0-2-2h-7.9a2 2 0 0 1-1.69-.9L9.6 3.9A2 2 0 0 0 7.93 3H4a2 2 0 0 0-2 2v13a2 2 0 0 0 2 2Z"/>',
+  news: '<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/>',
+  trophy: '<path d="M6 9H4.5a2.5 2.5 0 0 1 0-5H6"/><path d="M18 9h1.5a2.5 2.5 0 0 0 0-5H18"/><path d="M4 22h16"/><path d="M10 14.66V17c0 .55-.47.98-.97 1.21C7.85 18.75 7 20.24 7 22"/><path d="M14 14.66V17c0 .55.47.98.97 1.21C16.15 18.75 17 20.24 17 22"/><path d="M18 2H6v7a6 6 0 0 0 12 0V2Z"/>',
+  card: '<rect width="20" height="14" x="2" y="5" rx="2"/><line x1="2" x2="22" y1="10" y2="10"/>',
+  phone: '<rect width="14" height="20" x="5" y="2" rx="2" ry="2"/><path d="M12 18h.01"/>',
+  msg: '<path d="M7.9 20A9 9 0 1 0 4 16.1L2 22Z"/>',
+  mail: '<rect width="20" height="16" x="2" y="4" rx="2"/><path d="m22 7-8.97 5.7a1.94 1.94 0 0 1-2.06 0L2 7"/>',
+  clip: '<rect width="8" height="4" x="8" y="2" rx="1" ry="1"/><path d="M16 4h2a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2h2"/>',
+  gift: '<rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13"/><path d="M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5A4.8 8 0 0 1 12 8a4.8 8 0 0 1 4.5-5 2.5 2.5 0 0 1 0 5"/>',
+  refresh: '<path d="M3 12a9 9 0 0 1 9-9 9.75 9.75 0 0 1 6.74 2.74L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-9 9 9.75 9.75 0 0 1-6.74-2.74L3 16"/><path d="M8 16H3v5"/>',
+  dollar: '<line x1="12" x2="12" y1="2" y2="22"/><path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+  cash: '<rect width="20" height="12" x="2" y="6" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/>',
+  crown: '<path d="M11.562 3.266a.5.5 0 0 1 .876 0L15.39 8.87a1 1 0 0 0 1.516.294L21.183 5.5a.5.5 0 0 1 .798.519l-2.834 10.246a1 1 0 0 1-.956.734H5.81a1 1 0 0 1-.957-.734L2.02 6.02a.5.5 0 0 1 .798-.519l4.276 3.664a1 1 0 0 0 1.516-.294z"/><path d="M5 21h14"/>',
+  palette: '<circle cx="13.5" cy="6.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".6" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".6" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.7-.7 1.7-1.6 0-.4-.2-.8-.5-1.1-.3-.3-.5-.7-.5-1.1 0-.9.7-1.7 1.7-1.7H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.5-10-8.5z"/>',
+  lock: '<rect width="18" height="11" x="3" y="11" rx="2" ry="2"/><path d="M7 11V7a5 5 0 0 1 10 0v4"/>',
+  shield: '<path d="M20 13c0 5-3.5 7.5-7.66 8.95a1 1 0 0 1-.67-.01C7.5 20.5 4 18 4 13V6a1 1 0 0 1 1-1c2 0 4.5-1.2 6.24-2.72a1.17 1.17 0 0 1 1.52 0C14.51 3.81 17 5 19 5a1 1 0 0 1 1 1z"/>',
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/>',
+  clock: '<circle cx="12" cy="12" r="10"/><path d="M12 6v6l4 2"/>',
+  door: '<path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><polyline points="16 17 21 12 16 7"/><line x1="21" x2="9" y1="12" y2="12"/>',
+  moon: '<path d="M12 3a6 6 0 0 0 9 9 9 9 0 1 1-9-9Z"/>',
+  shirt: '<path d="M20.38 3.46 16 2a4 4 0 0 1-8 0L3.62 3.46a2 2 0 0 0-1.34 2.23l.58 3.47a1 1 0 0 0 .99.84H6v10c0 1.1.9 2 2 2h8a2 2 0 0 0 2-2V10h2.15a1 1 0 0 0 .99-.84l.58-3.47a2 2 0 0 0-1.34-2.23z"/>',
+  star: '<path d="M11.525 2.295a.53.53 0 0 1 .95 0l2.31 4.679a2.123 2.123 0 0 0 1.595 1.16l5.166.756a.53.53 0 0 1 .294.904l-3.736 3.638a2.123 2.123 0 0 0-.611 1.878l.882 5.14a.53.53 0 0 1-.771.56l-4.618-2.428a2.122 2.122 0 0 0-1.973 0L6.396 21.01a.53.53 0 0 1-.77-.56l.881-5.139a2.122 2.122 0 0 0-.611-1.879L2.16 9.795a.53.53 0 0 1 .294-.906l5.165-.755a2.122 2.122 0 0 0 1.597-1.16z"/>',
+  user: '<path d="M19 21v-2a4 4 0 0 0-4-4H9a4 4 0 0 0-4 4v2"/><circle cx="12" cy="7" r="4"/>',
+  users: '<path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.87"/><path d="M16 3.13a4 4 0 0 1 0 7.75"/>',
+  heart: '<path d="M19 14c1.49-1.46 3-3.21 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.76 0-3 .5-4.5 2-1.5-1.5-2.74-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4.05 3 5.5l7 7Z"/>',
+  zap: '<path d="M4 14a1 1 0 0 1-.78-1.63l9.9-10.2a.5.5 0 0 1 .86.46l-1.92 6.02A1 1 0 0 0 13 10h7a1 1 0 0 1 .78 1.63l-9.9 10.2a.5.5 0 0 1-.86-.46l1.92-6.02A1 1 0 0 0 11 14z"/>',
+  gem: '<path d="M6 3h12l4 6-10 13L2 9Z"/><path d="M11 3 8 9l4 13 4-13-3-6"/><path d="M2 9h20"/>',
+  search: '<circle cx="11" cy="11" r="8"/><path d="m21 21-4.3-4.3"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  minus: '<path d="M5 12h14"/>',
+  tool: '<path d="M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94z"/>',
+  flask: '<path d="M10 2v7.31"/><path d="M14 9.3V1.99"/><path d="M8.5 2h7"/><path d="M14 9.3a6.5 6.5 0 1 1-4 0"/><path d="M5.52 16h12.96"/>',
+  play: '<polygon points="6 3 20 12 6 21 6 3"/>',
+  globe: '<circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/>',
+  cal: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  spark: '<path d="m12 3-1.9 5.8a2 2 0 0 1-1.29 1.29L3 12l5.8 1.9a2 2 0 0 1 1.29 1.29L12 21l1.9-5.8a2 2 0 0 1 1.29-1.29L21 12l-5.8-1.9a2 2 0 0 1-1.29-1.29Z"/>',
+  head: '<path d="M3 14h3a2 2 0 0 1 2 2v3a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-7a9 9 0 0 1 18 0v7a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3"/>',
+  left: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>',
+  right: '<path d="M5 12h14"/><path d="m12 5 7 7-7 7"/>',
+  up: '<path d="m5 12 7-7 7 7"/><path d="M12 19V5"/>',
+  copy: '<rect width="14" height="14" x="8" y="8" rx="2" ry="2"/><path d="M4 16c-1.1 0-2-.9-2-2V4c0-1.1.9-2 2-2h10c1.1 0 2 .9 2 2"/>',
+  info: '<circle cx="12" cy="12" r="10"/><path d="M12 16v-4"/><path d="M12 8h.01"/>',
+  eye: '<path d="M2.062 12.348a1 1 0 0 1 0-.696 10.75 10.75 0 0 1 19.876 0 1 1 0 0 1 0 .696 10.75 10.75 0 0 1-19.876 0"/><circle cx="12" cy="12" r="3"/>',
+  save: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>',
+  music: '<path d="M9 18V5l12-2v13"/><circle cx="6" cy="18" r="3"/><circle cx="18" cy="16" r="3"/>',
+  box: '<path d="m7.5 4.27 9 5.15"/><path d="M21 8a2 2 0 0 0-1-1.73l-7-4a2 2 0 0 0-2 0l-7 4A2 2 0 0 0 3 8v8a2 2 0 0 0 1 1.73l7 4a2 2 0 0 0 2 0l7-4A2 2 0 0 0 21 16Z"/><path d="m3.3 7 8.7 5 8.7-5"/><path d="M12 22V12"/>',
+  target: '<circle cx="12" cy="12" r="10"/><circle cx="12" cy="12" r="6"/><circle cx="12" cy="12" r="2"/>',
+  gear: '<circle cx="12" cy="12" r="3"/><path d="M12 1v3M12 20v3M4.2 4.2l2.1 2.1M17.7 17.7l2.1 2.1M1 12h3M20 12h3M4.2 19.8l2.1-2.1M17.7 6.3l2.1-2.1"/>'
+};
+const CH = {
+  wallet: '👛👝💼', home: '🏠', game: '🎮🕹', store: '🏪', cart: '🛒', receipt: '🧾', bell: '🔔', alert: '⚠', ok: '✅', no: '❌⛔🚫',
+  check: '✔✓☑', x: '✖✕', cam: '📷📸', img: '🖼🌄', pen: '✏✒📝', trash: '🗑', undo: '↩', folder: '📁📂', news: '📰',
+  trophy: '🏆🥇🥈🥉', card: '💳', phone: '📲📱', msg: '💬🗨', mail: '✉📩📧', clip: '📋', gift: '🎁', refresh: '🔄↻',
+  dollar: '💲💵', cash: '💰🪙', crown: '👑', palette: '🎨', lock: '🔒🔐', shield: '🛡', link: '🔗', share: '📤',
+  clock: '⏱⏳⌛🕒⏰', door: '🚪', moon: '😴💤🌙', shirt: '👕', star: '⭐★🌟', user: '👤', users: '👥', heart: '❤',
+  zap: '⚡', gem: '💎', search: '🔎🔍', plus: '➕', minus: '➖', tool: '🛠🔧', flask: '🧪', play: '▶',
+  globe: '🌍🌎🌏🌐', cal: '📅📆', spark: '🎉✨🎊', head: '🎧', left: '←⬅', right: '→➡', up: '⬆', copy: '⧉',
+  info: 'ℹ', eye: '👁', save: '💾', music: '🎵🎶📻', box: '📦', target: '🎯', gear: '⚙'
+};
+/*T1*/
+const BY = {};
+Object.keys(CH).forEach(n => Array.from(CH[n]).forEach(c => { BY[c] = n; }));
+const RE = new RegExp('(?:[0-9#*]\\uFE0F?\\u20E3)|(?:\\p{Regional_Indicator}{2})|(?![\\u00A9\\u00AE\\u2122])(?:\\p{Extended_Pictographic}(?:\\uFE0F|[\\u{1F3FB}-\\u{1F3FF}])*(?:\\u200D\\p{Extended_Pictographic}(?:\\uFE0F|[\\u{1F3FB}-\\u{1F3FF}])*)*)|[\\u2713\\u2715\\u2190\\u2192\\u21BB\\u29C9]', 'gu');
+const hasEmoji = s => { RE.lastIndex = 0; const r = RE.test(s); RE.lastIndex = 0; return r; };
+const iconName = seq => {
+  const cps = Array.from(seq);
+  if (/^\p{Regional_Indicator}/u.test(seq)) return 'game';
+  const first = cps.find(c => c !== '\uFE0F' && c !== '\u200D');
+  return (first && BY[first]) || '';
+};
+const strip = s => String(s).replace(RE, '').replace(/[ \t]{2,}/g, ' ').replace(/(^|\n)[ \t]+/g, '$1').trim();
+/*T2*/
+
+const TPL = document.createElement('template'), CACHE = {};
+const icon = n => {
+  if (!CACHE[n]) { TPL.innerHTML = '<svg class="vki" viewBox="0 0 24 24" aria-hidden="true">' + P[n] + '</svg>'; CACHE[n] = TPL.content.firstChild; }
+  return CACHE[n].cloneNode(true);
+};
+const SKIP = 'dialog.tyd,script,style,textarea,noscript,svg,[data-noicon]';
+const skip = el => !!(el.closest && el.closest(SKIP));
+
+function conv(tn) {
+  const s = tn.data;
+  if (!hasEmoji(s)) return;
+  const par = tn.parentNode;
+  if (!par || par.nodeType !== 1 || skip(par)) return;
+  const plain = /^(OPTION|OPTGROUP|TITLE)$/.test(par.nodeName);
+  const frag = document.createDocumentFragment();
+  let last = 0, m;
+  const push = t => { if (t) frag.appendChild(document.createTextNode(t)); };
+  RE.lastIndex = 0;
+  while ((m = RE.exec(s))) {
+    push(s.slice(last, m.index));
+    last = m.index + m[0].length;
+    const n = plain ? '' : iconName(m[0]);
+    if (n) frag.appendChild(icon(n)); else if (s[last] === ' ') last++;
+  }
+  push(s.slice(last));
+  par.replaceChild(frag, tn);
+}
+function attrs(root) {
+  const list = root.querySelectorAll ? Array.from(root.querySelectorAll('[placeholder],[title],[aria-label],[alt]')) : [];
+  if (root.matches && root.matches('[placeholder],[title],[aria-label],[alt]')) list.push(root);
+  list.forEach(el => {
+    if (skip(el)) return;
+    ['placeholder', 'title', 'aria-label', 'alt'].forEach(a => { const v = el.getAttribute(a); if (v && hasEmoji(v)) el.setAttribute(a, strip(v)); });
+  });
+}
+function scan(root) {
+  if (root.nodeType === 3) { conv(root); return; }
+  if (root.nodeType !== 1 || skip(root)) return;
+  const w = document.createTreeWalker(root, NodeFilter.SHOW_TEXT, { acceptNode: n => /^(SCRIPT|STYLE|TEXTAREA|NOSCRIPT)$/.test(n.parentNode.nodeName) ? NodeFilter.FILTER_REJECT : NodeFilter.FILTER_ACCEPT });
+  const list = []; let n;
+  while ((n = w.nextNode())) if (hasEmoji(n.data)) list.push(n);
+  list.forEach(conv);
+  attrs(root);
+}
+
+/* Los avisos del navegador (confirm, alert, prompt) también salen sin emojis */
+['alert', 'confirm', 'prompt'].forEach(k => { const f = window[k]; if (typeof f === 'function') window[k] = function (m) { arguments[0] = m == null ? m : strip(m); return f.apply(window, arguments); }; });
+
+document.head.insertAdjacentHTML('beforeend', `<style id="vk-icons-css">
+.vki{display:inline-block;flex:none;width:1.15em;height:1.15em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.evcard>span .vki,.fgcard>span .vki,.cre .vki{color:var(--ac)}
+.cg-f.on .vki{fill:currentColor}
+.hb .vki{width:20px;height:20px}
+${PROFESIONAL ? `
+header{padding-top:env(safe-area-inset-top,0px)}
+#cgcat{top:calc(61px + env(safe-area-inset-top,0px))!important}
+a.sup{bottom:calc(env(safe-area-inset-bottom,0px) + 100px)!important}
+.btn.p,.gb.p,.v3b,.evbt.p,.gfbuy,.vkb1{box-shadow:0 1px 0 rgba(255,255,255,.22) inset,0 8px 18px -12px var(--ac)!important}
+.wlc h1 b,.wlu b,.vbig b,.vkw-c h1 b{text-shadow:none!important}
+.tab a.on svg{filter:none!important}
+.cg-dots i.on{box-shadow:none!important}
+.wlb small{white-space:nowrap;letter-spacing:.14em!important}
+.wlb .btn{padding:12px 14px}
+.wic{color:#04150d}
+.wic .vki{width:28px;height:28px}
+` : ''}
+</style>`);
+
+const start = () => {
+  scan(document.body);
+  document.title = strip(document.title) || document.title;
+  new MutationObserver(ms => {
+    ms.forEach(m => {
+      if (m.type === 'characterData') { conv(m.target); return; }
+      m.addedNodes.forEach(n => { if (n.nodeType === 3) conv(n); else if (n.nodeType === 1) scan(n); });
+    });
+  }).observe(document.body, { childList: true, subtree: true, characterData: true });
+};
+/* Se inicia después de que los demás scripts termina de armar sus ventanas (así no les cambia el texto antes de que lo lean) */
+if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', () => setTimeout(start, 0)); else setTimeout(start, 0);
+} catch (e) { console.warn('iconos', e); } })();
+
+/* ============================================================
+   3) SELECTOR DE TEMAS (botón de paleta arriba)
+   ============================================================ */
+try {
+
+/* VORKASTORE · SELECTOR DE TEMAS: un botón 🎨 arriba (junto a ? y la campana) para que cada cliente cambie el color de TODA la página.
+   Temas: Vorka (el original), Claro, Oscuro, Azul noche, Púrpura, Verde, Rojo + 10 paletas.
+   PEGAR al FINAL, justo antes de </body>, debajo de TODOS los demás scripts (debe ser el último).
+   No necesita SQL: la elección se guarda en el teléfono de cada cliente (localStorage). */
+(() => {
+if (window.__vkThemePick) return; window.__vkThemePick = true;
+
+/* ===== EDITA AQUÍ ===== */
+const POR_DEFECTO = 'vorka';   // tema que ven los clientes que nunca eligieron uno
+const KEY = 'vk_theme';
+/* Cada tema: h = tono (0-360) · k = fuerza del tinte del fondo · ka = fuerza del color de botones y acentos · al = más claro/oscuro los acentos · light = tema claro */
+const BASE = [
+  { id: 'vorka', n: 'Vorka' },
+  { id: 'claro', n: 'Claro', light: 1, h: 210, k: .3, ka: .75, sw: ['#ffffff', '#e6e8ee', '#aeb4c2'] },
+  { id: 'oscuro', n: 'Oscuro', h: 0, k: 0, ka: 0, al: .3, sw: ['#6a6a6a', '#161616', '#000000'] },
+  { id: 'azul', n: 'Azul noche', h: 226, k: .9, ka: .95 },
+  { id: 'purpura', n: 'Púrpura', h: 268, k: .8, ka: .85 },
+  { id: 'verde', n: 'Verde', h: 125, k: .8, ka: .8 },
+  { id: 'rojo', n: 'Rojo', h: 356, k: .8, ka: .9 }
+];
+const PALETAS = [
+  { id: 'esmeralda', n: 'Esmeralda', h: 158, k: 1, ka: .7 },
+  { id: 'coral', n: 'Coral', h: 12, k: .7, ka: .85 },
+  { id: 'artico', n: 'Ártico', h: 196, k: .7, ka: .7 },
+  { id: 'zafiro', n: 'Zafiro', h: 216, k: .6, ka: 1 },
+  { id: 'champan', n: 'Champán', h: 40, k: .6, ka: .6 },
+  { id: 'rosa', n: 'Rosa', h: 332, k: .55, ka: .6 },
+  { id: 'lima', n: 'Lima', h: 80, k: .6, ka: .85 },
+  { id: 'oceano', n: 'Océano', h: 178, k: .8, ka: .85 },
+  { id: 'amatista', n: 'Amatista', h: 286, k: .65, ka: .7 },
+  { id: 'cobre', n: 'Cobre', h: 22, k: .6, ka: .7 }
+];
+/* ======================= */
+const TODOS = BASE.concat(PALETAS);
+const find = id => TODOS.find(t => t.id === id) || TODOS[0];
+const q = s => document.querySelector(s);
+
+/* ---------- Color: de hex a HSL y de vuelta ---------- */
+const rgb2hsl = (r, g, b) => {
+  r /= 255; g /= 255; b /= 255;
+  const mx = Math.max(r, g, b), mn = Math.min(r, g, b), d = mx - mn, l = (mx + mn) / 2;
+  let h = 0, s = 0;
+  if (d) {
+    s = d / ((1 - Math.abs(2 * l - 1)) || 1);
+    if (mx === r) h = ((g - b) / d) % 6; else if (mx === g) h = (b - r) / d + 2; else h = (r - g) / d + 4;
+    h *= 60; if (h < 0) h += 360;
+  }
+  return [h, s, l];
+};
+const hsl2rgb = (h, s, l) => {
+  const c = (1 - Math.abs(2 * l - 1)) * s, x = c * (1 - Math.abs((h / 60) % 2 - 1)), m = l - c / 2;
+  let r = 0, g = 0, b = 0;
+  if (h < 60) { r = c; g = x; } else if (h < 120) { r = x; g = c; } else if (h < 180) { g = c; b = x; }
+  else if (h < 240) { g = x; b = c; } else if (h < 300) { r = x; b = c; } else { r = c; b = x; }
+  return [r + m, g + m, b + m].map(v => Math.round(Math.max(0, Math.min(1, v)) * 255));
+};
+const hex2 = v => Math.max(0, Math.min(255, Math.round(v))).toString(16).padStart(2, '0');
+const hex = (r, g, b) => '#' + hex2(r) + hex2(g) + hex2(b);
+const hsl = (h, s, l) => hex(...hsl2rgb(h, Math.max(0, Math.min(1, s)), l));
+
+/* Cambia un color según el tema: los verdes/turquesas de la tienda toman el tono del tema; en el tema Claro se invierte la luz */
+const mapRGB = (r, g, b, T) => {
+  let [h, s, l] = rgb2hsl(r, g, b);
+  const neutral = s < .08, brand = !neutral && h >= 135 && h <= 215;
+  if (brand) {
+    const acc = l >= .4 && s >= .45;
+    h = T.h; s = Math.min(1, s * (acc ? T.ka : T.k));
+    if (acc && T.al && !T.light) l = Math.min(.97, l + T.al);
+  }
+  if (T.light) {
+    if (brand || neutral) l = 1 - l;
+    else if (l > .6) l *= .72;
+    else if (l < .3) l = 1 - l * .9;
+  }
+  return hsl2rgb(h, s, l);
+};
+const RX = /(#|%23)([0-9a-fA-F]{8}|[0-9a-fA-F]{6})(?![0-9a-zA-Z_-])|#([0-9a-fA-F])\3\3([0-9a-fA-F])?(?![0-9a-zA-Z_-])|(rgba?)\(\s*(\d{1,3})\s*,\s*(\d{1,3})\s*,\s*(\d{1,3})\s*(?:,\s*([\d.]+%?)\s*)?\)/g;
+const tr = (txt, T) => txt.replace(RX, (m, p, h6, n3, n4, fn, r, g, b, a) => {
+  if (h6) {
+    const o = mapRGB(parseInt(h6.substr(0, 2), 16), parseInt(h6.substr(2, 2), 16), parseInt(h6.substr(4, 2), 16), T);
+    return p + hex(o[0], o[1], o[2]).slice(1) + h6.slice(6);
+  }
+  if (n3) {
+    const v = parseInt(n3 + n3, 16), o = mapRGB(v, v, v, T);
+    return hex(o[0], o[1], o[2]) + (n4 ? n4 + n4 : '');
+  }
+  const o = mapRGB(+r, +g, +b, T);
+  return fn + '(' + o[0] + ',' + o[1] + ',' + o[2] + (a !== undefined ? ',' + a : '') + ')';
+});
+
+/* ---------- Aplicar a las hojas de estilo y a los estilos en línea ---------- */
+let CUR = find(POR_DEFECTO), OFF = false;
+const MINE = 'vk-tema-pick';
+function styl(st) {
+  if (st.id === MINE) return;
+  const cur = st.textContent;
+  let orig;
+  if (st._vkP !== undefined && cur === st._vkP) orig = st._vkO;
+  else { orig = cur; st._vkO = cur; }
+  const out = CUR.id === 'vorka' ? orig : tr(orig, CUR);
+  st._vkP = out;
+  if (out !== cur) st.textContent = out;
+}
+function inl(el) {
+  if (el._vkS || (el.closest && el.closest('#vkthv'))) return;
+  const cur = el.getAttribute('style');
+  if (cur == null) return;
+  let orig;
+  if (el._vkP !== undefined) {
+    if (cur !== el._vkP) { el._vkS = 1; return; }   /* otro script lo cambió: se deja como está */
+    orig = el._vkO;
+  } else {
+    if (/--[\w-]+\s*:/.test(cur)) { el._vkS = 1; return; }   /* variables de color de cada juego: no se tocan */
+    orig = cur; el._vkO = cur;
+  }
+  const out = CUR.id === 'vorka' ? orig : tr(orig, CUR);
+  el._vkP = out;
+  if (out !== cur) el.setAttribute('style', out);
+}
+const todo = () => {
+  document.querySelectorAll('style').forEach(styl);
+  document.querySelectorAll('[style]').forEach(inl);
+};
+
+/* ---------- Estilos extra del tema (ventana de recarga, tema claro) ---------- */
+const mine = document.createElement('style');
+mine.id = MINE;
+document.head.appendChild(mine);
+function extra(T) {
+  if (T.id === 'vorka') return ':root{color-scheme:dark}';
+  const L = !!T.light, k = T.k;
+  const bg = hsl(T.h, .28 * k, L ? .96 : .06), panel = hsl(T.h, .3 * k, L ? .92 : .09), card = hsl(T.h, .3 * k, L ? .9 : .115), line = hsl(T.h, .28 * k, L ? .8 : .2);
+  const a = mapRGB(77, 240, 160, T), acc = hex(a[0], a[1], a[2]);
+  const a2 = hex(a[0] + (255 - a[0]) * .3, a[1] + (255 - a[1]) * .3, a[2] + (255 - a[2]) * .3);
+  const lum = (.299 * a[0] + .587 * a[1] + .114 * a[2]) / 255;
+  const v = {
+    '--rx-bg': bg, '--rx-panel': panel, '--rx-card': card, '--rx-line': line, '--rx-acc': acc, '--rx-acc2': a2,
+    '--rx-glow': 'rgba(' + a.join(',') + ',.45)', '--rx-tint': 'rgba(' + a.join(',') + ',.16)',
+    '--rx-tx': L ? '#15151a' : '#f4f4f5', '--rx-mu': L ? '#5b6070' : '#9a9aa2', '--rx-on': lum > .72 ? '#111' : '#fff'
+  };
+  return ':root{color-scheme:' + (L ? 'light' : 'dark') + '}#game{' + Object.keys(v).map(x => x + ':' + v[x] + '!important').join(';') + '}' +
+    (L ? '#ax .axi img.rxl{mix-blend-mode:normal;border-radius:24px}' : '');
+}
+
+/* ---------- Cambiar de tema ---------- */
+function setTheme(id, save) {
+  CUR = find(id);
+  OFF = CUR.id === 'vorka';
+  mine.textContent = extra(CUR);
+  todo();
+  const b = (document.body && getComputedStyle(document.body).backgroundColor) || '';
+  const m = document.querySelector('meta[name="theme-color"]');
+  if (m) {
+    if (CUR.id === 'vorka') m.content = '#070d10';
+    else { const o = mapRGB(7, 13, 16, CUR); m.content = hex(o[0], o[1], o[2]); }
+  }
+  if (save) { try { localStorage.setItem(KEY, CUR.id); } catch (e) {} }
+  pintar();
+}
+
+/* ---------- Vigila lo que se agrega después (ventanas nuevas, estilos nuevos) ---------- */
+let cola = new Set(), timer = null;
+const flush = () => {
+  timer = null;
+  const c = cola; cola = new Set();
+  c.forEach(n => {
+    if (!n.isConnected) return;
+    if (n.nodeName === 'STYLE') { styl(n); return; }
+    if (n.hasAttribute && n.hasAttribute('style')) inl(n);
+    if (n.querySelectorAll) { n.querySelectorAll('style').forEach(styl); n.querySelectorAll('[style]').forEach(inl); }
+  });
+};
+const mo = new MutationObserver(ms => {
+  if (OFF) return;
+  ms.forEach(m => {
+    if (m.target && m.target.nodeName === 'STYLE') cola.add(m.target);
+    m.addedNodes.forEach(n => { if (n.nodeType === 1) cola.add(n); });
+  });
+  if (cola.size && !timer) timer = setTimeout(flush, 40);
+});
+mo.observe(document.head, { childList: true, subtree: true });
+mo.observe(document.body, { childList: true, subtree: true });
+
+/* ---------- Botón 🎨 y ventana de temas ---------- */
+document.head.insertAdjacentHTML('beforeend', `<style id="vk-tema-ui">
+.hbx .hb svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media(max-width:480px){.bar{gap:8px}.hbx{gap:6px}.hbx .hb{width:38px;height:38px;border-radius:12px}}
+#vkthv{position:fixed;inset:0;z-index:99000}
+#vkthv[hidden]{display:none}
+.vkth-bk{position:absolute;inset:0}
+.vkth-pn{position:absolute;top:calc(env(safe-area-inset-top,0px) + 70px);right:10px;width:min(350px,calc(100vw - 20px));max-height:calc(100vh - 150px);max-height:calc(100dvh - 150px);overflow:auto;overscroll-behavior:contain;padding:20px 16px 16px;border:1px solid var(--line);border-radius:28px;background:var(--card);box-shadow:0 24px 60px -12px rgba(0,0,0,.6);animation:vkthin .22s ease-out;font-family:Montserrat,system-ui,sans-serif}
+@keyframes vkthin{from{opacity:0;transform:translateY(-8px) scale(.97)}}
+.vkth-h{margin:0 6px 14px;color:var(--mu);font:800 13px Montserrat,sans-serif;letter-spacing:.2em}
+.vkth-g{display:grid;grid-template-columns:repeat(3,1fr);gap:16px 6px}
+.vkth-g button{display:flex;flex-direction:column;align-items:center;gap:9px;padding:2px 0;border:0;background:none;color:var(--mu);font:700 14px Montserrat,sans-serif;cursor:pointer;-webkit-tap-highlight-color:transparent}
+.vkth-g button.on{color:var(--tx)}
+.vkth-g i{position:relative;display:block;width:64px;height:64px;border-radius:50%;box-shadow:inset 0 -6px 12px rgba(0,0,0,.35),0 8px 18px -6px rgba(0,0,0,.6);transition:transform .15s}
+.vkth-g button:active i{transform:scale(.92)}
+.vkth-g button.on i{box-shadow:inset 0 -6px 12px rgba(0,0,0,.35),0 0 0 3px var(--card),0 0 0 5px var(--ac)}
+.vkth-g button.on i::after{content:"✓";position:absolute;right:-4px;bottom:-4px;display:grid;place-items:center;width:24px;height:24px;border-radius:50%;background:var(--ac);color:#000;font:800 13px/1 Montserrat,sans-serif;box-shadow:0 0 0 2px var(--card)}
+.vkth-s{display:flex;align-items:center;gap:12px;margin:20px 6px 14px;color:var(--mu);font:800 13px Montserrat,sans-serif;letter-spacing:.2em}
+.vkth-s::after{content:"";flex:1;height:1px;background:var(--line)}
+.vkth-n{margin:16px 6px 0;color:var(--mu);font-size:12px;line-height:1.5;text-align:center}
+</style>`);
+
+const bola = T => {
+  if (T.sw) return 'radial-gradient(circle at 35% 28%,' + T.sw[0] + ',' + T.sw[1] + ' 55%,' + T.sw[2] + ')';
+  const h = T.id === 'vorka' ? 153 : T.h, s = T.id === 'vorka' ? 80 : Math.round(55 + 40 * T.ka);
+  return 'radial-gradient(circle at 35% 28%,hsl(' + h + ',' + s + '%,78%),hsl(' + h + ',' + s + '%,50%) 55%,hsl(' + h + ',' + s + '%,26%))';
+};
+const item = T => `<button type="button" data-t="${T.id}" class="${T.id === CUR.id ? 'on' : ''}"><i style="background:${bola(T)}"></i><span>${T.n}</span></button>`;
+document.body.insertAdjacentHTML('beforeend', '<div id="vkthv" hidden><div class="vkth-bk"></div><div class="vkth-pn"><div class="vkth-h">ELIGE TU TEMA</div><div class="vkth-g" id="vkth1"></div><div class="vkth-s">PALETAS</div><div class="vkth-g" id="vkth2"></div><div class="vkth-n">Tu elección se guarda en este teléfono.</div></div></div>');
+function pintar() {
+  const a = document.getElementById('vkth1'), b = document.getElementById('vkth2');
+  if (a) a.innerHTML = BASE.map(item).join('');
+  if (b) b.innerHTML = PALETAS.map(item).join('');
+}
+const pop = document.getElementById('vkthv');
+const abrir = on => { pop.hidden = !on; if (on) pintar(); };
+pop.addEventListener('click', e => {
+  if (e.target.closest('.vkth-bk')) return abrir(false);
+  const b = e.target.closest('[data-t]');
+  if (b) setTheme(b.dataset.t, true);
+});
+addEventListener('keydown', e => { if (e.key === 'Escape' && !pop.hidden) abrir(false); });
+
+const btn = document.createElement('button');
+btn.type = 'button'; btn.className = 'hb'; btn.id = 'vkthb'; btn.setAttribute('aria-label', 'Cambiar el color de la página');
+btn.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="13.5" cy="6.5" r=".6" fill="currentColor"/><circle cx="17.5" cy="10.5" r=".6" fill="currentColor"/><circle cx="8.5" cy="7.5" r=".6" fill="currentColor"/><circle cx="6.5" cy="12.5" r=".6" fill="currentColor"/><path d="M12 2C6.5 2 2 6.5 2 12s4.5 10 10 10c.9 0 1.7-.7 1.7-1.6 0-.4-.2-.8-.5-1.1-.3-.3-.5-.7-.5-1.1 0-.9.7-1.7 1.7-1.7H16c3.3 0 6-2.7 6-6 0-4.9-4.5-8.5-10-8.5z"/></svg>';
+btn.addEventListener('click', () => abrir(pop.hidden));
+const hbx = q('.hbx');
+if (hbx) hbx.prepend(btn);
+else { const au = document.getElementById('auth'); if (au) au.before(btn); else document.body.append(btn); }
+
+/* ---------- Arranque ---------- */
+let saved = '';
+try { saved = localStorage.getItem(KEY) || ''; } catch (e) {}
+setTheme(saved || POR_DEFECTO, false);
+window.VKTHEME = { set: id => setTheme(id, true), actual: () => CUR.id };
+})();
+
+} catch (e) { console.warn('temas', e); }
+</script>
 </body>
 </html>
