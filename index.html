@@ -12216,5 +12216,433 @@ window.VKTHEME = { set: id => setTheme(id, true), actual: () => CUR.id };
 
 } catch (e) { console.warn('temas', e); }
 </script>
+ <script>
+/* VORKASTORE · NOVEDADES v3
+   Pegas el enlace y se llena todo: título, texto, fecha y la IMAGEN (se copia a tu propio almacenamiento, así
+   la página usa tu copia y no el enlace de origen). Los clientes no ven de dónde salió: no hay botón de origen
+   a menos que tú lo actives en esa novedad.
+   Videos: puedes SUBIR tu propio video (se reproduce dentro de la página, sin marca de otra plataforma).
+   Si dejas el enlace de YouTube/TikTok/etc., se reproduce con el reproductor de esa plataforma.
+   REEMPLAZA al script anterior de Novedades: bórralo COMPLETO y pega este al FINAL, antes de </body>.
+   Necesita la función "novedad-link" (v2). Admin: Panel de administración > Novedades > Nueva. */
+(() => {
+if (window.__vkNw) return; window.__vkNw = true;
+if (typeof sb === 'undefined' || !sb || typeof GAMES === 'undefined') return;
+const K2 = 'novedades:v2', K1 = 'novedades:v1', LS = 'vk_nw2';
+const g = id => document.getElementById(id);
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+const okH = u => /^https:\/\/\S+$/i.test(u || '');
+const okI = u => typeof u === 'string' && /^(https:\/\/|data:image\/)/.test(u);
+const okD = x => typeof x === 'string' && !isNaN(Date.parse(x));
+const toast = t => { if (typeof window.vkToast === 'function') window.vkToast(t); };
+const me = document.currentScript;
+
+/* Iconos de línea (sin emojis) */
+const IC = {
+  link: '<path d="M10 13a5 5 0 0 0 7.54.54l3-3a5 5 0 0 0-7.07-7.07l-1.72 1.71"/><path d="M14 11a5 5 0 0 0-7.54-.54l-3 3a5 5 0 0 0 7.07 7.07l1.71-1.71"/>',
+  cam: '<path d="M14.5 4h-5L7 7H4a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h16a2 2 0 0 0 2-2V9a2 2 0 0 0-2-2h-3l-2.5-3z"/><circle cx="12" cy="13" r="3"/>',
+  vid: '<path d="m16 13 5.223 3.482a.5.5 0 0 0 .777-.416V7.87a.5.5 0 0 0-.752-.432L16 10.5"/><rect x="2" y="6" width="14" height="12" rx="2"/>',
+  save: '<path d="M15.2 3a2 2 0 0 1 1.4.6l3.8 3.8a2 2 0 0 1 .6 1.4V19a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2z"/><path d="M17 21v-7a1 1 0 0 0-1-1H8a1 1 0 0 0-1 1v7"/><path d="M7 3v4a1 1 0 0 0 1 1h7"/>',
+  plus: '<path d="M5 12h14"/><path d="M12 5v14"/>',
+  pen: '<path d="M21.17 6.81a1 1 0 0 0-3.99-3.99L3.84 16.17a2 2 0 0 0-.5.83l-1.32 4.35a.5.5 0 0 0 .62.62l4.35-1.32a2 2 0 0 0 .83-.5z"/><path d="m15 5 4 4"/>',
+  trash: '<path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/>',
+  share: '<path d="M4 12v8a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-8"/><polyline points="16 6 12 2 8 6"/><line x1="12" x2="12" y1="2" y2="15"/>',
+  news: '<path d="M4 22h16a2 2 0 0 0 2-2V4a2 2 0 0 0-2-2H8a2 2 0 0 0-2 2v16a2 2 0 0 1-2 2Zm0 0a2 2 0 0 1-2-2v-9c0-1.1.9-2 2-2h2"/><path d="M18 14h-8"/><path d="M15 18h-5"/><path d="M10 6h8v4h-8V6Z"/>',
+  cal: '<path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/>',
+  left: '<path d="m12 19-7-7 7-7"/><path d="M19 12H5"/>'
+};
+const ic = n => `<svg class="nwi" viewBox="0 0 24 24" aria-hidden="true">${IC[n]}</svg>`;
+
+/* Marca de agua: se toma de tu script de novedades anterior (si lo dejas). Si no, sale el texto VORKASTORE. */
+const WM = (() => {
+  try {
+    for (const s of document.scripts) {
+      if (s === me) continue;
+      const t = s.textContent || '';
+      if (t.indexOf('novedades:v1') < 0) continue;
+      const m = t.match(/const WM = '(data:image\/png;base64,[A-Za-z0-9+\/=]+)'/);
+      if (m) return m[1];
+    }
+  } catch (e) {}
+  return '';
+})();
+['nvcard', 'nvab', 'nvo'].forEach(id => { const e = g(id); if (e) e.remove(); });
+
+let POSTS = [], ADM = false, FIL = '', ED = '', IMGU = '', VIDU = '', abierto = false, busyT = false;
+const nombre = s => { const x = GAMES.find(a => a[0] === s); return x ? x[1] : s; };
+const gcolor = s => { const x = GAMES.find(a => a[0] === s); return x && /^#[0-9a-f]{6}$/i.test(x[3]) ? x[3] : '#2e6fdb'; };
+const fecha = iso => iso ? new Date(iso).toLocaleDateString('es', { day: 'numeric', month: 'short', year: 'numeric', timeZone: 'UTC' }) : '';
+const ts = p => Date.parse(p.p || p.a || '') || 0;
+const limpiar = a => (Array.isArray(a) ? a : []).map(x => {
+  x = x || {};
+  const gm = String(x.g || ''), u = okH(x.u) ? x.u : '', m = okH(x.m) ? x.m : '', t = String(x.t || '').trim().slice(0, 800), n = String(x.n || '').trim().slice(0, 200);
+  if (!gm || (!t && !n && !u && !m)) return null;
+  return { id: String(x.id || Math.random().toString(36).slice(2, 10)), g: gm, u, m, s: !!x.s, n, t, i: okI(x.i) ? x.i : '', p: okD(x.p) ? x.p : '', a: okD(x.a) ? x.a : '', f: String(x.f || '').trim().slice(0, 40) };
+}).filter(Boolean).slice(0, 80);
+const migrar = o => Object.keys(o || {}).map(s => { const x = o[s] || {}; return { id: 'v1' + s, g: s, u: x.l, n: '', t: x.t, i: x.i, p: '', a: '', f: x.f }; });
+try { POSTS = limpiar((JSON.parse(localStorage.getItem(LS)) || {}).posts); } catch (e) {}
+
+/* Texto de la publicación: sin enlaces, sin emojis, sin espacios de más */
+const limpiaTxt = (s, max) => {
+  let t = String(s || '').replace(/https?:\/\/\S+/gi, '').replace(/(?![\u00A9\u00AE\u2122])\p{Extended_Pictographic}|[\uFE0F\u200D]/gu, '')
+    .replace(/[ \t]+/g, ' ').replace(/ ?\n ?/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+  if (t.length > max) { t = t.slice(0, max); const k = t.lastIndexOf(' '); t = t.slice(0, k > max * .6 ? k : max).replace(/[,;:\s]+$/, '') + '…'; }
+  return t;
+};
+
+/* ---------- Videos de otras plataformas: se reproducen dentro de la página ---------- */
+function video(u) {
+  if (!u) return null;
+  let x; try { x = new URL(u); } catch (e) { return null; }
+  const h = x.hostname.replace(/^www\.|^m\./, ''), p = x.pathname;
+  let m;
+  const yt = id => ({ t: 'yt', src: 'https://www.youtube-nocookie.com/embed/' + id + '?autoplay=1&rel=0&playsinline=1&modestbranding=1&iv_load_policy=3', th: 'https://i.ytimg.com/vi/' + id + '/hqdefault.jpg', tall: /^\/shorts\//.test(p) });
+  if (h === 'youtu.be') { m = p.match(/^\/([\w-]{6,})/); if (m) return yt(m[1]); }
+  if (/(^|\.)youtube\.com$/.test(h)) { const id = x.searchParams.get('v') || (p.match(/^\/(?:shorts|embed|live)\/([\w-]{6,})/) || [])[1]; if (id) return yt(id); }
+  if (h === 'vimeo.com') { m = p.match(/^\/(\d+)/); if (m) return { t: 'vm', src: 'https://player.vimeo.com/video/' + m[1] + '?autoplay=1', th: '', tall: false }; }
+  if (/(^|\.)tiktok\.com$/.test(h)) { m = p.match(/\/video\/(\d+)/); if (m) return { t: 'tt', src: 'https://www.tiktok.com/embed/v2/' + m[1], th: '', tall: true }; }
+  if (/(^|\.)instagram\.com$/.test(h)) { m = p.match(/^\/(?:[^/]+\/)?(p|reel|tv)\/([\w-]+)/); if (m) return { t: 'ig', src: 'https://www.instagram.com/' + m[1] + '/' + m[2] + '/embed', th: '', tall: true }; }
+  if ((/(^|\.)facebook\.com$/.test(h) || h === 'fb.watch') && (h === 'fb.watch' || /\/(videos?|reel|watch)\b/.test(p) || x.searchParams.has('v')))
+    return { t: 'fb', src: 'https://www.facebook.com/plugins/video.php?href=' + encodeURIComponent(u) + '&show_text=false&autoplay=true', th: '', tall: /\/reel\//.test(p) };
+  if (/\.(mp4|webm|mov)$/i.test(x.pathname)) return { t: 'file', src: u, th: '', tall: false };
+  return null;
+}
+const wmImg = pos => WM ? `<img class="nww${pos ? ' ' + pos : ''}" src="${WM}" alt="">` : `<span class="nww t${pos ? ' ' + pos : ''}">VORKASTORE</span>`;
+const media = p => {
+  if (p.m) return `<div class="nwm"><video controls playsinline preload="metadata" ${p.i ? `poster="${esc(p.i)}"` : ''} src="${esc(p.m)}"></video>${wmImg('top')}</div>`;
+  const v = video(p.u);
+  if (v) {
+    const th = p.i || v.th;
+    if (v.t === 'file') return `<div class="nwm"><video controls playsinline preload="metadata" ${th ? `poster="${esc(th)}"` : ''} src="${esc(v.src)}"></video>${wmImg('top')}</div>`;
+    return `<div class="nwm${v.tall ? ' tall' : ''}">${th ? `<img src="${esc(th)}" alt="" loading="lazy">` : ''}<button type="button" class="nwpl" data-a="play" data-id="${esc(p.id)}" aria-label="Reproducir"><svg viewBox="0 0 24 24" aria-hidden="true"><polygon points="7 4 20 12 7 20 7 4"/></svg></button></div>`;
+  }
+  return p.i ? `<div class="nwm im"><img src="${esc(p.i)}" alt="" loading="lazy">${wmImg('')}</div>` : '';
+};
+
+/* ---------- Estilos y pantalla ---------- */
+document.head.insertAdjacentHTML('beforeend', `<style>
+.nwi{display:inline-block;flex:none;width:1.1em;height:1.1em;margin-right:.45em;vertical-align:-.2em;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.nwi:only-child{margin-right:0}
+#nwo{position:fixed;inset:0;z-index:99990;display:none;overflow:auto;background:#060b0e;color:#fff;font:600 14px Montserrat,sans-serif}
+.nwh{position:sticky;top:0;z-index:3;display:flex;align-items:center;gap:10px;padding:calc(env(safe-area-inset-top,0px) + 10px) 12px 10px;border-bottom:1px solid var(--line);background:rgba(7,13,16,.92);backdrop-filter:blur(10px)}
+.nwh b{flex:1;font-size:18px}
+.nwx{flex:none;min-width:42px;height:42px;padding:0 12px;border-radius:14px;border:1px solid var(--line);background:var(--card);color:#fff;font:800 14px Montserrat,sans-serif;cursor:pointer}
+.nwb{max-width:560px;margin:0 auto;padding:12px 14px 70px}
+.nwf{display:flex;gap:8px;overflow-x:auto;padding-bottom:6px;scrollbar-width:none}
+.nwf::-webkit-scrollbar{display:none}
+.nwf button{flex:none;padding:9px 14px;border-radius:99px;border:1px solid var(--line);background:var(--card);color:var(--mu);font:800 12px Montserrat,sans-serif;cursor:pointer}
+.nwf button.on{border-color:var(--ac);color:#fff;background:#ffffff14}
+.nwc{margin-top:14px;padding:14px;border:1px solid var(--gc,var(--line));border-radius:20px;background:linear-gradient(160deg,#0f1d23,#0a151a)}
+.nwt{display:flex;justify-content:space-between;align-items:center;gap:8px}
+.nwg{padding:5px 11px;border-radius:99px;background:var(--gc,#2e6fdb);color:#fff;font:800 12px Montserrat,sans-serif}
+.nwe{padding:7px 10px;border-radius:10px;border:1px dashed var(--ac);background:none;color:#fff;font-size:14px;cursor:pointer}
+.nwd{margin-top:10px;color:var(--ac);font-weight:800;font-size:12px}
+.nwm{position:relative;margin-top:10px;border-radius:14px;overflow:hidden;background:#000;aspect-ratio:16/9}
+.nwm.tall{aspect-ratio:9/16;width:min(100%,320px);margin-left:auto;margin-right:auto}
+.nwm.im{aspect-ratio:auto;background:#0a151a}
+.nwm>img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover}
+.nwm.im>img{position:static;display:block;height:auto;max-height:340px}
+.nwm iframe,.nwm video{position:absolute;inset:0;width:100%;height:100%;border:0;background:#000}
+.nwpl{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);display:grid;place-items:center;width:64px;height:64px;padding:0;border-radius:50%;border:0;background:#000b;color:#fff;cursor:pointer}
+.nwpl svg{width:26px;height:26px;fill:currentColor;margin-left:3px}
+.nww{position:absolute;right:10px;bottom:8px;width:54px;height:auto;pointer-events:none;filter:drop-shadow(0 2px 6px #000b)}
+.nww.top{bottom:auto;top:10px}
+.nww.t{width:auto;color:#fff;font:800 11px Montserrat,sans-serif;letter-spacing:.16em;text-shadow:0 2px 6px #000}
+.nwn{margin-top:10px;font-size:16px;font-weight:800;line-height:1.3}
+.nwp{margin:6px 0 12px;color:#d9e4e1;line-height:1.55;white-space:pre-line;font-size:14px;overflow-wrap:anywhere}
+.nwr{display:flex;flex-wrap:wrap;gap:8px;margin-top:10px}
+.nwr .btn{flex:1;min-width:96px;padding:11px 8px;font-size:13px;text-align:center}
+.nwor{display:inline-block;margin-top:8px;color:var(--mu);font-size:11px;text-decoration:underline}
+.evcard>span .nwi{width:1em;height:1em;margin:0;color:var(--ac)}
+#nwm{position:fixed;inset:0;z-index:5;display:none;padding:calc(env(safe-area-inset-top,0px) + 14px) 14px 14px;overflow:auto;background:#000d}
+#nwm>div{max-width:480px;margin:auto;padding:16px;border:1px solid var(--line);border-radius:20px;background:#0d181c}
+#nwm label{display:block;margin:14px 0 6px;color:var(--mu);font-size:12px}
+#nwm input,#nwm textarea,#nwm select{display:block;width:100%;min-width:0;max-width:100%;box-sizing:border-box;padding:11px;border-radius:12px;border:1px solid var(--line);background:var(--bg);color:#fff;font:600 15px Montserrat,sans-serif}
+#nwm input[type=date]{-webkit-appearance:none;appearance:none;height:46px;line-height:1.2}
+#nwm input[type=checkbox]{display:inline-block;width:20px;height:20px;padding:0;vertical-align:middle}
+#nwm textarea{min-height:130px}
+.nwrow{display:flex;gap:8px}
+.nwrow input{flex:1}
+.nwrow .btn{flex:none;padding:0 14px}
+.nwck{display:flex!important;align-items:center;gap:10px;color:var(--tx)!important;font-size:13px!important}
+.nwhint{margin-top:8px;color:var(--mu);font-size:12px;line-height:1.5}
+#nwpv{display:block;max-width:100%;max-height:180px;margin:8px auto 0;border-radius:12px}
+#nwvp{display:block;width:100%;max-height:200px;margin:8px auto 0;border-radius:12px;background:#000}
+#nwpv[hidden],#nwvp[hidden]{display:none}
+#nwmm{min-height:20px;margin-top:12px;color:#9fe0b0;line-height:1.5;word-break:break-word}
+</style>`);
+document.body.insertAdjacentHTML('beforeend', `<div id="nwo"><div class="nwh"><button type="button" class="nwx" data-a="x" aria-label="Volver">${ic('left')}</button><b>Novedades</b><button type="button" class="nwx" id="nwnew" data-a="new" style="display:none">${ic('plus')}Nueva</button></div>
+<div class="nwb"><div class="nwf" id="nwf"></div><div id="nwl"></div></div>
+<div id="nwm"><div><b style="font-size:20px">Novedad</b>
+<label for="nwu">Enlace de la publicación o del video (https://…)</label>
+<div class="nwrow"><input id="nwu" inputmode="url" placeholder="Pega aquí el enlace" autocomplete="off"><button type="button" class="btn p" id="nwtr" data-a="fetch">${ic('link')}Traer</button></div>
+<div class="nwhint">Al pegar el enlace se llena el título, el texto, la fecha y la imagen. La imagen se guarda en tu página: no se muestra de dónde salió.</div>
+<label for="nwg">Juego</label><select id="nwg"></select>
+<label for="nwn2">Título</label><input id="nwn2" maxlength="200">
+<label for="nwt2">Texto</label><textarea id="nwt2" maxlength="800"></textarea>
+<label for="nwp2">Fecha de publicación</label><input id="nwp2" type="date">
+<label>Imagen</label><img id="nwpv" alt="" hidden>
+<div class="nwr" style="margin-top:6px"><button type="button" class="btn" data-a="im">${ic('cam')}Elegir imagen</button><button type="button" class="btn" data-a="imx">Quitar</button></div>
+<label>Video propio (opcional)</label><video id="nwvp" controls playsinline hidden></video>
+<div class="nwr" style="margin-top:6px"><button type="button" class="btn" data-a="vd">${ic('vid')}Subir video</button><button type="button" class="btn" data-a="vdx">Quitar video</button></div>
+<div class="nwhint">Con un video subido por ti, la página lo reproduce sin marca de otra plataforma (máximo 48 MB).</div>
+<label class="nwck" for="nws"><input type="checkbox" id="nws"> Mostrar el botón «Ver publicación» con el enlace de origen</label>
+<input type="file" id="nwfi" accept="image/*" hidden><input type="file" id="nwfv" accept="video/mp4,video/webm,video/quicktime" hidden>
+<div id="nwmm"></div>
+<div class="nwr" style="margin-top:12px"><button type="button" class="btn p" data-a="sv">${ic('save')}Guardar</button><button type="button" class="btn" data-a="cx">Cancelar</button></div></div></div></div>`);
+const ov = g('nwo');
+const emsg = t => { g('nwmm').textContent = t; };
+
+/* ---------- Lista ---------- */
+const card = p => {
+  const d = p.p ? 'Publicado el ' + fecha(p.p) : (p.f ? p.f : (p.a ? 'Agregado el ' + fecha(p.a) : ''));
+  return `<div class="nwc" style="--gc:${esc(gcolor(p.g))}"><div class="nwt"><span class="nwg">${esc(nombre(p.g))}</span>${ADM ? `<span><button type="button" class="nwe" data-a="ed" data-id="${esc(p.id)}" aria-label="Editar">${ic('pen')}</button> <button type="button" class="nwe" data-a="dl" data-id="${esc(p.id)}" aria-label="Borrar">${ic('trash')}</button></span>` : ''}</div>
+${d ? `<div class="nwd">${esc(d)}</div>` : ''}${media(p)}
+${p.n ? `<div class="nwn">${esc(p.n)}</div>` : ''}${p.t ? `<div class="nwp">${esc(p.t)}</div>` : ''}
+<div class="nwr">${p.s && p.u ? `<a class="btn" href="${esc(p.u)}" target="_blank" rel="noopener">Ver publicación</a>` : ''}<button type="button" class="btn" data-a="sh" data-id="${esc(p.id)}">${ic('share')}Compartir</button><button type="button" class="btn p" data-a="rc" data-s="${esc(p.g)}">Recargar</button></div>
+${ADM && p.u && !p.s ? `<a class="nwor" href="${esc(p.u)}" target="_blank" rel="noopener">Origen (solo lo ves tú)</a>` : ''}</div>`;
+};
+function pintar() {
+  const gs = [...new Set(POSTS.map(p => p.g))];
+  if (FIL && !gs.includes(FIL)) FIL = '';
+  g('nwf').innerHTML = gs.length > 1
+    ? `<button type="button" data-a="f" data-s="" class="${FIL ? '' : 'on'}">Todos</button>` + gs.map(s => `<button type="button" data-a="f" data-s="${esc(s)}" class="${FIL === s ? 'on' : ''}">${esc(nombre(s))}</button>`).join('') : '';
+  const L = POSTS.filter(p => !FIL || p.g === FIL).sort((a, b) => ts(b) - ts(a));
+  g('nwl').innerHTML = L.map(card).join('') || `<p style="color:var(--mu);line-height:1.5">${ADM ? 'Aún no hay novedades. Toca Nueva y pega un enlace.' : 'Aún no hay novedades publicadas.'}</p>`;
+  g('nwnew').style.display = ADM ? '' : 'none';
+}
+function pintarCard() {
+  const c = g('nwcard'); if (!c) return;
+  const n = POSTS.length, last = POSTS.slice().sort((a, b) => ts(b) - ts(a))[0];
+  c.style.display = (n || ADM) ? '' : 'none';
+  c.querySelector('small').textContent = n ? n + ' novedad' + (n > 1 ? 'es' : '') + (last && last.p ? ' · última del ' + fecha(last.p) : '') : 'Aún no hay novedades publicadas';
+}
+const abrir = () => { abierto = true; ov.style.display = 'block'; document.body.style.overflow = 'hidden'; ov.scrollTop = 0; pintar(); };
+const cerrar = () => { abierto = false; ov.style.display = 'none'; document.body.style.overflow = ''; g('nwm').style.display = 'none'; };
+
+/* ---------- Imagen + marca de agua al compartir ---------- */
+const cargaImg = (src, cors) => new Promise((ok, no) => { const i = new Image(); if (cors) i.crossOrigin = 'anonymous'; i.onload = () => ok(i); i.onerror = () => no(new Error('img')); i.src = src; });
+async function conMarca(url, nm) {
+  const im = await cargaImg(url, !/^data:/.test(url));
+  const k = Math.min(1, 1200 / Math.max(im.width, im.height)), c = document.createElement('canvas');
+  c.width = Math.round(im.width * k); c.height = Math.round(im.height * k);
+  const x = c.getContext('2d'); x.drawImage(im, 0, 0, c.width, c.height);
+  const m = Math.round(c.width * .025);
+  x.shadowColor = 'rgba(0,0,0,.6)'; x.shadowBlur = 10;
+  if (WM) { const wm = await cargaImg(WM, false), w = Math.max(70, Math.round(c.width * .16)), h = Math.round(w * wm.height / wm.width); x.drawImage(wm, c.width - w - m, c.height - h - m, w, h); }
+  else { const fs = Math.max(16, Math.round(c.width * .035)); x.font = '800 ' + fs + 'px sans-serif'; x.fillStyle = 'rgba(255,255,255,.92)'; x.textAlign = 'right'; x.textBaseline = 'bottom'; x.fillText('VORKASTORE', c.width - m, c.height - m); }
+  const b = await new Promise(r => c.toBlob(r, 'image/png'));
+  return b ? new File([b], 'vorkastore-' + String(nm).toLowerCase().replace(/[^a-z0-9]+/g, '-') + '.png', { type: 'image/png' }) : null;
+}
+async function compartir(id) {
+  const p = POSTS.find(x => x.id === id); if (!p) return;
+  const nm = nombre(p.g), v = video(p.u), im = p.i || (!p.m && v && v.th) || '';
+  const txt = nm + (p.p ? ' · ' + fecha(p.p) : '') + '\n' + (p.n ? p.n + '\n' : '') + (p.t ? p.t.slice(0, 300) + '\n' : '') + location.href.split('#')[0];
+  if (im && navigator.canShare) {
+    try {
+      const f = await conMarca(im, nm);
+      if (f && navigator.canShare({ files: [f] })) { await navigator.share({ files: [f], title: nm + ' · VORKASTORE', text: txt }); return; }
+    } catch (e) { if (e && e.name === 'AbortError') return; }
+  }
+  if (navigator.share) { try { await navigator.share({ title: nm + ' · VORKASTORE', text: txt }); return; } catch (e) { if (e && e.name === 'AbortError') return; } }
+  window.open('https://wa.me/?text=' + encodeURIComponent(txt), '_blank');
+}
+
+/* ---------- Editor (solo admin) ---------- */
+const norm = s => String(s || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9]+/g, ' ');
+function adivina(txt) {
+  const t = ' ' + norm(txt) + ' ', tc = t.replace(/ /g, '');
+  let best = '', len = 0;
+  GAMES.forEach(x => {
+    const n = norm(x[1]).trim(), nc = n.replace(/ /g, '');
+    if (n.length > 2 && (t.includes(' ' + n + ' ') || (nc.length > 4 && tc.includes(nc))) && n.length > len) { best = x[0]; len = n.length; }
+  });
+  return best;
+}
+const fillGames = sel => {
+  g('nwg').innerHTML = '<option value="">Elige el juego…</option>' + GAMES.map(x => `<option value="${esc(x[0])}">${esc(x[1])}</option>`).join('');
+  g('nwg').value = sel || '';
+};
+const prevI = () => {
+  const v = video(g('nwu').value.trim()), s = IMGU || (!VIDU && v && v.th) || '', p = g('nwpv'), vp = g('nwvp');
+  p.hidden = !s; if (s) p.src = s; else p.removeAttribute('src');
+  vp.hidden = !VIDU; if (VIDU) vp.src = VIDU; else vp.removeAttribute('src');
+};
+function nueva(id) {
+  const p = id ? POSTS.find(x => x.id === id) : null;
+  ED = p ? p.id : ''; IMGU = p ? p.i : ''; VIDU = p ? p.m : '';
+  g('nwu').value = p ? p.u : ''; g('nwn2').value = p ? p.n : ''; g('nwt2').value = p ? p.t : ''; g('nwp2').value = p && p.p ? p.p.slice(0, 10) : '';
+  g('nws').checked = !!(p && p.s);
+  fillGames(p ? p.g : ''); prevI();
+  emsg(p ? '' : 'Pega el enlace: se llena todo solo.');
+  g('nwm').style.display = 'block'; g('nwm').scrollTop = 0;
+}
+async function fnErr(e) {
+  try { if (e && e.context && typeof e.context.json === 'function') { const j = await e.context.json(); if (j && j.error) return j.error; } } catch (x) {}
+  const m = String((e && e.message) || '');
+  return /Failed to send|FunctionsFetchError|not found|404/i.test(m) ? 'la función novedad-link no responde (instala la v2 y apaga Verify JWT)' : (m || 'error desconocido');
+}
+async function traer() {
+  const u = g('nwu').value.trim();
+  if (!/^https:\/\/\S+$/i.test(u)) return emsg('Pega un enlace que empiece con https://');
+  if (busyT) return;
+  busyT = true; const bt = g('nwtr'); bt.disabled = true;
+  emsg('Leyendo el enlace y copiando la imagen a tu página… puede tardar unos segundos.');
+  let d = null, why = '';
+  try {
+    const r = await sb.functions.invoke('novedad-link', { body: { url: u } });
+    if (r.error) why = await fnErr(r.error);
+    else if (!r.data || r.data.ok === false) why = (r.data && r.data.error) || 'no se pudo leer';
+    else d = r.data;
+  } catch (e) { why = String((e && e.message) || e); }
+  busyT = false; bt.disabled = false;
+  const v = video(u);
+  if (!d) { prevI(); return emsg('No pude traer los datos: ' + why + (v ? ' El video igual se va a reproducir dentro de la página.' : '') + ' Escribe el título y el texto, y elige la imagen.'); }
+  if (d.title) g('nwn2').value = limpiaTxt(d.title, 200);
+  if (d.description) g('nwt2').value = limpiaTxt(d.description, 700);
+  if (d.image) IMGU = d.image;
+  if (d.published) g('nwp2').value = d.published;
+  if (!g('nwg').value) { const gs = adivina([d.title, d.description, u].join(' ')); if (gs) g('nwg').value = gs; }
+  prevI();
+  const falta = [!g('nwn2').value && 'título', !g('nwt2').value && 'texto', !(IMGU || (v && v.th)) && 'imagen', !g('nwp2').value && 'fecha', !g('nwg').value && 'juego'].filter(Boolean);
+  emsg(falta.length ? 'Listo, pero falta: ' + falta.join(', ') + '. Complétalo abajo.' : 'Listo. Revisa y toca Guardar.');
+}
+const shrinkI = f => new Promise((ok, no) => {
+  const im = new Image(), u = URL.createObjectURL(f);
+  im.onload = () => { const k = Math.min(1, 1200 / Math.max(im.width, im.height)), c = document.createElement('canvas'); c.width = Math.round(im.width * k); c.height = Math.round(im.height * k); c.getContext('2d').drawImage(im, 0, 0, c.width, c.height); URL.revokeObjectURL(u); c.toBlob(b => b ? ok(b) : no(new Error('No se pudo procesar')), 'image/jpeg', .85); };
+  im.onerror = () => no(new Error('No se pudo leer la imagen')); im.src = u;
+});
+async function subirI(f) {
+  const blob = await shrinkI(f), path = 'novedades/' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '.jpg';
+  const up = await sb.storage.from('imagenes').upload(path, blob, { contentType: 'image/jpeg' });
+  if (up.error) throw new Error('No se pudo subir la imagen: ' + up.error.message);
+  return sb.storage.from('imagenes').getPublicUrl(path).data.publicUrl;
+}
+async function subirV(f) {
+  if (!/^video\//.test(f.type)) throw new Error('Elige un archivo de video.');
+  if (f.size > 48 * 1024 * 1024) throw new Error('El video pesa ' + Math.round(f.size / 1048576) + ' MB y el máximo es 48 MB. Recórtalo o comprímelo.');
+  const ext = /quicktime/.test(f.type) ? 'mov' : /webm/.test(f.type) ? 'webm' : 'mp4';
+  const path = 'novedades/' + Date.now() + '-' + Math.random().toString(36).slice(2, 6) + '.' + ext;
+  const up = await sb.storage.from('imagenes').upload(path, f, { contentType: f.type });
+  if (up.error) throw new Error('No se pudo subir el video: ' + up.error.message);
+  return sb.storage.from('imagenes').getPublicUrl(path).data.publicUrl;
+}
+/* Imagen de portada tomada del propio video */
+const frame = f => new Promise(ok => {
+  const v = document.createElement('video'), u = URL.createObjectURL(f);
+  let fin = false;
+  const done = b => { if (fin) return; fin = true; URL.revokeObjectURL(u); ok(b); };
+  v.muted = true; v.playsInline = true; v.preload = 'metadata'; v.src = u;
+  v.onloadeddata = () => { try { v.currentTime = Math.min(.5, (v.duration || 1) / 2); } catch (e) { done(null); } };
+  v.onseeked = () => {
+    try {
+      const k = Math.min(1, 1000 / Math.max(v.videoWidth, v.videoHeight)), c = document.createElement('canvas');
+      c.width = Math.round(v.videoWidth * k); c.height = Math.round(v.videoHeight * k);
+      c.getContext('2d').drawImage(v, 0, 0, c.width, c.height);
+      c.toBlob(b => done(b), 'image/jpeg', .85);
+    } catch (e) { done(null); }
+  };
+  v.onerror = () => done(null);
+  setTimeout(() => done(null), 9000);
+});
+async function persistir() {
+  const v = JSON.stringify({ posts: POSTS });
+  try { localStorage.setItem(LS, v); } catch (e) {}
+  const { error } = await sb.from('site_images').upsert({ key: K2, url: v, updated_at: new Date().toISOString() });
+  return error ? error.message : '';
+}
+g('nwfi').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  if (!/^image\//.test(f.type)) return emsg('Elige una imagen.');
+  emsg('Subiendo imagen…');
+  try { IMGU = await subirI(f); prevI(); emsg('Imagen lista. Pulsa Guardar.'); } catch (er) { emsg('Error: ' + er.message); }
+});
+g('nwfv').addEventListener('change', async e => {
+  const f = e.target.files && e.target.files[0]; e.target.value = '';
+  if (!f) return;
+  emsg('Subiendo video… puede tardar según su tamaño. No cierres esta pantalla.');
+  try {
+    VIDU = await subirV(f);
+    if (!IMGU) { const b = await frame(f); if (b) { try { IMGU = await subirI(new File([b], 'portada.jpg', { type: 'image/jpeg' })); } catch (x) {} } }
+    prevI(); emsg('Video listo. Pulsa Guardar.');
+  } catch (er) { emsg('Error: ' + er.message); }
+});
+g('nwu').addEventListener('paste', () => setTimeout(traer, 200));
+ov.addEventListener('click', async e => {
+  const b = e.target.closest('[data-a]'); if (!b) return;
+  const a = b.dataset.a, id = b.dataset.id;
+  if (a === 'x') return cerrar();
+  if (a === 'f') { FIL = b.dataset.s || ''; return pintar(); }
+  if (a === 'rc') { cerrar(); return window.openGame && window.openGame(b.dataset.s); }
+  if (a === 'sh') return compartir(id);
+  if (a === 'play') {
+    const p = POSTS.find(x => x.id === id), v = p && video(p.u), box = b.closest('.nwm');
+    if (v && box) box.innerHTML = `<iframe src="${esc(v.src)}" allow="autoplay; encrypted-media; picture-in-picture; fullscreen" allowfullscreen loading="lazy"></iframe>`;
+    return;
+  }
+  if (a === 'new') return nueva('');
+  if (a === 'ed') return nueva(id);
+  if (a === 'dl') {
+    if (!confirm('¿Borrar esta novedad?')) return;
+    POSTS = POSTS.filter(x => x.id !== id);
+    const er = await persistir(); pintar(); pintarCard();
+    return toast(er ? 'Solo se borró en este teléfono: ' + er : 'Novedad borrada.');
+  }
+  if (a === 'fetch') return traer();
+  if (a === 'im') { g('nwfi').value = ''; g('nwfi').click(); return; }
+  if (a === 'imx') { IMGU = ''; prevI(); return; }
+  if (a === 'vd') { g('nwfv').value = ''; g('nwfv').click(); return; }
+  if (a === 'vdx') { VIDU = ''; prevI(); return; }
+  if (a === 'cx') { g('nwm').style.display = 'none'; return; }
+  if (a === 'sv') {
+    const gsel = g('nwg').value, u = g('nwu').value.trim(), n = g('nwn2').value.trim(), t = g('nwt2').value.trim(), d = g('nwp2').value;
+    if (!gsel) return emsg('Elige el juego.');
+    if (u && !/^https:\/\/\S+$/i.test(u)) return emsg('El enlace debe empezar con https://');
+    if (!u && !VIDU && !n && !t) return emsg('Pega un enlace o escribe algo.');
+    const old = ED ? POSTS.find(x => x.id === ED) : null;
+    const post = { id: ED || Math.random().toString(36).slice(2, 10), g: gsel, u, m: VIDU, s: g('nws').checked, n, t, i: IMGU, p: d ? d + 'T12:00:00Z' : '', a: (old && old.a) || new Date().toISOString(), f: old && !d ? old.f : '' };
+    POSTS = limpiar(old ? POSTS.map(x => x.id === ED ? post : x) : [post].concat(POSTS));
+    emsg('Guardando…');
+    const er = await persistir(); pintar(); pintarCard();
+    if (er) return emsg('Solo se guardó en este teléfono: ' + er);
+    g('nwm').style.display = 'none'; toast('Novedad publicada. Ya la ven todos.');
+  }
+});
+
+/* ---------- Tarjeta del inicio y botón de admin ---------- */
+const home = g('cghome') || g('juegos');
+if (home) home.insertAdjacentHTML('beforebegin', `<div class="evcard" id="nwcard"><span>${ic('news')}</span><div><b>Novedades de videojuegos</b><small></small></div><button type="button" class="btn p">Ver</button></div>`);
+const card0 = g('nwcard'); if (card0) card0.addEventListener('click', abrir);
+let bar = g('adbar');
+if (!bar) { bar = document.createElement('div'); bar.id = 'adbar'; bar.hidden = true; bar.style.cssText = 'display:flex;gap:8px;margin:12px 0 0'; document.querySelector('main').prepend(bar); }
+bar.insertAdjacentHTML('beforeend', '<button class="adb" id="nwab" hidden style="position:static;flex:none;padding:10px 14px;font-size:13px">Novedades</button>');
+g('nwab').addEventListener('click', abrir);
+async function chk() {
+  let ok = false;
+  try {
+    const { data: { session } } = await sb.auth.getSession();
+    if (session) { const { data } = await sb.rpc('is_admin'); ok = data === true; }
+  } catch (e) {}
+  ADM = ok; g('nwab').hidden = !ok;
+  if (ok) bar.hidden = false;
+  pintarCard(); if (abierto) pintar();
+}
+
+/* ---------- Arranque: todos cargan lo publicado ---------- */
+pintarCard();
+(async () => {
+  try {
+    const { data } = await sb.from('site_images').select('key,url').in('key', [K2, K1]);
+    const r2 = (data || []).find(r => r.key === K2), r1 = (data || []).find(r => r.key === K1);
+    if (r2 && r2.url) POSTS = limpiar(JSON.parse(r2.url).posts);
+    else if (r1 && r1.url) POSTS = limpiar(migrar(JSON.parse(r1.url)));
+    try { localStorage.setItem(LS, JSON.stringify({ posts: POSTS })); } catch (e) {}
+  } catch (e) {}
+  pintarCard(); if (abierto) pintar(); chk();
+})();
+sb.auth.onAuthStateChange(() => setTimeout(chk, 0));
+})();
+</script> 
 </body>
 </html>
